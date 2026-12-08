@@ -3,27 +3,30 @@
 import { OPNSenseAPIClient } from '../../api/client.js';
 import { logger } from '../../utils/logger.js';
 
-export interface InterfaceConfig {
-  uuid?: string;
-  name?: string;
-  descr?: string;
-  device?: string;
-  enable?: string;              // '1' or '0'
-  ipaddr?: string;
-  subnet?: string;
-  gateway?: string;
-  spoofmac?: string;
-  mtu?: string;
-  media?: string;
-  mediaopt?: string;
-  // Inter-VLAN routing related settings
-  blockpriv?: string;           // '0' to allow private networks (RFC1918)
-  blockbogons?: string;         // '0' to allow bogons
-  disableftpproxy?: string;
-  // VLAN specific
-  vlan?: string;
-  vlanpcp?: string;
-  if?: string;                  // Parent interface for VLANs
+/** One assigned interface, as interfaces/assignment reports it (option fields flattened). */
+export interface InterfaceAssignment {
+  identifier: string;    // lan, wan, opt3 ...
+  descr: string;
+  device: string;        // igb0, vlan0.200 ...
+  enable: string;        // '1' | '0'
+  blockpriv: string;     // '1' blocks RFC1918 sources
+  blockbogons: string;   // '1' blocks bogon sources
+  type4: string;
+  type6: string;
+  ipaddr: string;
+  ipaddrv6: string;
+  gateway: string;
+  gatewayv6: string;
+  mtu: string;
+  pending_action: string;
+}
+
+export interface InterfaceUpdateResult {
+  changed: boolean;
+  dryRun: boolean;
+  /** identifier -> fields actually sent (unchanged fields dropped) */
+  changes: Record<string, Record<string, string>>;
+  message: string;
 }
 
 export interface InterfaceOverview {
@@ -51,7 +54,6 @@ export interface InterfaceOverview {
 export class InterfaceConfigResource {
   private client: OPNSenseAPIClient;
   private debugMode: boolean = process.env.MCP_DEBUG === 'true' || process.env.DEBUG_INTERFACES === 'true';
-  private interfaceCache: Map<string, InterfaceConfig> = new Map();
 
   constructor(client: OPNSenseAPIClient) {
     this.client = client;
@@ -204,252 +206,188 @@ export class InterfaceConfigResource {
 
 
 
-  /**
-   * Get detailed configuration for a specific interface
-   */
-  async getInterfaceConfig(interfaceName: string): Promise<InterfaceConfig | null> {
-    if (this.debugMode) {
-      logger.debug(`[InterfaceConfig] Getting config for interface: ${interfaceName}`);
-    }
+  // -------------------------------------------------------------------------
+  // Per-interface settings: interfaces/assignment (OPNsense 26.7+)
+  //
+  // Changes are staged with setItem and take effect on reconfigure, which
+  // applies EVERY pending interface change and restarts the interfaces
+  // involved. So: never stage when someone else's changes are pending,
+  // never reconfigure when nothing changed, and stage a batch before one
+  // reconfigure.
+  // -------------------------------------------------------------------------
 
-    try {
-      // Try multiple endpoints
-      const endpoints = [
-        `/interfaces/settings/get/${interfaceName}`,
-        `/interfaces/${interfaceName}/get`,
-        `/interfaces/vlan_settings/getItem/${interfaceName}`
-      ];
+  /** Fields this resource will change. Everything else is read-only here. */
+  static readonly UPDATABLE = ['enable', 'blockpriv', 'blockbogons', 'descr', 'mtu'] as const;
+  private static readonly BOOLEAN_FIELDS = new Set(['enable', 'blockpriv', 'blockbogons']);
+  /** IPv4 types that mean "address comes from upstream": an external interface. */
+  private static readonly EXTERNAL_TYPES4 = new Set(['dhcp', 'pppoe', 'pptp', 'l2tp', 'ppp']);
 
-      for (const endpoint of endpoints) {
-        try {
-          const response = await this.client.get(endpoint);
-          
-          if (this.debugMode) {
-            logger.debug(`[InterfaceConfig] ${endpoint} response:`, {
-              hasInterface: !!response?.interface,
-              hasSettings: !!response?.settings,
-              keys: Object.keys(response || {})
-            });
-          }
-
-          const config = response?.interface || response?.settings || response;
-          if (config && typeof config === 'object') {
-            // Cache the configuration
-            this.interfaceCache.set(interfaceName, config);
-            return config;
-          }
-        } catch (error) {
-          if (this.debugMode) {
-            logger.debug(`[InterfaceConfig] ${endpoint} failed:`, error);
-          }
-        }
-      }
-    } catch (error) {
-      logger.error(`Error getting interface config for ${interfaceName}:`, error);
-    }
-
-    return null;
-  }
-
-  /**
-   * Update interface configuration
-   */
-  async updateInterfaceConfig(interfaceName: string, config: Partial<InterfaceConfig>): Promise<boolean> {
-    if (this.debugMode) {
-      logger.debug(`[InterfaceConfig] Updating interface ${interfaceName}:`, config);
-    }
-
-    try {
-      // Try multiple endpoints
-      const endpoints = [
-        { path: `/interfaces/settings/set/${interfaceName}`, wrapper: 'interface' },
-        { path: `/interfaces/${interfaceName}/set`, wrapper: 'settings' },
-        { path: `/interfaces/vlan_settings/setItem/${interfaceName}`, wrapper: 'vlan' }
-      ];
-
-      for (const endpoint of endpoints) {
-        try {
-          const payload = endpoint.wrapper ? { [endpoint.wrapper]: config } : config;
-          const response = await this.client.post(endpoint.path, payload);
-          
-          if (this.debugMode) {
-            logger.debug(`[InterfaceConfig] ${endpoint.path} response:`, response);
-          }
-
-          if (response?.result === 'saved' || response?.status === 'ok') {
-            // Apply the changes
-            await this.applyChanges();
-            // Update cache
-            this.interfaceCache.set(interfaceName, { ...this.interfaceCache.get(interfaceName), ...config });
-            return true;
-          }
-        } catch (error) {
-          if (this.debugMode) {
-            logger.debug(`[InterfaceConfig] ${endpoint.path} failed:`, error);
-          }
-        }
-      }
-    } catch (error) {
-      logger.error(`Error updating interface ${interfaceName}:`, error);
-    }
-
-    return false;
-  }
-
-  /**
-   * Enable inter-VLAN routing on a specific interface
-   * This removes the "Block private networks" and "Block bogons" settings
-   */
-  async enableInterVLANRoutingOnInterface(interfaceName: string): Promise<boolean> {
-    logger.debug(`[InterfaceConfig] Enabling inter-VLAN routing on ${interfaceName}...`);
-
-    try {
-      // Get current configuration
-      const currentConfig = await this.getInterfaceConfig(interfaceName);
-      
-      if (!currentConfig) {
-        logger.error(`Interface ${interfaceName} not found`);
-        return false;
-      }
-
-      if (this.debugMode) {
-        logger.debug('[InterfaceConfig] Current interface config:', {
-          name: interfaceName,
-          blockpriv: currentConfig.blockpriv,
-          blockbogons: currentConfig.blockbogons
-        });
-      }
-
-      // Update settings to enable inter-VLAN routing
-      const updatedConfig: Partial<InterfaceConfig> = {
-        blockpriv: '0',        // Don't block private networks (RFC1918)
-        blockbogons: '0'       // Don't block bogons
-      };
-
-      const success = await this.updateInterfaceConfig(interfaceName, updatedConfig);
-      
-      if (success) {
-        logger.debug(`[InterfaceConfig] Inter-VLAN routing enabled on ${interfaceName}`);
+  /** Option fields come back as {value: {value, selected}}; keep the selected key(s). */
+  static flattenAssignment(raw: any): InterfaceAssignment {
+    const out: Record<string, string> = {};
+    for (const [key, val] of Object.entries(raw ?? {})) {
+      if (val && typeof val === 'object') {
+        out[key] = Object.entries(val as Record<string, any>)
+          .filter(([, o]) => o && typeof o === 'object' && Number(o.selected) === 1)
+          .map(([k]) => k)
+          .join(',');
       } else {
-        logger.debug(`[InterfaceConfig] Failed to enable inter-VLAN routing on ${interfaceName}`);
+        out[key] = val == null ? '' : String(val);
       }
-
-      return success;
-    } catch (error) {
-      logger.error(`Error enabling inter-VLAN routing on ${interfaceName}:`, error);
-      return false;
     }
-  }
-
-  /**
-   * Enable inter-VLAN routing on all interfaces
-   */
-  async enableInterVLANRoutingOnAllInterfaces(): Promise<{ success: boolean; details: any[] }> {
-    logger.debug('[InterfaceConfig] Enabling inter-VLAN routing on all interfaces...');
-
-    const results: any[] = [];
-    const interfaces = await this.listOverview();
-
-    for (const iface of interfaces) {
-      const result = {
-        interface: iface.name,
-        success: false,
-        message: ''
-      };
-
-      try {
-        const success = await this.enableInterVLANRoutingOnInterface(iface.name);
-        result.success = success;
-        result.message = success ? 'Enabled' : 'Failed';
-      } catch (error: any) {
-        result.message = error.message || 'Unknown error';
-      }
-
-      results.push(result);
-    }
-
-    const allSuccess = results.every(r => r.success);
     return {
-      success: allSuccess,
-      details: results
+      identifier: out.identifier ?? '',
+      descr: out.descr ?? '',
+      device: out.if ?? '',
+      enable: out.enable ?? '',
+      blockpriv: out.blockpriv ?? '',
+      blockbogons: out.blockbogons ?? '',
+      type4: out.type4 ?? '',
+      type6: out.type6 ?? '',
+      ipaddr: out.ipaddr ?? '',
+      ipaddrv6: out.ipaddrv6 ?? '',
+      gateway: out.gateway ?? '',
+      gatewayv6: out.gatewayv6 ?? '',
+      mtu: out.mtu ?? '',
+      pending_action: out.pending_action ?? '',
     };
   }
 
   /**
-   * Find interface by IP subnet
+   * Whether an interface faces upstream (a WAN): named wan, addressed by
+   * DHCP/PPP, or with an upstream gateway set. Private and bogon blocking
+   * belongs on these, so the bulk helpers never touch them.
    */
-  async findInterfaceBySubnet(subnet: string): Promise<InterfaceOverview | null> {
-    const interfaces = await this.listOverview();
-    
-    for (const iface of interfaces) {
-      if (iface.ipaddr && iface.subnet) {
-        const ifaceNetwork = `${iface.ipaddr.split('.').slice(0, 3).join('.')}.0/${iface.subnet}`;
-        if (ifaceNetwork === subnet || iface.ipaddr.startsWith(subnet.split('/')[0].split('.').slice(0, 3).join('.'))) {
-          return iface;
-        }
-      }
-    }
+  static isExternal(a: InterfaceAssignment): boolean {
+    return a.identifier === 'wan' ||
+      InterfaceConfigResource.EXTERNAL_TYPES4.has(a.type4) ||
+      Boolean(a.gateway) || Boolean(a.gatewayv6);
+  }
 
-    return null;
+  /** All assigned interfaces. */
+  async listAssignments(): Promise<InterfaceAssignment[]> {
+    const res: any = await this.client.post('/interfaces/assignment/search_item', { current: 1, rowCount: -1 });
+    return (res?.rows ?? []).map((r: any) => InterfaceConfigResource.flattenAssignment({ ...r, if: r.if }));
+  }
+
+  /** Identifier (lan, opt3) for an identifier, description or device name; null if none matches. */
+  async resolveIdentifier(name: string): Promise<string | null> {
+    const rows = await this.listAssignments();
+    const lc = name.toLowerCase();
+    const hit = rows.find(r => r.identifier === name) ??
+      rows.find(r => r.descr.toLowerCase() === lc) ??
+      rows.find(r => r.device === name);
+    return hit ? hit.identifier : null;
+  }
+
+  /** Settings of one interface, by identifier, description or device. */
+  async getInterfaceConfig(interfaceName: string): Promise<InterfaceAssignment | null> {
+    const id = await this.resolveIdentifier(interfaceName);
+    if (!id) return null;
+    const res: any = await this.client.get(`/interfaces/assignment/get_item/${encodeURIComponent(id)}`);
+    return res?.interface ? InterfaceConfigResource.flattenAssignment(res.interface) : null;
+  }
+
+  /** True when interface changes are staged but not applied (by anyone). */
+  async hasPendingChanges(): Promise<boolean> {
+    const res: any = await this.client.get('/interfaces/assignment/pending');
+    return res?.status === 'pending';
+  }
+
+  private static validateChange(change: Partial<InterfaceAssignment>): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(change)) {
+      if (value === undefined) continue;
+      if (!(InterfaceConfigResource.UPDATABLE as readonly string[]).includes(key)) {
+        throw new Error(`Field '${key}' cannot be changed here; allowed: ${InterfaceConfigResource.UPDATABLE.join(', ')}`);
+      }
+      const v = String(value);
+      if (InterfaceConfigResource.BOOLEAN_FIELDS.has(key) && v !== '0' && v !== '1') {
+        throw new Error(`Field '${key}' must be '0' or '1', got '${v}'`);
+      }
+      out[key] = v;
+    }
+    return out;
   }
 
   /**
-   * Configure DMZ interface for inter-VLAN routing
+   * Stage changes for several interfaces (identifier -> fields) and apply
+   * them with one reconfigure. Fields already at the requested value are
+   * dropped; if nothing is left, nothing is sent.
    */
-  async configureDMZInterface(dmzInterface: string = 'opt8'): Promise<boolean> {
-    logger.debug(`[InterfaceConfig] Configuring DMZ interface ${dmzInterface} for inter-VLAN routing...`);
-
-    try {
-      // Enable inter-VLAN routing on DMZ interface
-      const success = await this.enableInterVLANRoutingOnInterface(dmzInterface);
-      
-      if (success) {
-        // Additional DMZ-specific configuration if needed
-        const dmzConfig: Partial<InterfaceConfig> = {
-          enable: '1',           // Ensure interface is enabled
-          blockpriv: '0',        // Allow private networks
-          blockbogons: '0',      // Allow bogons
-          disableftpproxy: '1'   // Disable FTP proxy for better routing
-        };
-
-        await this.updateInterfaceConfig(dmzInterface, dmzConfig);
-      }
-
-      return success;
-    } catch (error) {
-      logger.error(`Error configuring DMZ interface ${dmzInterface}:`, error);
-      return false;
+  async updateInterfaces(changes: Record<string, Partial<InterfaceAssignment>>): Promise<InterfaceUpdateResult> {
+    const staged: Record<string, Record<string, string>> = {};
+    for (const [id, change] of Object.entries(changes)) {
+      const wanted = InterfaceConfigResource.validateChange(change);
+      const current = await this.getInterfaceConfig(id);
+      if (!current || current.identifier !== id) throw new Error(`Interface '${id}' not found`);
+      const diff = Object.fromEntries(Object.entries(wanted).filter(([k, v]) => (current as any)[k] !== v));
+      if (Object.keys(diff).length) staged[id] = diff;
     }
+    if (!Object.keys(staged).length) {
+      return { changed: false, dryRun: false, changes: {}, message: 'Already set; nothing to apply.' };
+    }
+    if (await this.hasPendingChanges()) {
+      throw new Error('Other interface changes are staged but not applied. Apply or discard them under ' +
+        'Interfaces > Assignments first; applying now would apply them too.');
+    }
+    let dryRun = false;
+    for (const [id, diff] of Object.entries(staged)) {
+      const res: any = await this.client.post(`/interfaces/assignment/set_item/${encodeURIComponent(id)}`, { interface: diff });
+      if (res?.dryRun) { dryRun = true; continue; }
+      if (res?.result !== 'saved') {
+        throw new Error(`OPNsense rejected the change to ${id}: ${JSON.stringify(res?.validations ?? res)}. ` +
+          'Earlier interfaces in this batch may be staged; check Interfaces > Assignments.');
+      }
+    }
+    const applied: any = await this.client.post('/interfaces/assignment/reconfigure', {});
+    if (applied?.dryRun) dryRun = true;
+    else if (applied?.status !== 'ok') {
+      throw new Error(`Staged, but applying failed (${JSON.stringify(applied)}); the changes are still pending.`);
+    }
+    return {
+      changed: !dryRun, dryRun, changes: staged,
+      message: dryRun ? 'Dry run: nothing was sent.' : `Applied to ${Object.keys(staged).join(', ')}.`,
+    };
+  }
+
+  /** Change one interface (by identifier, description or device). */
+  async updateInterfaceConfig(interfaceName: string, change: Partial<InterfaceAssignment>): Promise<InterfaceUpdateResult> {
+    const id = await this.resolveIdentifier(interfaceName);
+    if (!id) throw new Error(`Interface '${interfaceName}' not found`);
+    return this.updateInterfaces({ [id]: change });
   }
 
   /**
-   * Apply interface changes
+   * Stop blocking private and bogon source addresses on one internal
+   * interface. Refuses external (WAN) interfaces; use updateInterfaceConfig
+   * to change one of those deliberately.
    */
-  async applyChanges(): Promise<void> {
-    if (this.debugMode) {
-      logger.debug('[InterfaceConfig] Applying interface changes');
+  async enableInterVLANRoutingOnInterface(interfaceName: string, extra: Partial<InterfaceAssignment> = {}): Promise<InterfaceUpdateResult> {
+    const current = await this.getInterfaceConfig(interfaceName);
+    if (!current) throw new Error(`Interface '${interfaceName}' not found`);
+    if (InterfaceConfigResource.isExternal(current)) {
+      throw new Error(`${current.identifier} (${current.descr}) looks like an external interface (WAN); ` +
+        'refusing to turn off private/bogon blocking on it. Use interface_update_config to change it explicitly.');
     }
+    return this.updateInterfaces({ [current.identifier]: { blockpriv: '0', blockbogons: '0', ...extra } });
+  }
 
-    const applyEndpoints = [
-      '/interfaces/reconfigure',
-      '/interfaces/vlan_settings/reconfigure'
-    ];
-
-    for (const endpoint of applyEndpoints) {
-      try {
-        await this.client.post(endpoint);
-        if (this.debugMode) {
-          logger.debug(`[InterfaceConfig] Applied changes via ${endpoint}`);
-        }
-      } catch (error) {
-        if (this.debugMode) {
-          logger.debug(`[InterfaceConfig] ${endpoint} failed:`, error);
-        }
-      }
+  /** The same on every internal interface, with one reconfigure. External interfaces are skipped. */
+  async enableInterVLANRoutingOnAllInterfaces(): Promise<InterfaceUpdateResult & { skipped: Record<string, string> }> {
+    const changes: Record<string, Partial<InterfaceAssignment>> = {};
+    const skipped: Record<string, string> = {};
+    for (const a of await this.listAssignments()) {
+      if (InterfaceConfigResource.isExternal(a)) skipped[a.identifier] = `external (${a.descr})`;
+      else if (a.blockpriv === '0' && a.blockbogons === '0') skipped[a.identifier] = 'already off';
+      else changes[a.identifier] = { blockpriv: '0', blockbogons: '0' };
     }
+    return { ...(await this.updateInterfaces(changes)), skipped };
+  }
 
-    // Add delay for changes to propagate
-    await new Promise(resolve => setTimeout(resolve, 1000));
+  /** Make sure a DMZ interface is enabled and does not drop private/bogon sources. */
+  async configureDMZInterface(dmzInterface: string): Promise<InterfaceUpdateResult> {
+    return this.enableInterVLANRoutingOnInterface(dmzInterface, { enable: '1' });
   }
 
   /**
