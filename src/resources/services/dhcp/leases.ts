@@ -70,71 +70,45 @@ export class DhcpLeaseResource {
   }
 
   /**
-   * List all DHCP leases with improved error handling
+   * DHCPv4 leases from every DHCP server the firewall runs, merged:
+   * ISC (core up to 25.7, then the isc-dhcp plugin), Kea (24.1+) and
+   * dnsmasq (25.1.6+; the default on new installs since 25.7). A server
+   * that is not installed answers 404 and is skipped.
    */
   async listLeases(): Promise<DhcpLease[]> {
-    try {
-      if (this.debugMode) {
-        logger.debug('[DHCP] Calling searchLease endpoint...');
-      }
-
-      const response = await this.client.post('/dhcpv4/leases/searchLease', {
-        current: 1,
-        rowCount: 1000,
-        sort: {},
-        searchPhrase: ''
-      });
-
-      if (this.debugMode) {
-        logger.debug('[DHCP] Raw response:', JSON.stringify(response, null, 2));
-      }
-
-      // Handle different response formats
-      let leases: any[] = [];
-      
-      if (response && response.rows && Array.isArray(response.rows)) {
-        leases = response.rows;
-      } else if (response && response.leases && Array.isArray(response.leases)) {
-        leases = response.leases;
-      } else if (Array.isArray(response)) {
-        leases = response;
-      } else if (response && response.data && Array.isArray(response.data)) {
-        leases = response.data;
-      }
-
-      if (this.debugMode) {
-        logger.debug(`[DHCP] Found ${leases.length} leases`);
-        if (leases.length > 0) {
-          logger.debug('[DHCP] First lease:', JSON.stringify(leases[0], null, 2));
-        }
-      }
-
-      // Normalize the lease data
-      return leases.map(lease => this.normalizeLease(lease));
-    } catch (error) {
-      if (this.debugMode) {
-        logger.error('[DHCP] Failed to list leases:', error);
-      }
-      
-      // Try alternative endpoint
+    const page = { current: 1, rowCount: -1, sort: {}, searchPhrase: '' };
+    const sources: [string, string][] = [
+      ['isc', '/dhcpv4/leases/search_lease'],
+      ['kea', '/kea/leases4/search'],
+      ['dnsmasq', '/dnsmasq/leases/search'],
+    ];
+    const results = await Promise.all(sources.map(async ([source, path]) => {
       try {
-        if (this.debugMode) {
-          logger.debug('[DHCP] Trying alternative endpoint...');
-        }
-        
-        const altResponse = await this.client.get('/dhcpv4/leases');
-        if (altResponse && Array.isArray(altResponse)) {
-          return altResponse.map((lease: any) => this.normalizeLease(lease));
-        }
-      } catch (altError) {
-        if (this.debugMode) {
-          logger.error('[DHCP] Alternative endpoint also failed:', altError);
-        }
+        const res: any = await this.client.post(path, page);
+        const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
+        return rows.map(r => source === 'isc' ? { ...this.normalizeLease(r), type: 'isc' } : {
+          address: String(r.address ?? ''),
+          hwaddr: String(r.hwaddr ?? ''),
+          hostname: String(r.hostname ?? ''),
+          descr: String(r.descr ?? r.mac_info ?? ''),
+          ends: r.expire ? new Date(Number(r.expire) * 1000).toISOString() : '',
+          state: source === 'kea' && r.state !== undefined && String(r.state) !== '0' ? 'expired' : 'active',
+          if: String(r.if_name || r.if || ''),
+          interface: String(r.if_descr || ''),
+          type: source,
+        } as DhcpLease);
+      } catch (error: any) {
+        if (this.debugMode) logger.debug(`[DHCP] ${source} leases unavailable: ${error?.message ?? error}`);
+        return [] as DhcpLease[];
       }
-      
-      logger.error('Failed to list DHCP leases:', error instanceof Error ? error.message : 'Unknown error');
-      return [];
-    }
+    }));
+    const seen = new Set<string>();
+    return results.flat().filter(l => {
+      const key = `${l.address}|${(l.hwaddr || '').toLowerCase()}`;
+      if (!l.address || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
 
   /**
@@ -169,7 +143,8 @@ export class DhcpLeaseResource {
    */
   async getInterfaceLeases(interfaceName: string): Promise<DhcpLease[]> {
     const leases = await this.listLeases();
-    return leases.filter(lease => lease.if === interfaceName);
+    const want = interfaceName.toLowerCase();
+    return leases.filter(lease => (lease.if || '').toLowerCase() === want || (lease.interface || '').toLowerCase() === want);
   }
 
   /**

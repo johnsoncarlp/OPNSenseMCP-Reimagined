@@ -893,7 +893,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'list_dhcp_leases',
-          description: 'List all DHCP leases',
+          description: 'List DHCPv4 leases from every DHCP server the firewall runs (ISC, Kea, dnsmasq), merged',
           inputSchema: {
             type: 'object',
             properties: {
@@ -906,7 +906,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'find_device_by_name',
-          description: 'Find devices by hostname pattern',
+          description: 'Find devices by hostname pattern in the DHCP leases (ISC, Kea or dnsmasq)',
           inputSchema: {
             type: 'object',
             properties: {
@@ -934,7 +934,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'get_devices_by_interface',
-          description: 'Group devices by network interface',
+          description: 'Group DHCP-leased devices by network interface',
           inputSchema: {
             type: 'object',
             properties: {}

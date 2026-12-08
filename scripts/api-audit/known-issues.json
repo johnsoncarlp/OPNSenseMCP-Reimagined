@@ -1,5 +1,5 @@
 {
-  "dhcpv4/leases/searchlease": "ISC DHCP left core after 25.7 (now the isc-dhcp plugin); Kea/dnsmasq routing in PR #125",
+  "dhcpv4/leases/searchlease": "ISC DHCP left core after 25.7 (now the isc-dhcp plugin); the lease tools also read Kea and dnsmasq and skip a server that answers 404",
   "dhcpv4/leases/get": "ISC DHCP, see PR #125",
   "dhcpv4/service/reconfigure": "ISC DHCP, see PR #125",
   "dhcpv4/service/status": "ISC DHCP, see PR #125",

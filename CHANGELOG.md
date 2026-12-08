@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `nat_get_mode` reported "automatic" whenever it could not read the configuration; it now reads the real mode or reports an error.
+- `list_dhcp_leases`, `find_device_by_name`, `find_device_by_mac` and `get_devices_by_interface` only read ISC DHCP, which left core after 25.7, so they returned nothing on current releases. They now merge leases from ISC, Kea and dnsmasq, skipping whichever is not installed.
 - `find_devices_on_vlan` assumed the original author's interface names; it now asks the firewall which interface carries the VLAN tag.
 
 ### Removed (breaking): network-specific "fix" tools
