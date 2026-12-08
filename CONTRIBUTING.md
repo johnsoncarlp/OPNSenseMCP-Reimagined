@@ -10,6 +10,26 @@ We love your input! We want to make contributing to this project as easy and tra
 4. Make sure your code follows the existing style
 5. Issue that pull request!
 
+## Adding a tool
+
+Pull requests for new tools are welcome. A good tool:
+
+- **Is general.** Networks, interfaces, hosts and ports are arguments. Do not
+  default them to values from your own network, and do not add tools that fix
+  one particular setup; the agent combines general tools for that.
+- **Uses the API.** SSH is a fallback for what the API cannot do.
+- **Is gated.** Add the tool to `TOOL_MIN_VERSIONS` with the first OPNsense
+  release that has every endpoint it calls, and to `TOOL_PLUGINS` if a plugin
+  provides it (`src/utils/opnsense-version.ts`). `npm run audit:api` and the
+  release tags of opnsense/core and opnsense/plugins tell you which release.
+- **Respects the safety modes.** Add write tools to `WRITE_TOOL_NAMES` in
+  `src/index.ts`; reads that POST must match `OPNSenseAPIClient.isReadOnlyPost`.
+- **Is documented.** Run `npm run docs:tools` to regenerate `docs/TOOLS.md`,
+  and add a CHANGELOG entry.
+- **Is tested.** Unit tests with a mocked client, and say in the PR which
+  OPNsense release you ran it against. Use documentation addresses
+  (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) in tests and examples.
+
 ## Code Style
 
 - Use TypeScript for all new code

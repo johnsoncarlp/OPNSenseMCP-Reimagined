@@ -60,29 +60,39 @@ license requires.
 
 ### 🔥 Firewall Management
 - Create, read, update and delete firewall rules, including negated source/destination ("not local networks")
+- Rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface) and hit counters, and a list of enabled rules nothing has matched
 - Firewall aliases (create, update, add/remove single entries)
 - Interface groups and their members
-- Firewall log with filters, and live pf states
+- Firewall log with filters, live pf states, and clearing states for one host or rule
 
-### 🌐 NAT Configuration (SSH-based)
-- Outbound NAT rule management
-- NAT mode control (automatic/hybrid/manual/disabled)
+### 🌐 NAT
+- Outbound NAT, port forwards, 1:1 NAT and NPTv6 over the OPNsense API (24.1+; port forwards 26.1+)
+- NAT mode (automatic/hybrid/manual/disabled) over the API on 26.7+
 - No-NAT exception rules
-- Direct XML configuration manipulation
+- Falls back to editing the config over SSH on releases without the API
+
+### 🩺 Status and diagnostics
+- Gateway status (online, loss, latency) for every WAN
+- Firmware version and pending updates
+- Ping and traceroute from the firewall, over the API
+- WireGuard instances, peers and handshakes (private keys never returned)
 
 ### 🔍 Network
 - ARP table inspection with vendor identification
 - Interface overview and per-interface settings (block private/bogon networks, enable, MTU; OPNsense 26.7+)
 - VLAN management
 
-### 🖥️ SSH/CLI Execution
-- Direct command execution on OPNsense
-- Configuration file manipulation
-- System-level operations not available via API
-- Service management and restarts
+### 🖥️ Shell over SSH (optional)
+- Run commands on the firewall for what the API does not cover
+- Needs SSH credentials; every other tool uses the API only
+
+### 💬 Prompts
+Four MCP prompts walk the agent through common jobs using the tools above:
+`troubleshoot_blocked_traffic`, `safe_firewall_change`, `egress_review` and
+`add_allow_rule`. They describe a method, not a network.
 
 ### 📊 Additional Capabilities
-- Kea DHCP subnets and static reservations
+- Kea DHCP leases, subnets and static reservations
 - DNS blocklist configuration
 - HAProxy load balancer support
 - Configuration backups, plus the firewall's own config history and revert
@@ -236,10 +246,21 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 Tools are building blocks: the agent combines them for the task at hand.
 
 ### Find why traffic between two networks is blocked
+Use the `troubleshoot_blocked_traffic` prompt, or the same steps by hand:
 ```javascript
-// The rules, then whether the receiving interface drops private or bogon sources
-await mcp.call('list_firewall_rules', {});
+// What the firewall did with the traffic, and which rule decided
+await mcp.call('get_firewall_log', { host: '192.168.10.5', action: 'block' });
+// The rules in evaluation order: a group or floating block beats an interface pass
+await mcp.call('list_firewall_rule_order', { interface: 'opt1' });
+// Whether the receiving interface drops private or bogon sources
 await mcp.call('interface_get_config', { interfaceName: 'opt1' });
+```
+
+### Check the WANs and pending updates
+```javascript
+await mcp.call('get_gateway_status', {});
+await mcp.call('get_firmware_status', {});
+await mcp.call('ping_host', { host: '9.9.9.9', seconds: 5 });
 ```
 
 ### Allow one service between two networks
@@ -258,20 +279,27 @@ await mcp.call('create_firewall_rule', {
 
 ## MCP Tools Reference
 
-Tools the connected firewall cannot serve (too old a release, or a missing
-plugin) are hidden automatically. Main groups:
+The full list, with the OPNsense release or plugin each tool needs and whether
+it writes, is in **[docs/TOOLS.md](docs/TOOLS.md)** (generated from the source
+by `npm run docs:tools`). Tools the connected firewall cannot serve are hidden
+automatically. Main groups:
 
-- **Firewall rules:** `list_firewall_rules`, `get_firewall_rule`, `find_firewall_rules`,
+- **Firewall rules:** `list_firewall_rules`, `list_firewall_rule_order`, `get_firewall_rule`,
   `create_firewall_rule`, `update_firewall_rule`, `delete_firewall_rule`, `toggle_firewall_rule`
-- **Devices:** `list_arp_entries`, `find_arp_by_ip`, `find_arp_by_mac`
+- **Aliases and groups:** `list_firewall_aliases`, `create_firewall_alias`, `update_firewall_alias`,
+  `list_interface_groups`
+- **Log and states:** `get_firewall_log`, `list_firewall_states`, `clear_firewall_states`
+- **NAT:** `nat_list_outbound`, `nat_list_port_forwards`, `nat_list_one_to_one`, `nat_list_npt`,
+  `nat_get_mode`, `nat_set_mode`, `nat_create_outbound_rule`, `nat_create_port_forward`
 - **Interfaces and VLANs:** `interface_list_overview`, `interface_get_config`, `interface_update_config`,
   `list_vlans`, `create_vlan`
-- **NAT:** `nat_list_outbound`, `nat_get_mode`, `nat_set_mode`, `nat_create_outbound_rule`
+- **Devices and DHCP:** `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
+  `create_kea_reservation`
+- **Status and diagnostics:** `get_gateway_status`, `get_firmware_status`, `ping_host`,
+  `traceroute_host`, `get_wireguard_status`
 - **DNS blocklist:** `block_domain`, `unblock_domain`, `list_dns_blocklist`
 - **Backups:** `create_backup`, `list_backups`, `restore_backup`
 - **Shell (needs SSH):** `ssh_execute`, `ssh_show_routing`, `ssh_show_pf_rules`, `ssh_system_status`
-
-For a complete list, see [docs/api/mcp-tools.md](docs/api/mcp-tools.md).
 
 ## Documentation
 
@@ -350,13 +378,22 @@ OPNSenseMCP-Reimagined/
 - Check user has appropriate privileges
 
 ### NAT Features Not Working
-- NAT management requires SSH access
-- Add SSH credentials to environment variables
-- Test with: `npx tsx scripts/test/test-nat-ssh.ts`
+- On OPNsense 24.1+ NAT uses the API; port forwards need 26.1+ and reading/setting the NAT mode needs 26.7+
+- On older releases NAT falls back to SSH: add SSH credentials to the environment
 
 ## Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Pull requests are welcome: new tools, support for more of the OPNsense API or
+its plugins, prompts for common jobs, bug fixes, and reports of anything that
+behaves differently on your release. Good places to start:
+
+- Endpoints OPNsense has that no tool uses yet (`npm run audit:api` lists what the tools call)
+- Write support where only reads exist today (WireGuard, gateways, Unbound overrides)
+- Plugins that are not covered (os-wireguard before 24.1, os-frr, os-crowdsec, ...)
+
+Keep tools general: take networks, interfaces and hosts as arguments, never as
+defaults from one particular network. Gate every new endpoint on the first
+release that has it. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
 ## License
 

@@ -21,9 +21,6 @@
     "dev": "tsx src/index.ts",
     "dev:bun": "bun run --watch src/index.ts",
     "test": "vitest run",
-    "test:api": "node test-simple.js",
-    "test:vlan": "node test-vlan-comprehensive.js",
-    "test:minecraft": "node create-minecraft-vlan.js",
     "prepare": "npm run build",
     "db:generate": "drizzle-kit generate:pg",
     "db:migrate": "tsx src/db/migrate.ts",
@@ -50,7 +47,8 @@
     "nat:analyze": "tsx scripts/test/test-nat.ts",
     "nat:fix": "tsx scripts/fixes/fix-dmz-nat.ts",
     "nat:fix-dmz": "tsx scripts/fixes/fix-dmz-nat.ts",
-    "audit:api": "tsx scripts/api-audit/audit.ts"
+    "audit:api": "tsx scripts/api-audit/audit.ts",
+    "docs:tools": "tsx scripts/docs/gen-tool-docs.ts"
   },
   "keywords": [
     "mcp",
