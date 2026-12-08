@@ -77,3 +77,12 @@ describe('update(): negation flags survive the getRule -> setRule round trip', (
     expect(set[1].rule.protocol).toBe('TCP');
   });
 });
+
+describe('create() in dry-run mode', () => {
+  it('reports the dry run instead of failing for lack of a uuid, and applies nothing', async () => {
+    const client = { get: vi.fn(), post: vi.fn(async () => ({ result: 'dry-run', dryRun: true })) };
+    const r = resourceFor(client as any);
+    expect(await r.create(baseRule)).toEqual({ uuid: '(dry run: nothing created)', success: true });
+    expect(r.applyChanges).not.toHaveBeenCalled();
+  });
+});

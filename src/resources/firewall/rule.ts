@@ -442,6 +442,7 @@ export class FirewallRuleResource {
     }
     
     const response = await this.client.post('/firewall/filter/addRule', { rule: ruleData });
+    if ((response as any)?.dryRun) return { uuid: '(dry run: nothing created)', success: true };
     
     if (this.debugMode) {
       logger.debug('[FirewallRuleResource] addRule response:', response);

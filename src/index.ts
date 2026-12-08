@@ -411,6 +411,17 @@ class OPNSenseMCPServer {
   }
 
   /** Confirmation text for a write; says plainly when dry-run mode sent nothing. */
+  /**
+   * In dry-run mode, make every write tool's answer say so up front,
+   * whatever its handler printed ("Successfully toggled ...").
+   */
+  private markDryRun(name: string, result: any): any {
+    if (!WRITE_TOOL_NAMES.has(name) || !this.client?.isDryRun?.()) return result;
+    const first = result?.content?.[0];
+    if (first?.type !== 'text' || String(first.text).startsWith('DRY RUN')) return result;
+    return { ...result, content: [{ ...first, text: `DRY RUN: nothing was sent to the firewall.\n${first.text}` }, ...result.content.slice(1)] };
+  }
+
   private writeDone(message: string): string {
     return this.client?.isDryRun()
       ? `DRY RUN: nothing was sent to the firewall. Would have: ${message}`
@@ -3292,7 +3303,7 @@ class OPNSenseMCPServer {
     });
 
     // Handle tool calls
-    server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    server.setRequestHandler(CallToolRequestSchema, async (request) => this.markDryRun(request.params.name, await (async () => {
       const { name, arguments: args } = request.params;
 
       // Hard block, independent of ListTools filtering above — covers direct
@@ -6926,7 +6937,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
             `Unknown tool: ${name}`
           );
       }
-    });
+    })()));
   }
 
   async start() {
