@@ -1,32 +1,79 @@
-# OPNsense MCP Server
+# OPNsense MCP Server (fork)
 
-[![npm version](https://badge.fury.io/js/opnsense-mcp-server.svg)](https://www.npmjs.com/package/opnsense-mcp-server)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A Model Context Protocol (MCP) server for comprehensive OPNsense firewall management. This server enables AI assistants like Claude to directly manage firewall configurations, diagnose network issues, and automate complex networking tasks.
+A Model Context Protocol (MCP) server for managing an OPNsense firewall. It lets
+AI assistants such as Claude read and change firewall rules, aliases, interfaces,
+DHCP reservations, NAT and more through the OPNsense API.
+
+This is an independent fork of [vespo92/OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP) by VinSpo. It is not
+affiliated with or endorsed by the OPNsense project or Deciso B.V.
+
+## Why this fork
+
+The original project is a great start, and this fork would not exist without it.
+It parted ways for three reasons:
+
+1. **It had fallen behind OPNsense.** An audit of every API path the server
+   calls, checked against every OPNsense release from 19.7 to 26.7, found that
+   many tools called endpoints that had moved or never existed:
+   - The `cli_*` and `system_*` settings tools called endpoints that never existed.
+   - ISC DHCP has been a plugin since 26.1.
+   - Firewall savepoints left core after 26.1.
+   - The interface tools read the global settings model, not the per-interface
+     "Block private networks" flags they are about.
+   - The ACME and backup tools used the wrong paths, and `list_backups` returned
+     placeholder data.
+
+   The audit script ships in [`scripts/api-audit`](scripts/api-audit), and
+   `--check` can run in CI.
+2. **Too many tools were written for one particular network.** Tools such as
+   `routing_fix_dmz`, `nat_fix_dmz` and `ssh_enable_intervlan_routing` hard-coded
+   a DMZ on `opt8`, specific 10.0.x.0/24 subnets and an NFS server address. On any
+   other firewall they change the wrong interfaces; on one test system `opt1` is
+   a WAN. This fork keeps general building blocks (rules, aliases, interface
+   settings, NAT rules, SSH) and leaves the reasoning about a given network to
+   the AI agent.
+3. **Fixing it properly meant breaking changes.** 26 tools were removed, others
+   changed behaviour, and tools are now hidden when the connected firewall cannot
+   serve them (release too old, plugin not installed). That is a lot to put
+   through upstream review at once, so the changes are collected here.
+   [CHANGELOG.md](CHANGELOG.md) lists every one under *Unreleased*.
+
+Fixes that are not specific to this fork are offered upstream as pull requests
+too. If the original project picks them up, so much the better.
+
+### Thank you
+
+Many thanks to **VinSpo ([@vespo92](https://github.com/vespo92))** for creating
+OPNSenseMCP and publishing it under the MIT License. The architecture, the
+resource layer, the safety modes and most of the tools in this fork are their
+work. The original copyright notice is kept in [LICENSE](LICENSE), as the
+license requires.
 
 ## Features
 
+### 🧭 Version- and plugin-aware
+- Detects the OPNsense release at startup and hides tools that release cannot serve
+- Hides HAProxy / ACME tools when those plugins are not installed
+- Every gate is the first release whose source has the endpoint (see `scripts/api-audit`)
+
 ### 🔥 Firewall Management
-- Complete CRUD operations for firewall rules
-- Proper handling of API-created "automation rules"
-- Inter-VLAN routing configuration
-- Batch rule creation and management
-- Enhanced persistence with multiple fallback methods
+- Create, read, update and delete firewall rules, including negated source/destination ("not local networks")
+- Firewall aliases (create, update, add/remove single entries)
+- Interface groups and their members
+- Firewall log with filters, and live pf states
 
 ### 🌐 NAT Configuration (SSH-based)
 - Outbound NAT rule management
 - NAT mode control (automatic/hybrid/manual/disabled)
-- No-NAT exception rules for inter-VLAN traffic
-- Automated DMZ NAT issue resolution
+- No-NAT exception rules
 - Direct XML configuration manipulation
 
-### 🔍 Network Diagnostics
-- Comprehensive routing analysis
+### 🔍 Network
 - ARP table inspection with vendor identification
-- Interface configuration management
-- Network connectivity troubleshooting
-- Auto-fix capabilities for common issues
+- Interface overview and per-interface settings (block private/bogon networks, enable, MTU; OPNsense 26.7+)
+- VLAN management
 
 ### 🖥️ SSH/CLI Execution
 - Direct command execution on OPNsense
@@ -35,26 +82,31 @@ A Model Context Protocol (MCP) server for comprehensive OPNsense firewall manage
 - Service management and restarts
 
 ### 📊 Additional Capabilities
-- VLAN management
-- DHCP lease viewing and management
+- Kea DHCP subnets and static reservations
 - DNS blocklist configuration
 - HAProxy load balancer support
-- Configuration backup and restore
+- Configuration backups, plus the firewall's own config history and revert
 - Infrastructure as Code support
 
 ## Installation
 
 ### Prerequisites
 - Node.js 18+ to run the server (Bun 1.1.39+ to develop on it)
-- OPNsense firewall (v24.7+ recommended)
+- OPNsense firewall: tested on 26.7. Older releases work, but tools they cannot serve are hidden
 - API credentials for OPNsense
 - SSH access (optional, for advanced features)
 
-### Quick Start with npm
+### Quick Start
 
-1. Install the package:
+This fork is not published to npm: the `opnsense-mcp-server` package on npm is
+the original project. Install from source:
+
+1. Clone and build:
 ```bash
-npm install -g opnsense-mcp-server
+git clone https://github.com/johnsoncarlp/OPNSenseMCP.git
+cd OPNSenseMCP
+npm ci
+npm run build
 ```
 
 2. Create a `.env` file with your credentials:
@@ -78,7 +130,7 @@ OPNSENSE_SSH_PASSWORD=your-password
 
 3. Start the MCP server:
 ```bash
-opnsense-mcp-server
+node dist/index.js
 ```
 
 ### ⚠️ Safety Modes (read this before pointing at a production router)
@@ -95,7 +147,7 @@ can never set or override them) add a safety net:
 
 Both are enforced at the two lowest-level chokepoints this server uses to
 reach the router — the API client and the SSH executor — so they apply
-uniformly across all 140+ tools, not on a per-tool basis. If both are set,
+uniformly across every tool, not on a per-tool basis. If both are set,
 `OPNSENSE_READ_ONLY` wins.
 
 ```bash
@@ -123,12 +175,12 @@ curl -fsSL https://bun.sh/install | bash
 
 2. Clone and install:
 ```bash
-git clone https://github.com/vespo92/OPNSenseMCP.git
+git clone https://github.com/johnsoncarlp/OPNSenseMCP.git
 cd OPNSenseMCP
 bun install
 ```
 
-3. Create your `.env` file (same as npm version above)
+3. Create your `.env` file (same as above)
 
 4. Run with Bun:
 ```bash
@@ -158,7 +210,7 @@ bun run start:bun
 }
 ```
 
-## Usage with Claude Desktop (npm)
+## Usage with Claude Desktop (Node)
 
 Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 
@@ -166,8 +218,8 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 {
   "mcpServers": {
     "opnsense": {
-      "command": "npx",
-      "args": ["opnsense-mcp-server"],
+      "command": "node",
+      "args": ["/path/to/OPNSenseMCP/dist/index.js"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
@@ -259,7 +311,7 @@ build, tests). The published package is still plain Node — it is consumed as
 run it.
 
 ```bash
-git clone https://github.com/vespo92/OPNSenseMCP.git
+git clone https://github.com/johnsoncarlp/OPNSenseMCP.git
 cd OPNSenseMCP
 bun install
 bun run build
@@ -308,20 +360,25 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for gui
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT License: see [LICENSE](LICENSE).
+
+The original work is Copyright (c) 2024 VinSpo, and changes made in this fork
+are Copyright (c) 2026 Carl Johnson. Both notices, and the full MIT permission
+notice, must stay with any copy or substantial portion of this software.
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/vespo92/OPNSenseMCP/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/vespo92/OPNSenseMCP/discussions)
+- **Issues with this fork**: [GitHub Issues](https://github.com/johnsoncarlp/OPNSenseMCP/issues)
+- **The original project**: [vespo92/OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP)
 - **Documentation**: [Full Documentation](docs/)
 
 ## Acknowledgments
 
+- Forked from [OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP) by VinSpo ([@vespo92](https://github.com/vespo92)). Thank you!
 - Built for use with [Anthropic's Claude](https://claude.ai)
 - Implements the [Model Context Protocol](https://modelcontextprotocol.io)
 - Designed for [OPNsense](https://opnsense.org) firewall
 
 ---
 
-**Version**: 0.8.2 | **Status**: Production Ready | **Last Updated**: August 2025
+**Fork of**: OPNSenseMCP 0.11.0 | **Tested against**: OPNsense 26.7 | **Last Updated**: December 2026
