@@ -105,6 +105,9 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   // interfaces/assignment (per-interface settings such as blockpriv): first in core 26.7
   interface_get_config: '26.7',
   interface_update_config: '26.7',
+  // firewall/one_to_one (24.1.9) and firewall/npt (24.1): API-only listings
+  nat_list_one_to_one: '24.1.9',
+  nat_list_npt: '24.1',
 };
 
 /**

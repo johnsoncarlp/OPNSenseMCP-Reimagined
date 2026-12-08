@@ -373,6 +373,13 @@ class OPNSenseMCPServer {
     }
   }
 
+  /** Confirmation text for a write; says plainly when dry-run mode sent nothing. */
+  private writeDone(message: string): string {
+    return this.client?.isDryRun()
+      ? `DRY RUN: nothing was sent to the firewall. Would have: ${message}`
+      : `✅ ${message}`;
+  }
+
   private async ensureInitialized(): Promise<void> {
     if (!this.client) {
       // Try to initialize with environment variables
@@ -2193,11 +2200,21 @@ class OPNSenseMCPServer {
         // NAT Management Tools
         {
           name: 'nat_list_outbound',
-          description: 'List all outbound NAT rules',
+          description: 'List outbound (source) NAT rules, including the ones OPNsense generates automatically (automatic: true). Uses the API on OPNsense 24.1+, SSH before that.',
           inputSchema: {
             type: 'object',
             properties: {}
           }
+        },
+        {
+          name: 'nat_list_one_to_one',
+          description: 'List 1:1 NAT rules (OPNsense API)',
+          inputSchema: { type: 'object', properties: {} }
+        },
+        {
+          name: 'nat_list_npt',
+          description: 'List IPv6 network prefix translation (NPTv6) rules (OPNsense API)',
+          inputSchema: { type: 'object', properties: {} }
         },
         {
           name: 'nat_list_port_forwards',
@@ -2249,12 +2266,12 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_delete_outbound_rule',
-          description: 'Delete an outbound NAT rule by description (SSH mode) or UUID (API mode)',
+          description: 'Delete a manual outbound NAT rule by uuid, or by its exact description if that is unique',
           inputSchema: {
             type: 'object',
             properties: {
               uuid: { type: 'string', description: 'NAT rule UUID (for API mode)' },
-              description: { type: 'string', description: 'NAT rule description (for SSH mode)' }
+              description: { type: 'string', description: 'Exact rule description (used when no uuid is given)' }
             }
           }
         },
@@ -5859,6 +5876,19 @@ class OPNSenseMCPServer {
           }
         }
 
+        case 'nat_list_one_to_one':
+        case 'nat_list_npt': {
+          await this.ensureInitialized();
+          try {
+            const rules = name === 'nat_list_npt'
+              ? await this.natResource!.listNPTRules()
+              : await this.natResource!.listOneToOneRules();
+            return { content: [{ type: 'text', text: JSON.stringify(rules, null, 2) }] };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
+          }
+        }
+
         case 'nat_list_port_forwards': {
           await this.ensureInitialized();
           
@@ -5913,7 +5943,7 @@ class OPNSenseMCPServer {
               content: [{
                 type: 'text',
                 text: success ? 
-                  `✅ NAT mode set to: ${args.mode}` :
+                  this.writeDone(`NAT mode set to: ${args.mode}`) :
                   `❌ Failed to set NAT mode to: ${args.mode}`
               }]
             };
@@ -5949,7 +5979,7 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: `✅ Created outbound NAT rule with UUID: ${result.uuid}`
+                text: this.writeDone(`Created outbound NAT rule with UUID: ${result.uuid}`)
               }]
             };
           } catch (error: any) {
@@ -5977,7 +6007,7 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: `✅ Deleted outbound NAT rule: ${identifier}`
+                text: this.writeDone(`Deleted outbound NAT rule: ${identifier}`)
               }]
             };
           } catch (error: any) {
@@ -6012,7 +6042,7 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: `✅ Created port forward rule with UUID: ${result.uuid}`
+                text: this.writeDone(`Created port forward rule with UUID: ${result.uuid}`)
               }]
             };
           } catch (error: any) {
@@ -6038,7 +6068,7 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: `✅ Deleted port forward rule: ${args.uuid}`
+                text: this.writeDone(`Deleted port forward rule: ${args.uuid}`)
               }]
             };
           } catch (error: any) {
@@ -6090,7 +6120,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
             return {
               content: [{
                 type: 'text',
-                text: '✅ NAT configuration changes applied successfully'
+                text: this.writeDone('NAT configuration changes applied')
               }]
             };
           } catch (error: any) {

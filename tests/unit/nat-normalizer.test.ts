@@ -9,11 +9,15 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { NATResource } from '../../src/resources/firewall/nat.js';
+import { OPNSenseAPIError } from '../../src/api/client.js';
 
 // The normalizers are pure and private; go through the instance rather than
 // re-implementing them, so the test pins real behavior.
+// A firewall without the MVC NAT API (before 24.1): every NAT endpoint is a 404,
+// so NATResource has to fall back to SSH.
 function makeResource(): any {
-  return new NATResource({} as any);
+  const notFound = async () => { throw new OPNSenseAPIError('Endpoint not found', 404); };
+  return new NATResource({ get: notFound, post: notFound } as any);
 }
 
 // The rule from the issue report: enabled, logging off, sync on.
