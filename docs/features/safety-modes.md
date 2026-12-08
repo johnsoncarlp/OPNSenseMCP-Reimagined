@@ -66,8 +66,8 @@ ever needs to branch on mode explicitly.
 
 ## SSHExecutor (`src/resources/ssh/executor.ts`)
 
-The SSH path is a second, separate blast-radius surface: `ssh_execute`,
-`cli_execute`, and several targeted fix/reload tools ultimately call
+The SSH path is a second, separate blast-radius surface: `ssh_execute`
+and several targeted fix/reload tools ultimately call
 `SSHExecutor.execute(command)`, which runs a whitelisted shell command
 directly on the router (`configctl`, `pfctl`, `service`, `rm`, `cp`, `kill`,
 ...). There's no structured payload here to simulate the way there is for a
@@ -85,7 +85,7 @@ differently:
    `up`/`down`/`create`/`destroy`) are always safe.
 3. If the command **matches** the read-only pattern set, it runs normally —
    in *either* safety mode — because it cannot change router state. This is
-   what keeps diagnostics like `ssh_show_pf_rules` and `cli_show_routing`
+   what keeps diagnostics like `ssh_show_pf_rules` and `ssh_show_routing`
    useful even under `OPNSENSE_READ_ONLY=true`.
 4. If it does **not** match:
    - `readOnly: true` → returns a failure result (`success: false`,
@@ -102,7 +102,7 @@ mutation by default — the allowlist is deliberately narrow.
 `OPNSENSE_READ_ONLY=true` additionally:
 
 - Removes all statically-known write-capable tools (`WRITE_TOOL_NAMES` in
-  `src/index.ts`, ~70 of the 147) from the `ListTools` response, so a model
+  `src/index.ts`) from the `ListTools` response, so a model
   never sees them as an option in the first place.
 - Hard-rejects a call to one of those tools by name in the `CallTool`
   handler, even if a client cached an older tool list.
@@ -110,7 +110,7 @@ mutation by default — the allowlist is deliberately narrow.
 This layer is **not** the actual safety boundary — the two chokepoints above
 already reject or simulate the underlying request regardless of which tool
 called it. It exists to fail fast with a clear error and to keep the model
-from even attempting a call that's guaranteed to be blocked. `ssh_*`/`cli_*`
+from even attempting a call that's guaranteed to be blocked. `ssh_*`
 tools are deliberately excluded from this list: the `SSHExecutor` already
 gates per-command (see above), which is more precise than blocking the
 whole tool — blanket-blocking `ssh_show_routing` along with `ssh_execute`

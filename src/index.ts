@@ -67,10 +67,8 @@ import { FirewallAliasResource } from './resources/firewall/alias.js';
 import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
 import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
-import SystemSettingsResource from './resources/system/settings.js';
 import InterfaceConfigResource from './resources/network/interfaces.js';
 import RoutingDiagnosticsResource from './resources/diagnostics/routing.js';
-import CLIExecutorResource from './resources/cli/executor.js';
 import SSHExecutor from './resources/ssh/executor.js';
 import { MonitResource } from './resources/services/monitoring/monit.js';
 import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
@@ -118,8 +116,8 @@ function getSafetyConfig(): { dryRun: boolean; readOnly: boolean } {
  * Tools that mutate router state (create/update/delete/toggle/apply/restore/
  * enable/fix-style operations), used to hide them from ListTools and hard-block
  * them in CallTool when OPNSENSE_READ_ONLY=true. Deliberately excludes
- * ssh_-prefixed and cli_-prefixed tools: those are backed by SSHExecutor/CLIExecutorResource,
- * which already gate per-command (see READ_ONLY_COMMAND_PATTERNS in
+ * ssh_-prefixed tools: those are backed by SSHExecutor, which already gates
+ * per-command (see READ_ONLY_COMMAND_PATTERNS in
  * src/resources/ssh/executor.ts) so read-only diagnostics like
  * ssh_show_pf_rules keep working under OPNSENSE_READ_ONLY instead of being
  * blanket-blocked along with genuinely destructive commands in the same tool.
@@ -142,7 +140,6 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'monit_add_alert', 'monit_update_alert', 'monit_delete_alert',
   'acme_update_certificate', 'acme_renew_certificate', 'acme_sign_certificate',
   'acme_revoke_certificate', 'acme_add_action', 'acme_delete_action',
-  'system_enable_intervlan_routing', 'system_update_firewall_settings',
   'interface_enable_intervlan_routing', 'interface_enable_intervlan_all',
   'interface_configure_dmz', 'interface_update_config',
   'routing_fix_all', 'routing_fix_dmz', 'routing_create_intervlan_rules',
@@ -180,10 +177,8 @@ class OPNSenseMCPServer {
   private macroRecorder: MacroRecorder | null = null;
   private arpResource: ArpTableResource | null = null;
   private firewallLogResource: FirewallLogResource | null = null;
-  private systemSettingsResource: SystemSettingsResource | null = null;
   private interfaceConfigResource: InterfaceConfigResource | null = null;
   private routingDiagnosticsResource: RoutingDiagnosticsResource | null = null;
-  private cliExecutor: CLIExecutorResource | null = null;
   private sshExecutor: SSHExecutor | null = null;
   private monitResource: MonitResource | null = null;
   private acmeResource: AcmeClientResource | null = null;
@@ -311,10 +306,8 @@ class OPNSenseMCPServer {
       this.firewallAliasResource = new FirewallAliasResource(this.client);
       this.arpResource = new ArpTableResource(this.client);
       this.firewallLogResource = new FirewallLogResource(this.client);
-      this.systemSettingsResource = new SystemSettingsResource(this.client);
       this.interfaceConfigResource = new InterfaceConfigResource(this.client);
       this.routingDiagnosticsResource = new RoutingDiagnosticsResource(this.client);
-      this.cliExecutor = new CLIExecutorResource(this.client);
       this.monitResource = new MonitResource(this.client);
       this.acmeResource = new AcmeClientResource(this.client);
 
@@ -1384,36 +1377,6 @@ class OPNSenseMCPServer {
         },
 
         // System Settings Management
-        {
-          name: 'system_get_settings',
-          description: 'Get system-level firewall and routing settings',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'system_enable_intervlan_routing',
-          description: 'Enable inter-VLAN routing at the system level',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'system_update_firewall_settings',
-          description: 'Update system firewall settings',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              blockprivatenetworks: { type: 'string', description: '0 to allow private networks, 1 to block' },
-              blockbogons: { type: 'string', description: '0 to allow bogons, 1 to block' },
-              allowinterlantraffic: { type: 'string', description: '1 to enable inter-LAN traffic' },
-              bypassstaticroutes: { type: 'string', description: '1 to bypass firewall for static routes' },
-              disablereplyto: { type: 'string', description: '1 to disable reply-to' }
-            }
-          }
-        },
 
         // Interface Configuration Management
         {
@@ -1539,90 +1502,6 @@ class OPNSenseMCPServer {
         },
 
         // CLI Execution Tools
-        {
-          name: 'cli_execute',
-          description: 'Execute a CLI command on OPNsense for advanced configuration',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              command: { 
-                type: 'string', 
-                description: 'Command to execute (e.g., configctl, pfctl, netstat)' 
-              },
-              args: { 
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Command arguments' 
-              },
-              timeout: { 
-                type: 'number', 
-                description: 'Timeout in milliseconds',
-                default: 30000
-              }
-            },
-            required: ['command']
-          }
-        },
-        {
-          name: 'cli_fix_interface_blocking',
-          description: 'Fix interface blocking settings via CLI (for DMZ routing issues)',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              interfaceName: { 
-                type: 'string', 
-                description: 'Interface name (e.g., opt8 for DMZ)' 
-              }
-            },
-            required: ['interfaceName']
-          }
-        },
-        {
-          name: 'cli_reload_firewall',
-          description: 'Reload firewall rules via CLI',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'cli_show_routing',
-          description: 'Show routing table via CLI',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'cli_fix_dmz_routing',
-          description: 'Comprehensive DMZ routing fix via CLI',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'cli_check_nfs',
-          description: 'Check NFS connectivity from DMZ',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              truenasIP: { 
-                type: 'string', 
-                description: 'TrueNAS IP address',
-                default: '10.0.0.14'
-              }
-            }
-          }
-        },
-        {
-          name: 'cli_apply_changes',
-          description: 'Apply all configuration changes via CLI',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
 
         // HAProxy Backend Management
         {
@@ -4875,77 +4754,6 @@ class OPNSenseMCPServer {
         }
 
         // System Settings Management
-        case 'system_get_settings': {
-          await this.ensureInitialized();
-
-          try {
-            const settings = await this.systemSettingsResource!.getAllSettings();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: JSON.stringify(settings, null, 2)
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to get system settings: ${error.message}`
-            );
-          }
-        }
-
-        case 'system_enable_intervlan_routing': {
-          await this.ensureInitialized();
-          
-          try {
-            const success = await this.systemSettingsResource!.enableInterVLANRouting();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  'Inter-VLAN routing enabled successfully at system level' : 
-                  'Failed to enable inter-VLAN routing at system level'
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to enable inter-VLAN routing: ${error.message}`
-            );
-          }
-        }
-
-        case 'system_update_firewall_settings': {
-          await this.ensureInitialized();
-          
-          try {
-            const settings: any = {};
-            if (args?.blockprivatenetworks !== undefined) settings.blockprivatenetworks = args.blockprivatenetworks;
-            if (args?.blockbogons !== undefined) settings.blockbogons = args.blockbogons;
-            if (args?.allowinterlantraffic !== undefined) settings.allowinterlantraffic = args.allowinterlantraffic;
-            if (args?.bypassstaticroutes !== undefined) settings.bypassstaticroutes = args.bypassstaticroutes;
-            if (args?.disablereplyto !== undefined) settings.disablereplyto = args.disablereplyto;
-            
-            const success = await this.systemSettingsResource!.updateFirewallSettings(settings);
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  'Firewall settings updated successfully' : 
-                  'Failed to update firewall settings'
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to update firewall settings: ${error.message}`
-            );
-          }
-        }
-
         // Interface Configuration Management
         case 'interface_list_overview': {
           await this.ensureInitialized();
@@ -5272,182 +5080,6 @@ class OPNSenseMCPServer {
         }
 
         // CLI Execution Tools
-        case 'cli_execute': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.command) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'command parameter is required'
-            );
-          }
-          
-          try {
-            const result = await this.cliExecutor!.execute({
-              command: args.command as string,
-              args: args.args as string[] || [],
-              timeout: args.timeout as number || 30000
-            });
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `Command executed successfully:\n${result.output || 'No output'}` :
-                  `Command failed: ${result.error}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to execute CLI command: ${error.message}`
-            );
-          }
-        }
-
-        case 'cli_fix_interface_blocking': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.interfaceName) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'interfaceName parameter is required'
-            );
-          }
-          
-          try {
-            const result = await this.cliExecutor!.disableInterfaceBlocking(
-              args.interfaceName as string
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ Successfully disabled blocking on interface ${args.interfaceName}` :
-                  `❌ Failed to fix interface blocking: ${result.error}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to fix interface blocking: ${error.message}`
-            );
-          }
-        }
-
-        case 'cli_reload_firewall': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.cliExecutor!.reloadFirewall();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  '✅ Firewall rules reloaded successfully' :
-                  `❌ Failed to reload firewall: ${result.error}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to reload firewall: ${error.message}`
-            );
-          }
-        }
-
-        case 'cli_show_routing': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.cliExecutor!.getRoutingTable();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `Routing Table:\n${result.output}` :
-                  `Failed to get routing table: ${result.error}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to get routing table: ${error.message}`
-            );
-          }
-        }
-
-        case 'cli_fix_dmz_routing': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.cliExecutor!.runComprehensiveDMZFix();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ DMZ Routing Fix Completed\n\n${result.output}` :
-                  `❌ DMZ Fix Failed\n\n${result.output}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to fix DMZ routing: ${error.message}`
-            );
-          }
-        }
-
-        case 'cli_check_nfs': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.cliExecutor!.checkNFSConnectivity(
-              args?.truenasIP as string || '10.0.0.14'
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `NFS Exports Available:\n${result.output}` :
-                  `Failed to check NFS: ${result.error}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to check NFS connectivity: ${error.message}`
-            );
-          }
-        }
-
-        case 'cli_apply_changes': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.cliExecutor!.applyAllChanges();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ All configuration changes applied successfully\n${result.output}` :
-                  `❌ Failed to apply changes: ${result.error}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to apply changes: ${error.message}`
-            );
-          }
-        }
-
         // SSH Execution Tools
         case 'ssh_execute': {
           await this.ensureInitialized();
