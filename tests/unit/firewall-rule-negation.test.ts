@@ -1,0 +1,79 @@
+/**
+ * Source/destination negation on create/update.
+ *
+ * "Allow <net> to the Internet" is written in OPNsense as destination =
+ * <alias of local networks> with destination_not = 1. Without a way to set
+ * the flag, a rule meant for Internet-bound traffic silently matches only
+ * local traffic, and the intended flow falls through to the default deny.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { FirewallRuleResource } from '../../src/resources/firewall/rule.js';
+
+function fakeClient(existingRule: Record<string, any> = {}) {
+  return {
+    get: vi.fn(async (path: string) =>
+      path.startsWith('/firewall/filter/getRule/') ? { rule: existingRule } : {}
+    ),
+    post: vi.fn(async (path: string) =>
+      path === '/firewall/filter/addRule' ? { result: 'saved', uuid: 'new-uuid' } : { status: 'ok' }
+    ),
+  };
+}
+
+// create() applies, then re-lists and re-reads the rule to verify it with
+// retries and delays; only the addRule payload matters here.
+function resourceFor(client: ReturnType<typeof fakeClient>) {
+  const r = new FirewallRuleResource(client as any);
+  vi.spyOn(r, 'applyChanges').mockResolvedValue(undefined);
+  vi.spyOn(r, 'getAllRules').mockResolvedValue([]);
+  vi.spyOn(r, 'get').mockResolvedValue(null);
+  return r;
+}
+
+const baseRule = {
+  enabled: '1',
+  action: 'pass',
+  interface: 'lan',
+  direction: 'in',
+  ipprotocol: 'inet',
+  protocol: 'TCP',
+  source_net: 'lan',
+  destination_net: 'local_nets',
+};
+
+describe('create(): source_not / destination_not', () => {
+  it('sends destination_not=1 when asked', async () => {
+    const client = fakeClient();
+    await resourceFor(client).create({ ...baseRule, destination_not: '1' });
+
+    const add = client.post.mock.calls.find(([p]) => p === '/firewall/filter/addRule')!;
+    expect(add[1].rule.destination_not).toBe('1');
+    expect(add[1].rule.source_not).toBe('0');
+  });
+
+  it('defaults both flags to "0" so existing callers keep their meaning', async () => {
+    const client = fakeClient();
+    await resourceFor(client).create(baseRule);
+
+    const add = client.post.mock.calls.find(([p]) => p === '/firewall/filter/addRule')!;
+    expect(add[1].rule.source_not).toBe('0');
+    expect(add[1].rule.destination_not).toBe('0');
+  });
+});
+
+describe('update(): negation flags survive the getRule -> setRule round trip', () => {
+  it('flips destination_not and keeps the other fields', async () => {
+    const client = fakeClient({
+      ...baseRule,
+      protocol: { TCP: { value: 'TCP', selected: 1 }, UDP: { value: 'UDP', selected: 0 } },
+      source_not: '0',
+      destination_not: '0',
+    });
+    await new FirewallRuleResource(client as any).update('rule-uuid', { destination_not: '1' });
+
+    const set = client.post.mock.calls.find(([p]) => p === '/firewall/filter/setRule/rule-uuid')!;
+    expect(set[1].rule.destination_not).toBe('1');
+    expect(set[1].rule.source_not).toBe('0');
+    expect(set[1].rule.protocol).toBe('TCP');
+  });
+});
