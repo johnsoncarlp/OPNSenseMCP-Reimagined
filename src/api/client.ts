@@ -551,13 +551,6 @@ export class OPNSenseAPIClient {
     return this.get('/firewall/filter/get');
   }
 
-  /**
-   * Save firewall configuration
-   */
-  async saveFirewallConfig(): Promise<any> {
-    return this.post('/firewall/filter/savepoint');
-  }
-
   // ===== BACKUP METHODS =====
 
   /**
