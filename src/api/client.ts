@@ -825,24 +825,27 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * Trigger renewal of a specific certificate
+   * Renew a certificate. The ACME client has no separate renew action: the
+   * GUI's "Issue/Renew" button calls certificates/sign, and acme.sh renews
+   * an already-issued certificate.
    */
   async renewAcmeCertificate(uuid: string): Promise<any> {
-    return this.post(`/acmeclient/service/renewCert/${uuid}`);
+    return this.signAcmeCertificate(uuid);
   }
 
   /**
-   * Trigger signing/issuing of a specific certificate
+   * Issue (or renew) a specific certificate: POST acmeclient/certificates/sign/{uuid}.
+   * Returns { response: <configd output> }, or { result: 'failed' } for an unknown uuid.
    */
   async signAcmeCertificate(uuid: string): Promise<any> {
-    return this.post(`/acmeclient/service/signCert/${uuid}`);
+    return this.post(`/acmeclient/certificates/sign/${uuid}`);
   }
 
   /**
-   * Revoke a certificate
+   * Revoke a certificate: POST acmeclient/certificates/revoke/{uuid}.
    */
   async revokeAcmeCertificate(uuid: string): Promise<any> {
-    return this.post(`/acmeclient/service/revokeCert/${uuid}`);
+    return this.post(`/acmeclient/certificates/revoke/${uuid}`);
   }
 
   // ===== MONIT METHODS =====
