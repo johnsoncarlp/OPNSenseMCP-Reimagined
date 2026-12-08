@@ -65,6 +65,7 @@ import { DnsBlocklistResource } from './resources/services/dns/blocklist.js';
 import { HAProxyResource } from './resources/services/haproxy/index.js';
 import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
+import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
 import SystemSettingsResource from './resources/system/settings.js';
 import InterfaceConfigResource from './resources/network/interfaces.js';
 import RoutingDiagnosticsResource from './resources/diagnostics/routing.js';
@@ -170,6 +171,7 @@ class OPNSenseMCPServer {
   private haproxyResource: HAProxyResource | null = null;
   private macroRecorder: MacroRecorder | null = null;
   private arpResource: ArpTableResource | null = null;
+  private firewallLogResource: FirewallLogResource | null = null;
   private systemSettingsResource: SystemSettingsResource | null = null;
   private interfaceConfigResource: InterfaceConfigResource | null = null;
   private routingDiagnosticsResource: RoutingDiagnosticsResource | null = null;
@@ -297,6 +299,7 @@ class OPNSenseMCPServer {
       this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
       this.haproxyResource = new HAProxyResource(this.client);
       this.arpResource = new ArpTableResource(this.client);
+      this.firewallLogResource = new FirewallLogResource(this.client);
       this.systemSettingsResource = new SystemSettingsResource(this.client);
       this.interfaceConfigResource = new InterfaceConfigResource(this.client);
       this.routingDiagnosticsResource = new RoutingDiagnosticsResource(this.client);
@@ -560,6 +563,36 @@ class OPNSenseMCPServer {
               enable: { type: 'boolean', description: 'Optional: set logging explicitly (true=on, false=off). If omitted, the current state is flipped.' }
             },
             required: ['uuid']
+          }
+        },
+        {
+          name: 'get_firewall_log',
+          description: 'Read the live firewall (filter) log, newest first, to see what was passed or blocked and by which rule. ' +
+            'The log is a small ring buffer (often only minutes on a busy firewall). Filters are applied after reading `limit` lines.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              limit: { type: 'number', description: 'Log lines to scan, newest first (default 500, max 5000)' },
+              action: { type: 'string', enum: ['pass', 'block', 'reject'], description: 'Only this action' },
+              interface: { type: 'string', description: 'Interface device (vlan0.200) or description (IoT), case-insensitive' },
+              host: { type: 'string', description: 'IP that is either source or destination' },
+              src: { type: 'string', description: 'Exact source IP' },
+              dst: { type: 'string', description: 'Exact destination IP' },
+              port: { type: 'string', description: 'Source or destination port' },
+              rule: { type: 'string', description: 'Substring of the matching rule description, e.g. "Default deny"' }
+            }
+          }
+        },
+        {
+          name: 'list_firewall_states',
+          description: 'List live pf states (active connections) tracked by the firewall, optionally filtered by text or by the rule that created them',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              search: { type: 'string', description: 'Free-text filter: address, port or protocol' },
+              ruleId: { type: 'string', description: 'Only states created by this rule (its uuid)' },
+              limit: { type: 'number', description: 'Max rows (default 100)' }
+            }
           }
         },
         {
@@ -2832,6 +2865,7 @@ class OPNSenseMCPServer {
               this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
               this.haproxyResource = new HAProxyResource(this.client);
               this.arpResource = new ArpTableResource(this.client);
+              this.firewallLogResource = new FirewallLogResource(this.client);
               
               // Initialize macro recorder
               this.macroRecorder = new MacroRecorder(this.client, process.env.MACRO_STORAGE_PATH);
@@ -3288,6 +3322,28 @@ class OPNSenseMCPServer {
               error.message
             );
           }
+        }
+
+        case 'get_firewall_log': {
+          await this.ensureInitialized();
+          const result = await this.firewallLogResource!.getLog((args || {}) as any);
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(result, null, 2)
+            }]
+          };
+        }
+
+        case 'list_firewall_states': {
+          await this.ensureInitialized();
+          const result = await this.firewallLogResource!.queryStates((args || {}) as any);
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(result, null, 2)
+            }]
+          };
         }
 
         case 'find_firewall_rules': {
