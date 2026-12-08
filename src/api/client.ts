@@ -190,6 +190,25 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * Whether a POST is a read in disguise. OPNsense serves its list/search
+   * endpoints as POST (the bootgrid body carries paging, sort and the search
+   * phrase), e.g. `firewall/filter/searchRule`, `kea/leases4/search`,
+   * `diagnostics/firewall/query_states`. These change nothing on the router,
+   * so the safety modes must not block or simulate them — otherwise every
+   * list tool is broken under OPNSENSE_READ_ONLY, the mode meant for
+   * looking around safely.
+   *
+   * Matched on the action segment (`module/controller/action[/params]`),
+   * camelCase or snake_case. Deliberately narrow: only `search*` and `query*`.
+   */
+  static isReadOnlyPost(path: string): boolean {
+    const segments = path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/');
+    const action = segments[2];
+    if (!action) return false;
+    return /^(search|query)([A-Z_]|$)/.test(action);
+  }
+
+  /**
    * Guard invoked at the top of every mutating request (POST/PUT/DELETE).
    * Returns a synthetic response to short-circuit with when the caller
    * should not proceed to the real network call (dry-run or blocked),
@@ -316,7 +335,9 @@ export class OPNSenseAPIClient {
    * POST request - WITH Content-Type header
    */
   async post<T = any>(path: string, data: any = {}): Promise<T> {
-    const guarded = this.guardMutation('POST', path, data);
+    const guarded = OPNSenseAPIClient.isReadOnlyPost(path)
+      ? undefined
+      : this.guardMutation('POST', path, data);
     if (guarded) return guarded as unknown as T;
 
     const startTime = Date.now();

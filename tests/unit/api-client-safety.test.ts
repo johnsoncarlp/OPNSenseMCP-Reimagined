@@ -93,15 +93,15 @@ describe('OPNSenseAPIClient dry-run mode', () => {
     });
   });
 
-  it('leaves true GET requests unaffected, even though search* helpers are POST-backed and get simulated', async () => {
+  it('sends search*/query* POSTs for real, since they only read', async () => {
     const client = new OPNSenseAPIClient(baseConfig({ dryRun: true }));
+    mockAxiosInstance.post.mockResolvedValue(okResponse({ rows: [{ uuid: 'r1' }], total: 1 }));
 
-    // searchFirewallRules() is implemented as a POST to a searchItem endpoint,
-    // so it is a mutation-shaped call as far as the client is concerned and
-    // gets simulated like any other POST.
+    // searchFirewallRules() is a POST to firewall/filter/searchRule: a read.
     const rules = await client.searchFirewallRules();
-    expect(mockAxiosInstance.post).not.toHaveBeenCalled();
-    expect((rules as any).dryRun).toBe(true);
+    expect(mockAxiosInstance.post).toHaveBeenCalledTimes(1);
+    expect((rules as any).dryRun).toBeUndefined();
+    expect((rules as any).rows).toHaveLength(1);
 
     // A real GET always goes through untouched.
     await client.get('/core/firmware/info');
@@ -149,6 +149,14 @@ describe('OPNSenseAPIClient read-only mode', () => {
     expect(data).toBeDefined();
   });
 
+  it('still sends search*/query* POSTs, which only read', async () => {
+    const client = new OPNSenseAPIClient(baseConfig({ readOnly: true }));
+    await client.post('/firewall/filter/searchRule', { current: 1 });
+    await client.post('/diagnostics/firewall/query_states', {});
+    await client.post('/kea/leases4/search', {});
+    expect(mockAxiosInstance.post).toHaveBeenCalledTimes(3);
+  });
+
   it('takes precedence over dryRun when both are set', async () => {
     const client = new OPNSenseAPIClient(baseConfig({ dryRun: true, readOnly: true }));
     await expect(client.post('/firewall/filter/addRule', { rule: {} })).rejects.toThrow(OPNSenseAPIError);
@@ -158,5 +166,32 @@ describe('OPNSenseAPIClient read-only mode', () => {
   it('reports isReadOnly() as true', () => {
     const client = new OPNSenseAPIClient(baseConfig({ readOnly: true }));
     expect(client.isReadOnly()).toBe(true);
+  });
+});
+
+describe('OPNSenseAPIClient.isReadOnlyPost', () => {
+  it.each([
+    '/firewall/filter/searchRule',
+    '/firewall/alias/search_item',
+    '/diagnostics/firewall/query_states',
+    '/diagnostics/interface/searchArp',
+    '/kea/leases4/search',
+    'api/kea/dhcpv4/searchReservation',
+    '/unbound/settings/searchHostOverride?x=1',
+  ])('treats %s as a read', (path) => {
+    expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(true);
+  });
+
+  it.each([
+    '/firewall/filter/addRule',
+    '/firewall/filter/apply',
+    '/firewall/filter/setRule/searchRule',
+    '/diagnostics/firewall/kill_states',
+    '/core/service/restart',
+    '/kea/service/reconfigure',
+    '/searchy',
+    '/firewall/filter/searching',
+  ])('treats %s as a write', (path) => {
+    expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(false);
   });
 });
