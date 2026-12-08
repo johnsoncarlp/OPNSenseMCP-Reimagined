@@ -27,7 +27,7 @@ export class NetworkQueryMCP {
   
   constructor() {
     // Initialize database connection
-    const connectionString = `postgresql://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@${process.env.POSTGRES_HOST || '10.0.0.2'}:${process.env.POSTGRES_PORT || '5432'}/${process.env.POSTGRES_DB}`;
+    const connectionString = `postgresql://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@${process.env.POSTGRES_HOST || 'localhost'}:${process.env.POSTGRES_PORT || '5432'}/${process.env.POSTGRES_DB}`;
     
     const pool = new Pool({ connectionString });
     this.db = drizzle(pool);

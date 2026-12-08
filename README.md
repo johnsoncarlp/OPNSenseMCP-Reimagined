@@ -181,75 +181,43 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 
 ## Common Use Cases
 
-### Fix DMZ NAT Issues
+Tools are building blocks: the agent combines them for the task at hand.
+
+### Find why traffic between two networks is blocked
 ```javascript
-// Automatically fix DMZ to LAN routing
-await mcp.call('nat_fix_dmz', {
-  dmzNetwork: '10.0.6.0/24',
-  lanNetwork: '10.0.0.0/24'
-});
+// The rules, then whether the receiving interface drops private or bogon sources
+await mcp.call('list_firewall_rules', {});
+await mcp.call('interface_get_config', { interfaceName: 'opt1' });
 ```
 
-### Create Firewall Rules
+### Allow one service between two networks
 ```javascript
-// Allow NFS from DMZ to NAS
-await mcp.call('firewall_create_rule', {
+await mcp.call('create_firewall_rule', {
   action: 'pass',
-  interface: 'opt8',
-  source: '10.0.6.0/24',
-  destination: '10.0.0.14/32',
-  protocol: 'tcp',
-  destination_port: '2049',
-  description: 'Allow NFS from DMZ'
-});
-```
-
-### Diagnose Routing Issues
-```javascript
-// Run comprehensive routing diagnostics
-await mcp.call('routing_diagnostics', {
-  sourceNetwork: '10.0.6.0/24',
-  destNetwork: '10.0.0.0/24'
-});
-```
-
-### Execute CLI Commands
-```javascript
-// Run any OPNsense CLI command
-await mcp.call('system_execute_command', {
-  command: 'pfctl -s state | grep 10.0.6'
+  interface: 'opt1',
+  direction: 'in',
+  protocol: 'TCP',
+  source: '192.168.10.0/24',
+  destination: '192.168.1.10',
+  destinationPort: '2049',
+  description: 'NFS from lab to NAS'
 });
 ```
 
 ## MCP Tools Reference
 
-The server provides 50+ MCP tools organized by category:
+Tools the connected firewall cannot serve (too old a release, or a missing
+plugin) are hidden automatically. Main groups:
 
-### Firewall Tools
-- `firewall_list_rules` - List all firewall rules
-- `firewall_create_rule` - Create a new rule
-- `firewall_update_rule` - Update existing rule
-- `firewall_delete_rule` - Delete a rule
-- `firewall_apply_changes` - Apply pending changes
-
-### NAT Tools
-- `nat_list_outbound` - List outbound NAT rules
-- `nat_set_mode` - Set NAT mode
-- `nat_create_outbound_rule` - Create NAT rule
-- `nat_fix_dmz` - Fix DMZ NAT issues
-- `nat_analyze_config` - Analyze NAT configuration
-
-### Network Tools
-- `arp_list` - List ARP table entries
-- `routing_diagnostics` - Diagnose routing issues
-- `routing_fix_all` - Auto-fix routing problems
-- `interface_list` - List network interfaces
-- `vlan_create` - Create VLAN
-
-### System Tools
-- `system_execute_command` - Execute CLI command
-- `backup_create` - Create configuration backup
-- `service_restart` - Restart a service
+- **Firewall rules:** `list_firewall_rules`, `get_firewall_rule`, `find_firewall_rules`,
+  `create_firewall_rule`, `update_firewall_rule`, `delete_firewall_rule`, `toggle_firewall_rule`
+- **Devices:** `list_arp_entries`, `find_arp_by_ip`, `find_arp_by_mac`
+- **Interfaces and VLANs:** `interface_list_overview`, `interface_get_config`, `interface_update_config`,
+  `list_vlans`, `create_vlan`
+- **NAT:** `nat_list_outbound`, `nat_get_mode`, `nat_set_mode`, `nat_create_outbound_rule`
+- **DNS blocklist:** `block_domain`, `unblock_domain`, `list_dns_blocklist`
+- **Backups:** `create_backup`, `list_backups`, `restore_backup`
+- **Shell (needs SSH):** `ssh_execute`, `ssh_show_routing`, `ssh_show_pf_rules`, `ssh_system_status`
 
 For a complete list, see [docs/api/mcp-tools.md](docs/api/mcp-tools.md).
 

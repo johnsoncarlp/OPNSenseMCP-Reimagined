@@ -564,123 +564,6 @@ export class SSHExecutor extends EventEmitter {
   // ===== HIGH-LEVEL OPNSENSE OPERATIONS =====
 
   /**
-   * Fix interface blocking settings via SSH
-   */
-  async fixInterfaceBlocking(interfaceName: string): Promise<CommandResult> {
-    logger.info(`[SSH] Fixing interface blocking for ${interfaceName}`);
-    
-    const commands = [
-      `configctl interface set blockpriv ${interfaceName} 0`,
-      `configctl interface set blockbogons ${interfaceName} 0`,
-      `configctl interface reconfigure ${interfaceName}`,
-      'configctl filter reload'
-    ];
-    
-    const batch = await this.executeBatch(commands, { stopOnError: false });
-    
-    return {
-      success: batch.success,
-      stdout: batch.results.map(r => r.stdout).filter(s => s).join('\n'),
-      stderr: batch.results.map(r => r.stderr).filter(s => s).join('\n'),
-      exitCode: batch.success ? 0 : 1,
-      duration: batch.totalDuration,
-      command: 'fix_interface_blocking',
-      timestamp: batch.timestamp
-    };
-  }
-
-  /**
-   * Fix DMZ routing completely via SSH
-   */
-  async fixDMZRouting(): Promise<CommandResult> {
-    logger.info('[SSH] Applying comprehensive DMZ routing fix');
-    
-    const commands = [
-      // Backup config first
-      'cp /conf/config.xml /conf/config.xml.backup',
-      
-      // Fix interface blocking
-      'configctl interface set blockpriv opt8 0',
-      'configctl interface set blockbogons opt8 0',
-      
-      // Also fix for other interfaces that might affect routing
-      'configctl interface set blockpriv opt1 0',  // LAN
-      'configctl interface set blockbogons opt1 0',
-      
-      // Reconfigure interfaces
-      'configctl interface reconfigure opt8',
-      'configctl interface reconfigure opt1',
-      
-      // Add static routes if needed
-      'route add -net 10.0.0.0/24 10.0.6.1 2>/dev/null || true',
-      'route add -net 10.0.6.0/24 10.0.0.1 2>/dev/null || true',
-      
-      // Reload firewall with proper rules
-      'pfctl -f /tmp/rules.debug',
-      'configctl filter reload',
-      
-      // Ensure filter is synced
-      'configctl filter sync',
-      
-      // Reload all services to apply changes
-      '/usr/local/etc/rc.reload_all'
-    ];
-    
-    const batch = await this.executeBatch(commands, { stopOnError: false });
-    
-    return {
-      success: batch.success,
-      stdout: `DMZ Routing Fix Results:\n${batch.results.map((r, i) => 
-        `${r.success ? '✅' : '❌'} Step ${i + 1}: ${commands[i]}\n${r.stdout || r.stderr}`
-      ).join('\n')}`,
-      stderr: batch.results.filter(r => !r.success).map(r => r.stderr).join('\n'),
-      exitCode: batch.success ? 0 : 1,
-      duration: batch.totalDuration,
-      command: 'fix_dmz_routing',
-      timestamp: batch.timestamp
-    };
-  }
-
-  /**
-   * Enable inter-VLAN routing via SSH
-   */
-  async enableInterVLANRouting(): Promise<CommandResult> {
-    logger.info('[SSH] Enabling inter-VLAN routing');
-    
-    const commands = [
-      // Enable IP forwarding
-      'sysctl net.inet.ip.forwarding=1',
-      'sysctl net.inet6.ip6.forwarding=1',
-      
-      // Disable blocking on all VLAN interfaces
-      'for iface in opt1 opt2 opt3 opt4 opt5 opt6 opt7 opt8; do configctl interface set blockpriv $iface 0; done',
-      'for iface in opt1 opt2 opt3 opt4 opt5 opt6 opt7 opt8; do configctl interface set blockbogons $iface 0; done',
-      
-      // Reconfigure all interfaces
-      'for iface in opt1 opt2 opt3 opt4 opt5 opt6 opt7 opt8; do configctl interface reconfigure $iface; done',
-      
-      // Reload firewall
-      'configctl filter reload',
-      'pfctl -f /tmp/rules.debug',
-      
-      // Apply all changes
-      '/usr/local/etc/rc.reload_all'
-    ];
-    
-    const batch = await this.executeBatch(commands, { stopOnError: false });
-    
-    return {
-      success: batch.success,
-      stdout: batch.results.map(r => r.stdout).filter(s => s).join('\n'),
-      stderr: batch.results.map(r => r.stderr).filter(s => s).join('\n'),
-      exitCode: batch.success ? 0 : 1,
-      duration: batch.totalDuration,
-      command: 'enable_intervlan_routing',
-      timestamp: batch.timestamp
-    };
-  }
-
-  /**
    * Get routing table via SSH
    */
   async getRoutingTable(): Promise<CommandResult> {
@@ -780,34 +663,6 @@ export class SSHExecutor extends EventEmitter {
       exitCode: batch.success ? 0 : 1,
       duration: batch.totalDuration,
       command: 'restore_config',
-      timestamp: batch.timestamp
-    };
-  }
-
-  /**
-   * Check NFS connectivity
-   */
-  async checkNFSConnectivity(targetIP: string = '10.0.0.14'): Promise<CommandResult> {
-    const commands = [
-      `ping -c 1 ${targetIP}`,
-      `showmount -e ${targetIP}`
-    ];
-    
-    const batch = await this.executeBatch(commands);
-    
-    // Parse NFS exports if successful
-    if (batch.success && batch.results[1]?.stdout) {
-      const exports = this.parseNFSExports(batch.results[1].stdout);
-      batch.results[1].stdout = JSON.stringify(exports, null, 2);
-    }
-    
-    return {
-      success: batch.success,
-      stdout: batch.results.map(r => r.stdout).filter(s => s).join('\n\n'),
-      stderr: batch.results.map(r => r.stderr).filter(s => s).join('\n'),
-      exitCode: batch.success ? 0 : 1,
-      duration: batch.totalDuration,
-      command: 'check_nfs_connectivity',
       timestamp: batch.timestamp
     };
   }
@@ -917,22 +772,6 @@ export class SSHExecutor extends EventEmitter {
     };
   }
 
-  /**
-   * Apply quick DMZ fix (streamlined version)
-   */
-  async quickDMZFix(): Promise<CommandResult> {
-    logger.info('[SSH] Applying quick DMZ fix');
-    
-    // Single command chain for speed
-    const command = [
-      'configctl interface set blockpriv opt8 0',
-      'configctl interface set blockbogons opt8 0',
-      'configctl interface reconfigure opt8',
-      'configctl filter reload'
-    ].join(' && ');
-    
-    return this.execute(command, { timeout: 60000 });
-  }
 }
 
 export default SSHExecutor;

@@ -31,8 +31,6 @@ MCP Client → NAT Tool → SSH Executor → OPNsense Config XML → Apply Chang
 - Support for interface selection
 - Rule descriptions and logging
 
-### DMZ Fix Capability
-Automated fix for common DMZ NAT issues where inter-VLAN traffic gets incorrectly NAT'd to WAN.
 
 ## Configuration
 
@@ -80,22 +78,6 @@ await mcp.call('nat_create_outbound_rule', {
 });
 ```
 
-### nat_fix_dmz
-Comprehensive DMZ NAT fix.
-```javascript
-await mcp.call('nat_fix_dmz', {
-  dmzNetwork: '10.0.6.0/24',
-  lanNetwork: '10.0.0.0/24',
-  iotNetwork: '10.0.2.0/24' // optional
-});
-```
-
-### nat_quick_fix_dmz
-Quick DMZ fix with default networks.
-```javascript
-await mcp.call('nat_quick_fix_dmz');
-```
-
 ### nat_analyze_config
 Analyze NAT configuration for issues.
 ```javascript
@@ -125,16 +107,6 @@ The NAT configuration in `/conf/config.xml`:
 ```
 
 ## Common Use Cases
-
-### Fix DMZ Inter-VLAN Routing
-```javascript
-// Problem: DMZ can't reach internal networks
-// Solution: Create no-NAT rules
-await mcp.call('nat_fix_dmz', {
-  dmzNetwork: '10.0.6.0/24',
-  lanNetwork: '10.0.0.0/24'
-});
-```
 
 ### Enable Hybrid NAT Mode
 ```javascript

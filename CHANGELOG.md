@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed (breaking): network-specific "fix" tools
+The tools below encoded one particular network: a DMZ on `opt8` (10.0.6.0/24)
+reaching an NFS server at 10.0.0.14 on 10.0.0.0/24, guests on VLAN 4, and so
+on. On any other firewall they change the wrong interfaces (for example, `opt1`
+is often a WAN) or create rules for networks that do not exist. Several also
+ran commands OPNsense does not have (`configctl interface set ...`) or did
+harmful things (static routes for directly connected networks, `pfctl -f` of
+a stale ruleset). The general tools cover what they were for, and the agent
+decides how to combine them:
+- `routing_fix_dmz`, `routing_fix_all`, `routing_diagnostics`,
+  `routing_create_intervlan_rules` (this one put every rule on `lan`): use
+  `list_firewall_rules`, `interface_get_config` and `create_firewall_rule`.
+- `interface_enable_intervlan_routing`, `interface_enable_intervlan_all`,
+  `interface_configure_dmz`: use `interface_update_config` with
+  `blockpriv`/`blockbogons`.
+- `nat_fix_dmz`, `nat_quick_fix_dmz`, `nat_cleanup_dmz_fix`: these turned on
+  hybrid NAT and added no-NAT rules between internal networks, which outbound
+  NAT on the WAN never touches. Use the `nat_*` rule tools directly.
+- `ssh_fix_dmz_routing`, `ssh_quick_dmz_fix`, `ssh_enable_intervlan_routing`,
+  `ssh_fix_interface_blocking`, `ssh_check_nfs_connectivity`: use
+  `ssh_execute` (e.g. `showmount -e <host>`).
+- `get_guest_devices`, which treated `opt3`, `vlan4` or 10.0.4.x as the guest
+  network: use `get_devices_by_interface`.
+- Firewall presets `allow-minecraft`, `allow-nfs-tcp` and `allow-nfs-udp` (the
+  last two defaulted to 10.0.6.0/24 to 10.0.0.14).
+- The optional Postgres integration defaults `POSTGRES_HOST` to `localhost`,
+  not 10.0.0.2.
+
 ### Added
 - **Safety modes**: `OPNSENSE_READ_ONLY` and `OPNSENSE_DRY_RUN` environment variables to prevent an agent from making unintended changes to a production router.
   - `OPNSENSE_READ_ONLY=true` rejects every mutating API call and every non-whitelisted SSH command before it's sent, and hides write-capable tools from the MCP tool list.

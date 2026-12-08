@@ -19,7 +19,7 @@ export async function createNetworkQueryEngine(config?: {
   postgresPassword?: string;
   postgresDb?: string;
 }) {
-  const connectionString = `postgresql://${config?.postgresUser || process.env.POSTGRES_USER}:${config?.postgresPassword || process.env.POSTGRES_PASSWORD}@${config?.postgresHost || process.env.POSTGRES_HOST || '10.0.0.2'}:${config?.postgresPort || process.env.POSTGRES_PORT || '5432'}/${config?.postgresDb || process.env.POSTGRES_DB || 'opnsense_mcp'}`;
+  const connectionString = `postgresql://${config?.postgresUser || process.env.POSTGRES_USER}:${config?.postgresPassword || process.env.POSTGRES_PASSWORD}@${config?.postgresHost || process.env.POSTGRES_HOST || 'localhost'}:${config?.postgresPort || process.env.POSTGRES_PORT || '5432'}/${config?.postgresDb || process.env.POSTGRES_DB || 'opnsense_mcp'}`;
   
   const queryProcessor = new NaturalLanguageQueryProcessor(connectionString);
   const fingerprinting = new DeviceFingerprintingService(connectionString);

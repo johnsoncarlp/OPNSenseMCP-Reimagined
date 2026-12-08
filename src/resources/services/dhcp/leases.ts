@@ -173,29 +173,6 @@ export class DhcpLeaseResource {
   }
 
   /**
-   * Get leases for guest network (VLAN 4)
-   */
-  async getGuestLeases(): Promise<DhcpLease[]> {
-    // Try multiple possible interface names for VLAN 4
-    const possibleInterfaces = ['igc2_vlan4', 'vlan4', 'opt3', 'guest'];
-    const leases = await this.listLeases();
-    
-    return leases.filter(lease => {
-      // Check if the interface matches any of the possible names
-      if (possibleInterfaces.includes(lease.if || '')) {
-        return true;
-      }
-      
-      // Also check if the IP is in the guest network range (10.0.4.x)
-      if (lease.address && lease.address.startsWith('10.0.4.')) {
-        return true;
-      }
-      
-      return false;
-    });
-  }
-
-  /**
    * Get device info summary
    */
   getDeviceInfo(lease: DhcpLease): string {
