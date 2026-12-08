@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed (breaking)
+- `cli_execute`, `cli_apply_changes`, `cli_check_nfs`, `cli_fix_dmz_routing`,
+  `cli_fix_interface_blocking`, `cli_reload_firewall`, `cli_show_routing`: they ran
+  commands through `diagnostics/command/execute`, `diagnostics/shell/exec`,
+  `core/system/exec` and `system/console/exec`, then `firewall/filter/reconfigure`,
+  none of which exist in any OPNsense release (checked 19.7 through 26.7.11), so
+  every call failed. There was no SSH fallback despite the comment. Use the
+  `ssh_*` tools for shell access and `routing_diagnostics` / `ssh_show_routing`
+  for the routing table.
+- `system_get_settings`, `system_update_firewall_settings`,
+  `system_enable_intervlan_routing`: they read and wrote `system/settings/*` and
+  `firewall/settings/*`, which do not exist. Block private / bogon networks is a
+  per-interface setting (see the `interface_*` tools); there is no system-wide one.
+- `routing_diagnostics` no longer runs a "system-level settings" check, which
+  always failed for the same reason.
+
 ### Added
 - **Safety modes**: `OPNSENSE_READ_ONLY` and `OPNSENSE_DRY_RUN` environment variables to prevent an agent from making unintended changes to a production router.
   - `OPNSENSE_READ_ONLY=true` rejects every mutating API call and every non-whitelisted SSH command before it's sent, and hides write-capable tools from the MCP tool list.

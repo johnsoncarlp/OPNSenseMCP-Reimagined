@@ -4,7 +4,6 @@ import { OPNSenseAPIClient } from '../../api/client.js';
 import { logger } from '../../utils/logger.js';
 import { InterfaceConfigResource } from '../network/interfaces.js';
 import { FirewallRuleResource } from '../firewall/rule.js';
-import SystemSettingsResource from '../system/settings.js';
 
 export interface RoutingDiagnosticResult {
   timestamp: string;
@@ -45,14 +44,12 @@ export class RoutingDiagnosticsResource {
   private client: OPNSenseAPIClient;
   private interfaceResource: InterfaceConfigResource;
   private firewallResource: FirewallRuleResource;
-  private systemResource: SystemSettingsResource;
   private debugMode: boolean = process.env.MCP_DEBUG === 'true' || process.env.DEBUG_ROUTING === 'true';
 
   constructor(client: OPNSenseAPIClient) {
     this.client = client;
     this.interfaceResource = new InterfaceConfigResource(client);
     this.firewallResource = new FirewallRuleResource(client);
-    this.systemResource = new SystemSettingsResource(client);
   }
 
   /**
@@ -70,10 +67,8 @@ export class RoutingDiagnosticsResource {
     const interfaceIssues = await this.checkInterfaceBlocking();
     issues.push(...interfaceIssues);
 
-    // 2. Check system-level routing settings
-    logger.info('2. Checking system-level routing settings...');
-    const systemIssues = await this.checkSystemSettings();
-    issues.push(...systemIssues);
+    // (Block private/bogon networks is a per-interface setting, covered above;
+    // OPNsense has no system-wide equivalent to check.)
 
     // 3. Check firewall rules
     logger.info('3. Checking firewall rules...');
@@ -171,64 +166,6 @@ export class RoutingDiagnosticsResource {
         severity: 'warning',
         component: 'Interface',
         issue: 'Unable to check interface blocking settings',
-        details: { error: String(error) },
-        fixAvailable: false
-      });
-    }
-
-    return issues;
-  }
-
-  /**
-   * Check system-level settings
-   */
-  private async checkSystemSettings(): Promise<RoutingIssue[]> {
-    const issues: RoutingIssue[] = [];
-
-    try {
-      const settings = await this.systemResource.getAllSettings();
-      
-      if (settings.firewall) {
-        const blockPriv = settings.firewall.blockprivatenetworks === '1';
-        const blockBogons = settings.firewall.blockbogons === '1';
-        const allowInterLan = settings.firewall.allowinterlantraffic !== '0';
-
-        if (blockPriv || blockBogons) {
-          issues.push({
-            severity: 'critical',
-            component: 'System',
-            issue: 'System-level blocking of private networks enabled',
-            details: {
-              blockPrivateNetworks: blockPriv,
-              blockBogons: blockBogons,
-              allowInterLanTraffic: allowInterLan
-            },
-            fixAvailable: true,
-            fixCommand: 'enable_system_intervlan_routing()'
-          });
-          logger.warn('System: Blocking private networks at system level');
-        } else {
-          logger.info('System: Not blocking private networks');
-        }
-
-        if (!allowInterLan) {
-          issues.push({
-            severity: 'warning',
-            component: 'System',
-            issue: 'Inter-LAN traffic may be restricted',
-            details: { allowInterLanTraffic: false },
-            fixAvailable: true,
-            fixCommand: 'enable_system_intervlan_routing()'
-          });
-          logger.warn('System: Inter-LAN traffic not explicitly allowed');
-        }
-      }
-    } catch (error) {
-      logger.error('Error checking system settings:', error);
-      issues.push({
-        severity: 'warning',
-        component: 'System',
-        issue: 'Unable to check system settings',
         details: { error: String(error) },
         fixAvailable: false
       });
@@ -462,21 +399,6 @@ export class RoutingDiagnosticsResource {
       success = false;
     }
 
-    // 2. Fix system settings
-    logger.info('2. Fixing system-level settings...');
-    try {
-      const result = await this.systemResource.enableInterVLANRouting();
-      if (result) {
-        actions.push('Enabled inter-VLAN routing at system level');
-        logger.info('System settings fixed');
-      } else {
-        logger.warn('Could not fix system settings');
-      }
-    } catch (error) {
-      logger.error('Error fixing system settings:', error);
-      success = false;
-    }
-
     // 3. Apply all changes
     logger.info('3. Applying configuration changes...');
     try {
@@ -590,10 +512,6 @@ export class RoutingDiagnosticsResource {
     logger.info('1. Configuring DMZ interface (opt8)...');
     const dmzFixed = await this.interfaceResource.configureDMZInterface('opt8');
     
-    // 2. Fix system settings
-    logger.info('2. Enabling system inter-VLAN routing...');
-    const systemFixed = await this.systemResource.enableInterVLANRouting();
-    
     // 3. Create firewall rules
     logger.info('3. Creating DMZ to LAN firewall rules...');
     const rulesCreated = await this.createInterVLANRules('10.0.6.0/24', '10.0.0.0/24');
@@ -610,7 +528,7 @@ export class RoutingDiagnosticsResource {
     logger.info('5. Applying all changes...');
     await this.applyAllChanges();
     
-    const success = dmzFixed && systemFixed && rulesCreated && (!!nfsRules?.tcp || !!nfsRules?.udp);
+    const success = dmzFixed && rulesCreated && (!!nfsRules?.tcp || !!nfsRules?.udp);
     
     logger.info(success ? 'DMZ routing fix completed' : 'Some fixes failed');
 

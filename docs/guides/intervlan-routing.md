@@ -21,35 +21,13 @@ Creates and manages firewall rules to control traffic flow between VLANs.
 
 ## MCP Tools
 
-### System Settings Tools
+### System-wide settings
 
-#### `system_get_settings`
-Get current system-level firewall and routing settings.
-
-```javascript
-// Example usage
-const settings = await callTool('system_get_settings', {});
-```
-
-#### `system_enable_intervlan_routing`
-Enable inter-VLAN routing at the system level with recommended settings.
-
-```javascript
-// Example usage
-const result = await callTool('system_enable_intervlan_routing', {});
-```
-
-#### `system_update_firewall_settings`
-Update specific firewall settings manually.
-
-```javascript
-// Example usage
-const result = await callTool('system_update_firewall_settings', {
-  blockprivatenetworks: '0',  // Allow private networks
-  blockbogons: '0',            // Allow bogons
-  allowinterlantraffic: '1'    // Enable inter-LAN traffic
-});
-```
+There are none to change: "Block private networks" and "Block bogon networks"
+are per-interface settings in OPNsense (see the interface tools below), and
+there is no system-wide inter-VLAN switch. The former `system_get_settings`,
+`system_enable_intervlan_routing` and `system_update_firewall_settings` tools
+called endpoints that do not exist and have been removed.
 
 ### Interface Configuration Tools
 
@@ -124,19 +102,14 @@ This script will:
 
 If you prefer manual control, follow these steps:
 
-1. **Enable System Settings**
-```javascript
-await callTool('system_enable_intervlan_routing', {});
-```
-
-2. **Configure DMZ Interface**
+1. **Configure DMZ Interface**
 ```javascript
 await callTool('interface_configure_dmz', {
   dmzInterface: 'opt8'
 });
 ```
 
-3. **Create Firewall Rules**
+2. **Create Firewall Rules**
 ```javascript
 // Allow DMZ to LAN
 await callTool('create_firewall_rule', {
@@ -224,13 +197,7 @@ await callTool('create_firewall_rule', {
 
 ### Traffic Still Blocked After Configuration
 
-1. **Verify System Settings**
-```javascript
-const settings = await callTool('system_get_settings', {});
-// Check that blockprivatenetworks = '0'
-```
-
-2. **Verify Interface Settings**
+1. **Verify Interface Settings**
 ```javascript
 const config = await callTool('interface_get_config', {
   interfaceName: 'opt8'
@@ -238,13 +205,13 @@ const config = await callTool('interface_get_config', {
 // Check that blockpriv = '0'
 ```
 
-3. **Check Firewall Rules**
+2. **Check Firewall Rules**
 ```javascript
 const rules = await callTool('list_firewall_rules', {});
 // Verify rules exist and are enabled
 ```
 
-4. **Check Gateway Settings**
+3. **Check Gateway Settings**
 Ensure DMZ hosts have the correct default gateway (10.0.6.1 for DMZ).
 
 ### Testing Connectivity
@@ -285,15 +252,12 @@ The inter-VLAN routing features use these OPNsense API endpoints:
 ```javascript
 // Complete DMZ setup with inter-VLAN routing
 async function setupDMZ() {
-  // 1. Enable system-level routing
-  await callTool('system_enable_intervlan_routing', {});
-  
-  // 2. Configure DMZ interface
+  // 1. Configure DMZ interface
   await callTool('interface_configure_dmz', {
     dmzInterface: 'opt8'
   });
   
-  // 3. Create bidirectional rules
+  // 2. Create bidirectional rules
   await callTool('create_firewall_rule', {
     interface: 'opt8',
     action: 'pass',
