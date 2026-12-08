@@ -182,6 +182,10 @@ describe('OPNSenseAPIClient.isReadOnlyPost', () => {
     '/diagnostics/ping/start/0b1c',
     '/diagnostics/traceroute/set',
     '/diagnostics/packet_capture/start/0b1c',
+    '/firewall/alias_util/list/blink',
+    '/firewall/aliasUtil/findReferences',
+    '/interfaces/overview/interfaces_info',
+    '/core/firmware/check',
   ])('treats %s as a read', (path) => {
     expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(true);
   });
@@ -191,6 +195,13 @@ describe('OPNSenseAPIClient.isReadOnlyPost', () => {
     '/firewall/filter/apply',
     '/firewall/filter/setRule/searchRule',
     '/diagnostics/firewall/kill_states',
+    '/firewall/alias_util/add/blink',
+    '/firewall/alias_util/flush/blink',
+    '/core/firmware/update',
+    '/core/firmware/upgrade',
+    '/interfaces/overview/reload_interface/wan',
+    '/routing/settings/set_gateway/x',
+    '/core/snapshots/add',
     '/core/service/restart',
     '/kea/service/reconfigure',
     '/searchy',

@@ -124,6 +124,26 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   stop_packet_capture: '22.7.7',
   download_packet_capture: '22.7.7',
   delete_packet_capture: '22.7.7',
+  // Gateways, firmware, snapshots, routes, DNSBL allowlist, alias contents
+  list_gateways: '24.1',
+  update_gateway: '24.1',
+  list_gateway_groups: '26.7',
+  create_gateway_group: '26.7',
+  update_gateway_group: '26.7',
+  delete_gateway_group: '26.7',
+  list_routes: '19.7',
+  delete_route: '20.1',
+  reload_interface: '24.1',
+  check_firmware_updates: '21.1.3',
+  update_firmware: '21.1.3',
+  get_firmware_update_progress: '19.7',
+  list_snapshots: '24.7.3',
+  create_snapshot: '24.7.3',
+  delete_snapshot: '24.7.3',
+  list_dnsbl_policies: '25.7.8',
+  update_dnsbl_allowlist: '25.7.8',
+  get_alias_contents: '19.7',
+  find_aliases_for_ip: '19.7',
 };
 
 /**

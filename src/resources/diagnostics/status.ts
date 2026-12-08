@@ -123,4 +123,24 @@ export class StatusResource {
     if (res?.result !== 'ok') throw new Error(`Dropping states failed: ${JSON.stringify(res)}`);
     return { dropped: typeof res.dropped_states === 'number' ? res.dropped_states : null, dryRun: false };
   }
+
+  /**
+   * Reconfigure one interface, as Interfaces > Overview "Reload" does: a
+   * DHCP interface asks for a new lease. Connections through it drop
+   * briefly. OPNsense 24.1+.
+   */
+  async reloadInterface(name: string): Promise<{ interface: string; dryRun: boolean; message?: string }> {
+    const info: any = await this.client.post('/interfaces/overview/interfaces_info', { current: 1, rowCount: -1 });
+    const rows: any[] = info?.rows ?? [];
+    const lc = name.toLowerCase();
+    const hit = rows.find(r => r.identifier === name) ?? rows.find(r => String(r.description ?? '').toLowerCase() === lc)
+      ?? rows.find(r => r.device === name);
+    if (!hit?.identifier) {
+      throw new Error(`Unknown interface "${name}". Interfaces: ${rows.filter(r => r.identifier).map(r => `${r.identifier} (${r.description})`).join(', ')}`);
+    }
+    const res: any = await this.client.post(`/interfaces/overview/reload_interface/${hit.identifier}`, {});
+    if (res?.dryRun) return { interface: `${hit.identifier} (${hit.description})`, dryRun: true };
+    if (res?.message === 'failed') throw new Error(`Reload of ${hit.identifier} failed.`);
+    return { interface: `${hit.identifier} (${hit.description})`, dryRun: false, message: String(res?.message ?? '').trim() || undefined };
+  }
 }

@@ -37,7 +37,7 @@ export const PROMPTS: PromptDef[] = [
     render: a => `Make this change on the OPNsense firewall: ${a.change}
 
 1. Read the current state that the change touches (rules, aliases, NAT, interface settings) and restate exactly what will change, item by item.
-2. list_backups: note the newest firewall config revision so it can be reverted with restore_backup.
+2. list_backups: note the newest firewall config revision so it can be reverted with restore_backup. For firmware updates or anything that touches the whole system, create_snapshot first (ZFS installs) so the firewall can boot back into the old state.
 3. If the server runs with OPNSENSE_DRY_RUN=true, run the change and show what would be sent. Otherwise show the exact tool calls and arguments and wait for confirmation before sending them.
 4. Apply. For rules, put any pass exception in the same tier as the block it must beat (see list_firewall_rule_order).
 5. Verify from live data: the rule/alias/setting reads back as intended, get_firewall_log shows the expected pass/block, and clear_firewall_states for the affected hosts if old connections must be re-evaluated.

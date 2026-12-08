@@ -80,6 +80,9 @@ import { InterfaceGroupResource } from './resources/firewall/interface-group.js'
 import { AcmeClientResource } from './resources/services/acme/client.js';
 import { KeaDhcpResource } from './resources/services/dhcp/kea.js';
 import { StatusResource } from './resources/diagnostics/status.js';
+import { GatewayResource } from './resources/routing/gateways.js';
+import { FirmwareResource } from './resources/system/firmware.js';
+import { DnsblAllowlistResource } from './resources/services/dns/dnsbl-allowlist.js';
 import { PacketCaptureResource } from './resources/diagnostics/packet-capture.js';
 import { RuleOrderResource } from './resources/firewall/rule-order.js';
 import { WireGuardResource } from './resources/services/vpn/wireguard.js';
@@ -161,7 +164,18 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'nat_set_mode', 'nat_create_outbound_rule', 'nat_delete_outbound_rule',
   'nat_create_port_forward', 'nat_delete_port_forward',
   'nat_apply_changes',
-  'clear_firewall_states'
+  'clear_firewall_states',
+  'ssh_restore_config',
+  'create_gateway_group',
+  'create_snapshot',
+  'delete_gateway_group',
+  'delete_route',
+  'delete_snapshot',
+  'reload_interface',
+  'update_dnsbl_allowlist',
+  'update_firmware',
+  'update_gateway',
+  'update_gateway_group'
 ]);
 
 class OPNSenseMCPServer {
@@ -178,6 +192,9 @@ class OPNSenseMCPServer {
   private natResource: NATResource | null = null;
   private keaDhcpResource: KeaDhcpResource | null = null;
   private statusResource: StatusResource | null = null;
+  private gatewayResource: GatewayResource | null = null;
+  private firmwareResource: FirmwareResource | null = null;
+  private dnsblAllowlistResource: DnsblAllowlistResource | null = null;
   private packetCaptureResource: PacketCaptureResource | null = null;
   private ruleOrderResource: RuleOrderResource | null = null;
   private wireGuardResource: WireGuardResource | null = null;
@@ -314,6 +331,9 @@ class OPNSenseMCPServer {
       this.natResource = new NATResource(this.client);
       this.keaDhcpResource = new KeaDhcpResource(this.client);
       this.statusResource = new StatusResource(this.client);
+      this.gatewayResource = new GatewayResource(this.client);
+      this.firmwareResource = new FirmwareResource(this.client);
+      this.dnsblAllowlistResource = new DnsblAllowlistResource(this.client);
       this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
       this.ruleOrderResource = new RuleOrderResource(this.client);
       this.wireGuardResource = new WireGuardResource(this.client);
@@ -939,6 +959,430 @@ class OPNSenseMCPServer {
           name: 'delete_packet_capture',
           description: 'Stop a packet capture if running and delete it from the firewall',
           inputSchema: { type: 'object', properties: { jobId: { type: 'string', description: 'Job id' } }, required: ['jobId'] }
+        },
+        {
+          name: 'list_gateways',
+          description: "Gateways with their configuration (address, monitor IP, priority, weight, default, disabled) and live status",
+          inputSchema: {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          name: 'update_gateway',
+          description: "Change a gateway's settings (disable/enable, monitor IP, priority, weight, thresholds) and apply. Changing the default gateway or disabling a WAN gateway can cut Internet access.",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "gateway": {
+                "type": "string",
+                "description": "Gateway name or uuid"
+              },
+              "disabled": {
+                "type": "boolean",
+                "description": "Disable (true) or enable (false) the gateway"
+              },
+              "monitor": {
+                "type": "string",
+                "description": "Monitor IP dpinger pings ('' = the gateway itself)"
+              },
+              "monitorDisable": {
+                "type": "boolean",
+                "description": "Turn gateway monitoring off"
+              },
+              "priority": {
+                "type": "number",
+                "description": "Priority, lower wins (1-255)"
+              },
+              "weight": {
+                "type": "number",
+                "description": "Weight in a load-balancing group (1-5)"
+              },
+              "forceDown": {
+                "type": "boolean",
+                "description": "Mark the gateway down regardless of monitoring"
+              },
+              "defaultGateway": {
+                "type": "boolean",
+                "description": "Use as default gateway"
+              },
+              "description": {
+                "type": "string",
+                "description": "Description"
+              },
+              "latencyLow": {
+                "type": "number",
+                "description": "Latency warning threshold, ms"
+              },
+              "latencyHigh": {
+                "type": "number",
+                "description": "Latency down threshold, ms"
+              },
+              "lossLow": {
+                "type": "number",
+                "description": "Loss warning threshold, %"
+              },
+              "lossHigh": {
+                "type": "number",
+                "description": "Loss down threshold, %"
+              }
+            },
+            "required": [
+              "gateway"
+            ]
+          }
+        },
+        {
+          name: 'list_gateway_groups',
+          description: "Gateway groups (failover/load balancing) with their tiers and trigger",
+          inputSchema: {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          name: 'create_gateway_group',
+          description: "Create a gateway group for failover or load balancing and apply",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Group name"
+              },
+              "tiers": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "description": "Gateway names per tier: [[tier 1 ...], [tier 2 ...]] (up to 5). Same tier = load balance, later tier = failover."
+              },
+              "trigger": {
+                "type": "string",
+                "enum": [
+                  "down",
+                  "downloss",
+                  "downlatency",
+                  "downlosslatency"
+                ],
+                "description": "When a member counts as down (default down)"
+              },
+              "poolOptions": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "round-robin",
+                  "round-robin sticky-address"
+                ],
+                "description": "Load-balancing pool option"
+              },
+              "description": {
+                "type": "string",
+                "description": "Description"
+              }
+            },
+            "required": [
+              "name",
+              "tiers"
+            ]
+          }
+        },
+        {
+          name: 'update_gateway_group',
+          description: "Change a gateway group (tiers, trigger, pool options, description) and apply",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string",
+                "description": "Group name or uuid"
+              },
+              "name": {
+                "type": "string",
+                "description": "Group name"
+              },
+              "tiers": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "description": "Gateway names per tier: [[tier 1 ...], [tier 2 ...]] (up to 5). Same tier = load balance, later tier = failover."
+              },
+              "trigger": {
+                "type": "string",
+                "enum": [
+                  "down",
+                  "downloss",
+                  "downlatency",
+                  "downlosslatency"
+                ],
+                "description": "When a member counts as down (default down)"
+              },
+              "poolOptions": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "round-robin",
+                  "round-robin sticky-address"
+                ],
+                "description": "Load-balancing pool option"
+              },
+              "description": {
+                "type": "string",
+                "description": "Description"
+              }
+            },
+            "required": [
+              "group"
+            ]
+          }
+        },
+        {
+          name: 'delete_gateway_group',
+          description: "Delete a gateway group and apply. Rules that use it as gateway stop policy routing.",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string",
+                "description": "Group name or uuid"
+              }
+            },
+            "required": [
+              "group"
+            ]
+          }
+        },
+        {
+          name: 'list_routes',
+          description: "The firewall's routing table as the kernel has it (all routes, including dynamic and directly connected ones)",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "family": {
+                "type": "string",
+                "enum": [
+                  "ipv4",
+                  "ipv6"
+                ],
+                "description": "Only IPv4 or IPv6"
+              },
+              "interface": {
+                "type": "string",
+                "description": "Only routes on this interface (name or device)"
+              },
+              "destination": {
+                "type": "string",
+                "description": "Only destinations containing this text"
+              }
+            }
+          }
+        },
+        {
+          name: 'delete_route',
+          description: "Remove one route from the kernel routing table (not from the configuration; a static route comes back on the next reload). Use the exact destination and gateway from list_routes.",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "destination": {
+                "type": "string",
+                "description": "Destination as list_routes shows it"
+              },
+              "gateway": {
+                "type": "string",
+                "description": "Gateway as list_routes shows it"
+              },
+              "family": {
+                "type": "string",
+                "enum": [
+                  "ipv4",
+                  "ipv6"
+                ],
+                "description": "Default ipv4"
+              }
+            },
+            "required": [
+              "destination",
+              "gateway"
+            ]
+          }
+        },
+        {
+          name: 'reload_interface',
+          description: "Reconfigure one interface like Interfaces > Overview > Reload; a DHCP interface asks for a new lease. Connections through it drop briefly.",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "interface": {
+                "type": "string",
+                "description": "Identifier (wan, opt1), name (PrimaryWAN) or device"
+              }
+            },
+            "required": [
+              "interface"
+            ]
+          }
+        },
+        {
+          name: 'check_firmware_updates',
+          description: "Refresh the update catalogue (runs in the background, about a minute); then read get_firmware_status or get_firmware_update_progress",
+          inputSchema: {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          name: 'update_firmware',
+          description: "Install pending minor updates (not major upgrades). Services restart and the firewall may reboot: take a snapshot first (create_snapshot) and follow with get_firmware_update_progress.",
+          inputSchema: {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          name: 'get_firmware_update_progress',
+          description: "Progress of the running or last update check/update: running, done, reboot or error, with the end of the log",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "type": "number",
+                "description": "Log lines to return (default 30)"
+              }
+            }
+          }
+        },
+        {
+          name: 'list_snapshots',
+          description: "ZFS boot-environment snapshots (name, created, size, which one is active)",
+          inputSchema: {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          name: 'create_snapshot',
+          description: "Create a ZFS boot-environment snapshot, e.g. before an update, to boot back into if it goes wrong",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Name (default mcp-<date>)"
+              },
+              "note": {
+                "type": "string",
+                "description": "Note"
+              }
+            }
+          }
+        },
+        {
+          name: 'delete_snapshot',
+          description: "Delete a boot-environment snapshot (never the active one)",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "snapshot": {
+                "type": "string",
+                "description": "Snapshot name or uuid"
+              }
+            },
+            "required": [
+              "snapshot"
+            ]
+          }
+        },
+        {
+          name: 'list_dnsbl_policies',
+          description: "Unbound DNS blocklist policies with their allowlist, blocklist and source networks",
+          inputSchema: {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          name: 'update_dnsbl_allowlist',
+          description: "Add or remove allowlist entries on a DNS blocklist policy, then reload the blocklists (takes ~30 s). Domains cover the domain and its subdomains.",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "policy": {
+                "type": "string",
+                "description": "Policy description or uuid (optional when there is only one)"
+              },
+              "addDomains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Domains to allow, e.g. example.com"
+              },
+              "removeDomains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Domains to stop allowing"
+              },
+              "addPatterns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Raw regular expressions to add"
+              },
+              "removePatterns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Raw regular expressions to remove"
+              }
+            }
+          }
+        },
+        {
+          name: 'get_alias_contents',
+          description: "What an alias holds in the firewall right now: host names resolved to addresses, MAC aliases to every address seen, URL tables to their entries",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "alias": {
+                "type": "string",
+                "description": "Alias name"
+              },
+              "limit": {
+                "type": "number",
+                "description": "Most entries to return (default 500)"
+              }
+            },
+            "required": [
+              "alias"
+            ]
+          }
+        },
+        {
+          name: 'find_aliases_for_ip',
+          description: "Every alias (and interface network) that contains an address right now: which rules could match this host",
+          inputSchema: {
+            "type": "object",
+            "properties": {
+              "ip": {
+                "type": "string",
+                "description": "IP address"
+              }
+            },
+            "required": [
+              "ip"
+            ]
+          }
         },
         {
           name: 'list_kea_reservations',
@@ -2915,6 +3359,9 @@ class OPNSenseMCPServer {
               this.natResource = new NATResource(this.client);
               this.keaDhcpResource = new KeaDhcpResource(this.client);
               this.statusResource = new StatusResource(this.client);
+              this.gatewayResource = new GatewayResource(this.client);
+              this.firmwareResource = new FirmwareResource(this.client);
+              this.dnsblAllowlistResource = new DnsblAllowlistResource(this.client);
               this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
               this.ruleOrderResource = new RuleOrderResource(this.client);
               this.wireGuardResource = new WireGuardResource(this.client);
@@ -3743,6 +4190,49 @@ class OPNSenseMCPServer {
               default: await pc.remove(needJob()); result = { deleted: a.jobId };
             }
             return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+          } catch (error: any) {
+            if (error instanceof McpError) throw error;
+            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
+          }
+        }
+
+        case 'list_gateways': case 'update_gateway': case 'list_gateway_groups': case 'create_gateway_group':
+        case 'update_gateway_group': case 'delete_gateway_group': case 'list_routes': case 'delete_route':
+        case 'reload_interface': case 'check_firmware_updates': case 'update_firmware': case 'get_firmware_update_progress':
+        case 'list_snapshots': case 'create_snapshot': case 'delete_snapshot': case 'list_dnsbl_policies':
+        case 'update_dnsbl_allowlist': case 'get_alias_contents': case 'find_aliases_for_ip': {
+          await this.ensureInitialized();
+          const a: any = args ?? {};
+          const gw = this.gatewayResource!, fw = this.firmwareResource!, dns = this.dnsblAllowlistResource!;
+          const req = (k: string) => { if (a[k] === undefined || a[k] === '') throw new McpError(ErrorCode.InvalidRequest, `${k} is required`); return a[k]; };
+          const group = { name: a.name, tiers: a.tiers, trigger: a.trigger, poolOptions: a.poolOptions, description: a.description };
+          const handlers: Record<string, () => Promise<unknown>> = {
+            list_gateways: () => gw.list(),
+            update_gateway: () => gw.update(req('gateway'), a),
+            list_gateway_groups: () => gw.listGroups(),
+            create_gateway_group: () => gw.createGroup(group),
+            update_gateway_group: () => gw.updateGroup(req('group'), group),
+            delete_gateway_group: () => gw.deleteGroup(req('group')),
+            list_routes: () => gw.routes({ family: a.family, interface: a.interface, destination: a.destination }),
+            delete_route: () => gw.deleteRoute(req('destination'), req('gateway'), a.family),
+            reload_interface: () => this.statusResource!.reloadInterface(req('interface')),
+            check_firmware_updates: () => fw.check(),
+            update_firmware: () => fw.update(),
+            get_firmware_update_progress: () => fw.progress(a.lines),
+            list_snapshots: () => fw.listSnapshots(),
+            create_snapshot: () => fw.createSnapshot(a.name, a.note),
+            delete_snapshot: () => fw.deleteSnapshot(req('snapshot')),
+            list_dnsbl_policies: () => dns.listPolicies(),
+            update_dnsbl_allowlist: () => dns.update(a),
+            get_alias_contents: () => this.firewallAliasResource!.liveContents(req('alias'), a.limit),
+            find_aliases_for_ip: () => this.firewallAliasResource!.aliasesContaining(req('ip')),
+          };
+          try {
+            const result: any = await handlers[name]();
+            const text = result && typeof result === 'object' && result.dryRun === true
+              ? this.writeDone(`${name} ${JSON.stringify(result.detail ?? a)}`)
+              : JSON.stringify(result, null, 2);
+            return { content: [{ type: 'text', text }] };
           } catch (error: any) {
             if (error instanceof McpError) throw error;
             throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);

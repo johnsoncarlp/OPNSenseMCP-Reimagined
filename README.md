@@ -61,7 +61,7 @@ license requires.
 ### 🔥 Firewall Management
 - Create, read, update and delete firewall rules, including negated source/destination ("not local networks")
 - Rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface) and hit counters, and a list of enabled rules nothing has matched
-- Firewall aliases (create, update, add/remove single entries)
+- Firewall aliases (create, update, add/remove single entries), what each holds right now, and which aliases contain an address
 - Interface groups and their members
 - Firewall log with filters, live pf states, and clearing states for one host or rule
 
@@ -71,9 +71,17 @@ license requires.
 - No-NAT exception rules
 - Falls back to editing the config over SSH on releases without the API
 
+### 🛣️ Gateways and routing
+- Gateways: status, settings (monitor IP, priority, weight, thresholds), disable/enable
+- Gateway groups for failover and load balancing (26.7+)
+- The kernel routing table; remove a stale route
+- Reload an interface (e.g. renew a WAN's DHCP lease)
+
+### ⬆️ Firmware and snapshots
+- Check for updates, install minor updates and follow the progress (major upgrades stay in the GUI)
+- ZFS boot-environment snapshots before risky changes
+
 ### 🩺 Status and diagnostics
-- Gateway status (online, loss, latency) for every WAN
-- Firmware version and pending updates
 - Ping, traceroute and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
 - WireGuard instances, peers and handshakes (private keys never returned)
 
@@ -93,7 +101,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 
 ### 📊 Additional Capabilities
 - Kea DHCP leases, subnets and static reservations
-- DNS blocklist configuration
+- DNS blocklist configuration, including the DNSBL allowlist
 - HAProxy load balancer support
 - Configuration backups, plus the firewall's own config history and revert
 - Infrastructure as Code support
@@ -263,6 +271,14 @@ await mcp.call('get_firmware_status', {});
 await mcp.call('ping_host', { host: '9.9.9.9', seconds: 5 });
 ```
 
+### Update with a way back
+```javascript
+await mcp.call('check_firmware_updates', {});
+await mcp.call('create_snapshot', { note: 'before update' });
+await mcp.call('update_firmware', {});
+await mcp.call('get_firmware_update_progress', {});   // repeat until done (or reboot)
+```
+
 ### Allow one service between two networks
 ```javascript
 await mcp.call('create_firewall_rule', {
@@ -286,7 +302,8 @@ automatically. Main groups:
 
 - **Firewall rules:** `list_firewall_rules`, `list_firewall_rule_order`, `get_firewall_rule`,
   `create_firewall_rule`, `update_firewall_rule`, `delete_firewall_rule`, `toggle_firewall_rule`
-- **Aliases and groups:** `list_firewall_aliases`, `create_firewall_alias`, `update_firewall_alias`,
+- **Aliases and groups:** `list_firewall_aliases`, `get_alias_contents`, `find_aliases_for_ip`,
+  `create_firewall_alias`, `update_firewall_alias`,
   `list_interface_groups`
 - **Log and states:** `get_firewall_log`, `list_firewall_states`, `clear_firewall_states`
 - **NAT:** `nat_list_outbound`, `nat_list_port_forwards`, `nat_list_one_to_one`, `nat_list_npt`,
@@ -295,7 +312,11 @@ automatically. Main groups:
   `list_vlans`, `create_vlan`
 - **Devices and DHCP:** `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
   `create_kea_reservation`
-- **Status and diagnostics:** `get_gateway_status`, `get_firmware_status`, `ping_host`,
+- **Gateways and routing:** `list_gateways`, `update_gateway`, `list_gateway_groups`, `list_routes`,
+  `reload_interface`
+- **Firmware:** `get_firmware_status`, `check_firmware_updates`, `update_firmware`,
+  `get_firmware_update_progress`, `create_snapshot`
+- **Status and diagnostics:** `get_gateway_status`, `ping_host`,
   `traceroute_host`, `capture_packets`, `start_packet_capture`, `get_wireguard_status`
 - **DNS blocklist:** `block_domain`, `unblock_domain`, `list_dns_blocklist`
 - **Backups:** `create_backup`, `list_backups`, `restore_backup`

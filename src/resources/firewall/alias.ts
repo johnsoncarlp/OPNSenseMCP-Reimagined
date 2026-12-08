@@ -114,6 +114,26 @@ export class FirewallAliasResource {
     await this.client.post('/firewall/alias/reconfigure', {});
   }
 
+  /**
+   * What an alias holds in pf right now (alias_util/list, 19.7+): host
+   * aliases resolved to addresses, MAC aliases to every address seen, URL
+   * tables to their downloaded entries.
+   */
+  async liveContents(name: string, limit = 500): Promise<{ alias: string; total: number; entries: string[]; truncated: boolean }> {
+    if (!/^[A-Za-z0-9_]+$/.test(name)) throw new Error(`Not an alias name: ${name}`);
+    const res: any = await this.client.post(`/firewall/alias_util/list/${name}`, { current: 1, rowCount: -1 });
+    const entries: string[] = (res?.rows ?? []).map((r: any) => String(r.ip ?? r.address ?? Object.values(r)[0] ?? ''));
+    return { alias: name, total: Number(res?.total ?? entries.length), entries: entries.slice(0, limit), truncated: entries.length > limit };
+  }
+
+  /** Every alias (pf table) that contains this address right now (19.7+). */
+  async aliasesContaining(ip: string): Promise<string[]> {
+    const res: any = await this.client.post('/firewall/alias_util/find_references', { ip });
+    if (res?.status !== 'ok') throw new Error(`Lookup failed: ${JSON.stringify(res)}`);
+    // Internal tables (__opt3_network) are interface networks; keep them but make them readable.
+    return (res.matches ?? []).map((m: string) => m.replace(/^__(.+)_network$/, '$1 network'));
+  }
+
   private async resolveUuid(nameOrUuid: string): Promise<string | null> {
     if (UUID_RE.test(nameOrUuid)) return nameOrUuid;
     const res = await this.client.get<any>(`/firewall/alias/getAliasUUID/${encodeURIComponent(nameOrUuid)}`);

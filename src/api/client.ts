@@ -210,6 +210,10 @@ export class OPNSenseAPIClient {
     // Packet captures likewise: settings in memory, the capture file in /tmp,
     // nothing in the firewall configuration.
     if (segments[0] === 'diagnostics' && ['ping', 'traceroute', 'packet_capture', 'packetCapture'].includes(segments[1])) return true;
+    // Reads that happen to be POSTs, and the update-catalogue refresh (no config change).
+    const route = segments.slice(0, 3).map(x => x.replace(/_/g, '').toLowerCase()).join('/');
+    if (['firewall/aliasutil/list', 'firewall/aliasutil/findreferences', 'interfaces/overview/interfacesinfo',
+      'core/firmware/check'].includes(route)) return true;
     return /^(search|query)([A-Z_]|$)/.test(action);
   }
 

@@ -23,12 +23,14 @@ const groupOf = (n: string): string => {
     [/firewall_log|firewall_states/, 'Firewall log and states'],
     [/interface_group/, 'Interface groups'],
     [/^nat_/, 'NAT'],
-    [/^interface_|^get_interfaces$/, 'Interfaces'],
+    [/^interface_|^get_interfaces$|^reload_interface$/, 'Interfaces'],
     [/vlan/, 'VLANs'],
     [/arp|device/, 'Devices (ARP)'],
     [/kea|dhcp/, 'DHCP (Kea)'],
     [/dns|domain|blocklist/, 'DNS blocklist'],
-    [/gateway|firmware|ping|traceroute|wireguard|capture/, 'Status and diagnostics'],
+    [/gateway|route/, 'Gateways and routing'],
+    [/firmware|snapshot/, 'Firmware and snapshots'],
+    [/ping|traceroute|wireguard|capture/, 'Status and diagnostics'],
     [/backup/, 'Backups'],
     [/^haproxy_/, 'HAProxy (os-haproxy plugin)'],
     [/^acme_/, 'ACME (os-acme-client plugin)'],
@@ -41,7 +43,7 @@ const groupOf = (n: string): string => {
 };
 
 const ORDER = ['Server', 'Firewall rules', 'Firewall aliases', 'Interface groups', 'Firewall log and states', 'NAT',
-  'Interfaces', 'VLANs', 'Devices (ARP)', 'DHCP (Kea)', 'DNS blocklist', 'Status and diagnostics', 'Backups',
+  'Interfaces', 'VLANs', 'Devices (ARP)', 'DHCP (Kea)', 'DNS blocklist', 'Gateways and routing', 'Status and diagnostics', 'Firmware and snapshots', 'Backups',
   'Monit', 'HAProxy (os-haproxy plugin)', 'ACME (os-acme-client plugin)', 'Shell over SSH (needs SSH credentials)',
   'Infrastructure as code', 'Macros'];
 const groups = new Map<string, typeof unique>(ORDER.map(g => [g, []]));

@@ -26,6 +26,7 @@ Pull requests for new tools are welcome. A good tool:
   `src/index.ts`; reads that POST must match `OPNSenseAPIClient.isReadOnlyPost`.
 - **Is documented.** Run `npm run docs:tools` to regenerate `docs/TOOLS.md`,
   and add a CHANGELOG entry.
+- **Passes the contract test.** `tests/unit/tool-contract.test.ts` starts the server and checks every tool: a handler exists, the schema is valid, required arguments are declared, and write tools are in `WRITE_TOOL_NAMES`.
 - **Is tested.** Unit tests with a mocked client, and say in the PR which
   OPNsense release you ran it against. Use documentation addresses
   (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) in tests and examples.
