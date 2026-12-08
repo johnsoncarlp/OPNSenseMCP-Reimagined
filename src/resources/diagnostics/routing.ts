@@ -123,41 +123,28 @@ export class RoutingDiagnosticsResource {
     const issues: RoutingIssue[] = [];
 
     try {
-      // Get all interfaces
-      const interfaces = await this.interfaceResource.listOverview();
-      
-      for (const iface of interfaces) {
-        // Skip WAN interfaces
-        if (iface.name.toLowerCase().includes('wan')) continue;
-
-        // Get detailed config
-        const config = await this.interfaceResource.getInterfaceConfig(iface.name);
-        
-        if (config) {
-          const blockPriv = config.blockpriv === '1' || config.blockpriv === 'yes';
-          const blockBogons = config.blockbogons === '1' || config.blockbogons === 'yes';
-
-          if (blockPriv || blockBogons) {
-            issues.push({
-              severity: 'critical',
-              component: 'Interface',
-              issue: `Interface ${iface.name} is blocking private networks`,
-              details: {
-                interface: iface.name,
-                ipaddr: iface.ipaddr,
-                blockPrivateNetworks: blockPriv,
-                blockBogons: blockBogons
-              },
-              fixAvailable: true,
-              fixCommand: `enable_intervlan_routing_on_interface("${iface.name}")`
-            });
-
-            logger.warn(`${iface.name}: Blocking private networks (blockpriv=${blockPriv}, blockbogons=${blockBogons})`);
-          } else {
-            logger.info(`${iface.name}: Not blocking private networks`);
-          }
-        } else {
-          logger.warn(`${iface.name}: Unable to retrieve configuration`);
+      for (const a of await this.interfaceResource.listAssignments()) {
+        // Private/bogon blocking belongs on upstream-facing interfaces.
+        if (InterfaceConfigResource.isExternal(a)) continue;
+        const name = `${a.identifier} (${a.descr})`;
+        const blockPriv = a.blockpriv === '1';
+        const blockBogons = a.blockbogons === '1';
+        if (blockPriv || blockBogons) {
+          issues.push({
+            severity: 'critical',
+            component: 'Interface',
+            issue: `Interface ${name} drops ${[blockPriv && 'private', blockBogons && 'bogon'].filter(Boolean).join(' and ')} source addresses`,
+            details: {
+              interface: a.identifier,
+              description: a.descr,
+              ipaddr: a.ipaddr,
+              blockPrivateNetworks: blockPriv,
+              blockBogons: blockBogons
+            },
+            fixAvailable: true,
+            fixCommand: `interface_enable_intervlan_routing("${a.identifier}")`
+          });
+          logger.warn(`${name}: blockpriv=${blockPriv}, blockbogons=${blockBogons}`);
         }
       }
     } catch (error) {
@@ -379,17 +366,9 @@ export class RoutingDiagnosticsResource {
     // 1. Fix interface blocking
     logger.info('1. Fixing interface blocking settings...');
     try {
-      const interfaces = await this.interfaceResource.listOverview();
-      for (const iface of interfaces) {
-        if (!iface.name.toLowerCase().includes('wan')) {
-          const result = await this.interfaceResource.enableInterVLANRoutingOnInterface(iface.name);
-          if (result) {
-            actions.push(`Enabled inter-VLAN routing on interface ${iface.name}`);
-            logger.info(`Fixed ${iface.name}`);
-          } else {
-            logger.warn(`Could not fix ${iface.name}`);
-          }
-        }
+      const result = await this.interfaceResource.enableInterVLANRoutingOnAllInterfaces();
+      for (const id of Object.keys(result.changes)) {
+        actions.push(`${result.dryRun ? 'Would turn' : 'Turned'} off private/bogon blocking on ${id}`);
       }
     } catch (error) {
       logger.error('Error fixing interfaces:', error);
@@ -495,7 +474,13 @@ export class RoutingDiagnosticsResource {
 
     // 1. Fix opt8 (DMZ) interface
     logger.info('1. Configuring DMZ interface (opt8)...');
-    const dmzFixed = await this.interfaceResource.configureDMZInterface('opt8');
+    let dmzFixed = false;
+    try {
+      await this.interfaceResource.configureDMZInterface('opt8');
+      dmzFixed = true;
+    } catch (error) {
+      logger.error('Configuring the DMZ interface failed:', error);
+    }
     
     // 3. Create firewall rules
     logger.info('3. Creating DMZ to LAN firewall rules...');

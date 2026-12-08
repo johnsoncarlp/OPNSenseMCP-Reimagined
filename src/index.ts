@@ -1402,29 +1402,29 @@ class OPNSenseMCPServer {
         },
         {
           name: 'interface_get_config',
-          description: 'Get detailed configuration for a specific interface',
+          description: 'Get an assigned interface\'s settings (enable, block private/bogon networks, address type, MTU) from Interfaces > Assignments',
           inputSchema: {
             type: 'object',
             properties: {
-              interfaceName: { type: 'string', description: 'Interface name (e.g., lan, wan, opt8)' }
+              interfaceName: { type: 'string', description: 'Identifier (lan, opt3), description (IoT) or device (vlan0.200)' }
             },
             required: ['interfaceName']
           }
         },
         {
           name: 'interface_enable_intervlan_routing',
-          description: 'Enable inter-VLAN routing on a specific interface',
+          description: 'Turn off "Block private networks" and "Block bogon networks" on one internal interface. Refuses WAN-type interfaces. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
           inputSchema: {
             type: 'object',
             properties: {
-              interfaceName: { type: 'string', description: 'Interface name (e.g., opt8 for DMZ)' }
+              interfaceName: { type: 'string', description: 'Identifier (opt3), description (IoT) or device' }
             },
             required: ['interfaceName']
           }
         },
         {
           name: 'interface_enable_intervlan_all',
-          description: 'Enable inter-VLAN routing on all interfaces',
+          description: 'Turn off private/bogon blocking on every internal interface in one apply. WAN-type interfaces (DHCP/PPP addressed, upstream gateway, or named wan) are skipped. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
           inputSchema: {
             type: 'object',
             properties: {}
@@ -1432,25 +1432,27 @@ class OPNSenseMCPServer {
         },
         {
           name: 'interface_configure_dmz',
-          description: 'Configure DMZ interface for inter-VLAN routing',
+          description: 'Make sure a DMZ interface is enabled and does not block private/bogon sources. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
           inputSchema: {
             type: 'object',
             properties: {
-              dmzInterface: { type: 'string', description: 'DMZ interface name', default: 'opt8' }
-            }
+              dmzInterface: { type: 'string', description: 'Identifier, description or device of the DMZ interface' }
+            },
+            required: ['dmzInterface']
           }
         },
         {
           name: 'interface_update_config',
-          description: 'Update interface configuration',
+          description: 'Change settings of one assigned interface. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
           inputSchema: {
             type: 'object',
             properties: {
-              interfaceName: { type: 'string', description: 'Interface name' },
-              blockpriv: { type: 'string', description: '0 to allow private networks, 1 to block' },
-              blockbogons: { type: 'string', description: '0 to allow bogons, 1 to block' },
-              enable: { type: 'string', description: '1 to enable interface, 0 to disable' },
-              disableftpproxy: { type: 'string', description: '1 to disable FTP proxy' }
+              interfaceName: { type: 'string', description: 'Identifier (opt3), description (IoT) or device' },
+              blockpriv: { type: 'string', enum: ['0', '1'], description: '1 blocks RFC1918 source addresses' },
+              blockbogons: { type: 'string', enum: ['0', '1'], description: '1 blocks bogon source addresses' },
+              enable: { type: 'string', enum: ['0', '1'], description: '0 disables the interface' },
+              descr: { type: 'string', description: 'Description' },
+              mtu: { type: 'string', description: 'MTU (576-65535), empty for default' }
             },
             required: ['interfaceName']
           }
@@ -4797,158 +4799,58 @@ class OPNSenseMCPServer {
 
         case 'interface_get_config': {
           await this.ensureInitialized();
-          
-          if (!args || !args.interfaceName) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'interfaceName parameter is required'
-            );
+          if (!args?.interfaceName) {
+            throw new McpError(ErrorCode.InvalidRequest, 'interfaceName parameter is required');
           }
-          
           try {
             const config = await this.interfaceConfigResource!.getInterfaceConfig(args.interfaceName as string);
-            
-            if (!config) {
-              return {
-                content: [{
-                  type: 'text',
-                  text: `Interface ${args.interfaceName} not found`
-                }]
-              };
-            }
-            
             return {
               content: [{
                 type: 'text',
-                text: JSON.stringify(config, null, 2)
+                text: config ? JSON.stringify(config, null, 2) : `Interface ${args.interfaceName} not found`
               }]
             };
           } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to get interface config: ${error.message}`
-            );
+            throw new McpError(ErrorCode.InternalError, `Failed to get interface config: ${error.message}`);
           }
         }
 
-        case 'interface_enable_intervlan_routing': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.interfaceName) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'interfaceName parameter is required'
-            );
-          }
-          
-          try {
-            const success = await this.interfaceConfigResource!.enableInterVLANRoutingOnInterface(
-              args.interfaceName as string
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  `Inter-VLAN routing enabled on interface ${args.interfaceName}` : 
-                  `Failed to enable inter-VLAN routing on interface ${args.interfaceName}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to enable inter-VLAN routing: ${error.message}`
-            );
-          }
-        }
-
-        case 'interface_enable_intervlan_all': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.interfaceConfigResource!.enableInterVLANRoutingOnAllInterfaces();
-            
-            const summary = result.details.map(d => 
-              `${d.interface}: ${d.success ? '✓' : '✗'} ${d.message}`
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Inter-VLAN routing configuration:\n\n${summary.join('\n')}\n\nOverall: ${result.success ? 'Success' : 'Some interfaces failed'}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to enable inter-VLAN routing on all interfaces: ${error.message}`
-            );
-          }
-        }
-
-        case 'interface_configure_dmz': {
-          await this.ensureInitialized();
-          
-          const dmzInterface = args?.dmzInterface || 'opt8';
-          
-          try {
-            const success = await this.interfaceConfigResource!.configureDMZInterface(dmzInterface as string);
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  `DMZ interface ${dmzInterface} configured for inter-VLAN routing` : 
-                  `Failed to configure DMZ interface ${dmzInterface}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to configure DMZ interface: ${error.message}`
-            );
-          }
-        }
-
+        case 'interface_enable_intervlan_routing':
+        case 'interface_enable_intervlan_all':
+        case 'interface_configure_dmz':
         case 'interface_update_config': {
           await this.ensureInitialized();
-          
-          if (!args || !args.interfaceName) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'interfaceName parameter is required'
-            );
-          }
-          
+          const iface = this.interfaceConfigResource!;
+          const need = (key: string) => {
+            if (!args?.[key]) throw new McpError(ErrorCode.InvalidRequest, `${key} parameter is required`);
+            return args[key] as string;
+          };
           try {
-            const config: any = {};
-            if (args?.blockpriv !== undefined) config.blockpriv = args.blockpriv;
-            if (args?.blockbogons !== undefined) config.blockbogons = args.blockbogons;
-            if (args?.enable !== undefined) config.enable = args.enable;
-            if (args?.disableftpproxy !== undefined) config.disableftpproxy = args.disableftpproxy;
-            
-            const success = await this.interfaceConfigResource!.updateInterfaceConfig(
-              args.interfaceName as string,
-              config
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  `Interface ${args.interfaceName} configuration updated` : 
-                  `Failed to update interface ${args.interfaceName} configuration`
-              }]
-            };
+            let result: any;
+            if (name === 'interface_enable_intervlan_routing') {
+              result = await iface.enableInterVLANRoutingOnInterface(need('interfaceName'));
+            } else if (name === 'interface_enable_intervlan_all') {
+              result = await iface.enableInterVLANRoutingOnAllInterfaces();
+            } else if (name === 'interface_configure_dmz') {
+              result = await iface.configureDMZInterface(need('dmzInterface'));
+            } else {
+              const change: Record<string, string> = {};
+              for (const key of InterfaceConfigResource.UPDATABLE) {
+                if (args?.[key] !== undefined) change[key] = String(args[key]);
+              }
+              if (!Object.keys(change).length) {
+                throw new McpError(ErrorCode.InvalidRequest,
+                  `Nothing to change; give one of ${InterfaceConfigResource.UPDATABLE.join(', ')}`);
+              }
+              result = await iface.updateInterfaceConfig(need('interfaceName'), change);
+            }
+            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
           } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to update interface config: ${error.message}`
-            );
+            if (error instanceof McpError) throw error;
+            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
           }
         }
 
-        // Routing Diagnostics and Fixes
         case 'routing_diagnostics': {
           await this.ensureInitialized();
           
