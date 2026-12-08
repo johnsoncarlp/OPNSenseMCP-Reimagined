@@ -640,50 +640,6 @@ export class FirewallRuleResource {
   }
 
   /**
-   * Debug method to discover valid interface names
-   */
-  async debugInterfaces(): Promise<void> {
-    logger.debug('[FirewallRuleResource] Discovering interfaces...');
-
-    try {
-      // Method 1: Get from rule options
-      const options = await this.getOptions();
-      if (options?.interface?.values) {
-        logger.debug('Available interfaces from getRule:');
-        Object.entries(options.interface.values).forEach(([key, value]: [string, any]) => {
-          logger.debug(`  ${key}: ${value.value}`);
-        });
-      }
-
-      // Method 2: Try common interface names
-      const testInterfaces = [
-        'lan', 'wan', 'opt1', 'opt2', 'opt3',
-        'dmz', 'DMZ',
-        'igc3_vlan6', 'igc3_vlan4', 'igc3_vlan2',
-        'vlan6', 'vlan4', 'vlan2'
-      ];
-
-      logger.debug('Testing common interface names:');
-      for (const iface of testInterfaces) {
-        const mapped = this.interfaceMapper.mapInterface(iface);
-        if (mapped !== iface) {
-          logger.debug(`  ${iface} -> ${mapped}`);
-        }
-      }
-
-      // Method 3: Get all current mappings
-      logger.debug('Current interface mappings:');
-      const mappings = this.interfaceMapper.getMappings();
-      Object.entries(mappings).forEach(([friendly, internal]) => {
-        logger.debug(`  ${friendly} -> ${internal}`);
-      });
-
-    } catch (error) {
-      logger.error('Error discovering interfaces:', error);
-    }
-  }
-
-  /**
    * Validate firewall rule
    */
   validateRule(rule: FirewallRule): string[] {
@@ -763,20 +719,6 @@ export class FirewallRuleResource {
           description: params.description || 'Allow SSH access'
         };
 
-      case 'allow-minecraft':
-        return {
-          enabled: '1',
-          action: 'pass',
-          quick: '1',
-          direction: 'in',
-          ipprotocol: 'inet',
-          protocol: 'tcp',
-          source_net: 'any',
-          destination_net: params.destination || 'any',
-          destination_port: '25565',
-          description: params.description || 'Allow Minecraft server'
-        };
-
       case 'block-all':
         return {
           enabled: '1',
@@ -790,81 +732,9 @@ export class FirewallRuleResource {
           description: params.description || 'Block all traffic'
         };
 
-      case 'allow-nfs-tcp':
-        return {
-          enabled: '1',
-          action: 'pass',
-          quick: '1',
-          direction: 'in',
-          ipprotocol: 'inet',
-          protocol: 'tcp',
-          source_net: params.source || '10.0.6.0/24',
-          destination_net: params.destination || '10.0.0.14',
-          destination_port: '111,2049',
-          description: params.description || 'Allow NFS TCP traffic (RPC portmapper and NFS)'
-        };
-
-      case 'allow-nfs-udp':
-        return {
-          enabled: '1',
-          action: 'pass',
-          quick: '1',
-          direction: 'in',
-          ipprotocol: 'inet',
-          protocol: 'udp',
-          source_net: params.source || '10.0.6.0/24',
-          destination_net: params.destination || '10.0.0.14',
-          destination_port: '111,2049',
-          description: params.description || 'Allow NFS UDP traffic (RPC portmapper and NFS)'
-        };
-
       default:
         throw new Error(`Unknown preset: ${preset}`);
     }
-  }
-
-  /**
-   * Create NFS connectivity rules for DMZ to TrueNAS
-   */
-  async createNFSRules(params: {
-    interface: string;
-    sourceNetwork?: string;
-    truenasIP?: string;
-  }): Promise<{ tcp: string; udp: string }> {
-    const sourceNetwork = params.sourceNetwork || '10.0.6.0/24';
-    const truenasIP = params.truenasIP || '10.0.0.14';
-    
-    logger.info('[FirewallRuleResource] Creating NFS rules:');
-    logger.info(`  Interface: ${params.interface}`);
-    logger.info(`  Source: ${sourceNetwork}`);
-    logger.info(`  Destination: ${truenasIP}`);
-    
-    // Create TCP rule for NFS
-    const tcpRule = await this.create({
-      ...this.createPreset('allow-nfs-tcp', {
-        source: sourceNetwork,
-        destination: truenasIP
-      }),
-      interface: params.interface
-    } as FirewallRule);
-    
-    // Create UDP rule for NFS
-    const udpRule = await this.create({
-      ...this.createPreset('allow-nfs-udp', {
-        source: sourceNetwork,
-        destination: truenasIP
-      }),
-      interface: params.interface
-    } as FirewallRule);
-    
-    logger.info('NFS Rules created:');
-    logger.info(`  TCP Rule UUID: ${tcpRule.uuid}`);
-    logger.info(`  UDP Rule UUID: ${udpRule.uuid}`);
-    
-    return {
-      tcp: tcpRule.uuid,
-      udp: udpRule.uuid
-    };
   }
 
   /**

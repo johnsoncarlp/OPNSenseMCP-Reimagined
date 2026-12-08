@@ -145,18 +145,6 @@ export class FirewallRulePresets {
     }
   };
   
-  static readonly ALLOW_MINECRAFT = {
-    name: 'allow-minecraft',
-    properties: {
-      direction: 'in' as const,
-      action: 'pass' as const,
-      protocol: 'tcp',
-      source: 'any',
-      destinationPort: '25565',
-      description: 'Allow Minecraft server'
-    }
-  };
-  
   static readonly BLOCK_ALL = {
     name: 'block-all',
     properties: {
@@ -181,7 +169,6 @@ export class FirewallRulePresets {
     const presets: Record<string, any> = {
       'allow-web': FirewallRulePresets.ALLOW_WEB,
       'allow-ssh': FirewallRulePresets.ALLOW_SSH,
-      'allow-minecraft': FirewallRulePresets.ALLOW_MINECRAFT,
       'block-all': FirewallRulePresets.BLOCK_ALL
     };
     

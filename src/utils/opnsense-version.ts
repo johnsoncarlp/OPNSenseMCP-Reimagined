@@ -95,9 +95,6 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   delete_firewall_rule: '24.1',
   toggle_firewall_rule: '24.1',
   toggle_firewall_rule_log: '24.1',
-  routing_fix_all: '24.1',
-  routing_fix_dmz: '24.1',
-  routing_create_intervlan_rules: '24.1',
   // trust/cert: first in core 24.7
   haproxy_certificate_list: '24.7',
   haproxy_certificate_create: '24.7',
@@ -108,9 +105,6 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   // interfaces/assignment (per-interface settings such as blockpriv): first in core 26.7
   interface_get_config: '26.7',
   interface_update_config: '26.7',
-  interface_configure_dmz: '26.7',
-  interface_enable_intervlan_routing: '26.7',
-  interface_enable_intervlan_all: '26.7',
 };
 
 /**
@@ -206,9 +200,6 @@ export const TOOL_PLUGINS: Readonly<Record<string, string>> = {
   delete_firewall_rule: 'os-firewall',
   toggle_firewall_rule: 'os-firewall',
   toggle_firewall_rule_log: 'os-firewall',
-  routing_fix_all: 'os-firewall',
-  routing_fix_dmz: 'os-firewall',
-  routing_create_intervlan_rules: 'os-firewall',
 };
 
 export interface GateContext {

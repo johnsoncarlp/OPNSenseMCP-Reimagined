@@ -219,8 +219,6 @@ export class InterfaceConfigResource {
   /** Fields this resource will change. Everything else is read-only here. */
   static readonly UPDATABLE = ['enable', 'blockpriv', 'blockbogons', 'descr', 'mtu'] as const;
   private static readonly BOOLEAN_FIELDS = new Set(['enable', 'blockpriv', 'blockbogons']);
-  /** IPv4 types that mean "address comes from upstream": an external interface. */
-  private static readonly EXTERNAL_TYPES4 = new Set(['dhcp', 'pppoe', 'pptp', 'l2tp', 'ppp']);
 
   /** Option fields come back as {value: {value, selected}}; keep the selected key(s). */
   static flattenAssignment(raw: any): InterfaceAssignment {
@@ -251,17 +249,6 @@ export class InterfaceConfigResource {
       mtu: out.mtu ?? '',
       pending_action: out.pending_action ?? '',
     };
-  }
-
-  /**
-   * Whether an interface faces upstream (a WAN): named wan, addressed by
-   * DHCP/PPP, or with an upstream gateway set. Private and bogon blocking
-   * belongs on these, so the bulk helpers never touch them.
-   */
-  static isExternal(a: InterfaceAssignment): boolean {
-    return a.identifier === 'wan' ||
-      InterfaceConfigResource.EXTERNAL_TYPES4.has(a.type4) ||
-      Boolean(a.gateway) || Boolean(a.gatewayv6);
   }
 
   /** All assigned interfaces. */
@@ -356,38 +343,6 @@ export class InterfaceConfigResource {
     const id = await this.resolveIdentifier(interfaceName);
     if (!id) throw new Error(`Interface '${interfaceName}' not found`);
     return this.updateInterfaces({ [id]: change });
-  }
-
-  /**
-   * Stop blocking private and bogon source addresses on one internal
-   * interface. Refuses external (WAN) interfaces; use updateInterfaceConfig
-   * to change one of those deliberately.
-   */
-  async enableInterVLANRoutingOnInterface(interfaceName: string, extra: Partial<InterfaceAssignment> = {}): Promise<InterfaceUpdateResult> {
-    const current = await this.getInterfaceConfig(interfaceName);
-    if (!current) throw new Error(`Interface '${interfaceName}' not found`);
-    if (InterfaceConfigResource.isExternal(current)) {
-      throw new Error(`${current.identifier} (${current.descr}) looks like an external interface (WAN); ` +
-        'refusing to turn off private/bogon blocking on it. Use interface_update_config to change it explicitly.');
-    }
-    return this.updateInterfaces({ [current.identifier]: { blockpriv: '0', blockbogons: '0', ...extra } });
-  }
-
-  /** The same on every internal interface, with one reconfigure. External interfaces are skipped. */
-  async enableInterVLANRoutingOnAllInterfaces(): Promise<InterfaceUpdateResult & { skipped: Record<string, string> }> {
-    const changes: Record<string, Partial<InterfaceAssignment>> = {};
-    const skipped: Record<string, string> = {};
-    for (const a of await this.listAssignments()) {
-      if (InterfaceConfigResource.isExternal(a)) skipped[a.identifier] = `external (${a.descr})`;
-      else if (a.blockpriv === '0' && a.blockbogons === '0') skipped[a.identifier] = 'already off';
-      else changes[a.identifier] = { blockpriv: '0', blockbogons: '0' };
-    }
-    return { ...(await this.updateInterfaces(changes)), skipped };
-  }
-
-  /** Make sure a DMZ interface is enabled and does not drop private/bogon sources. */
-  async configureDMZInterface(dmzInterface: string): Promise<InterfaceUpdateResult> {
-    return this.enableInterVLANRoutingOnInterface(dmzInterface, { enable: '1' });
   }
 
   /**

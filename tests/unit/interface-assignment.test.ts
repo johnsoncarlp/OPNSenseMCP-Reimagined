@@ -31,22 +31,18 @@ function mockClient(opts: { pending?: boolean; setResult?: any; dryRun?: boolean
   return { client: { get, post } as any, get, post };
 }
 
-describe('flattenAssignment / isExternal', () => {
+describe('flattenAssignment', () => {
   it('flattens option fields to the selected key', () => {
     const a = InterfaceConfigResource.flattenAssignment(item(rows[2]).interface);
     expect(a).toMatchObject({ identifier: 'opt1', device: 'vlan0.60', type4: 'staticv4', blockpriv: '1' });
   });
 
-  it('treats wan, DHCP/PPP addressing and an upstream gateway as external', () => {
-    const ext = rows.map(r => InterfaceConfigResource.isExternal(InterfaceConfigResource.flattenAssignment(r)));
-    expect(ext).toEqual([true, false, false, true]);
-  });
 });
 
 describe('InterfaceConfigResource writes', () => {
   it('resolves descriptions and sends only changed fields, then one reconfigure', async () => {
     const { client, post } = mockClient();
-    const res = await new InterfaceConfigResource(client).enableInterVLANRoutingOnInterface('dmz');
+    const res = await new InterfaceConfigResource(client).updateInterfaceConfig('dmz', { blockpriv: '0', blockbogons: '0' });
     expect(res).toMatchObject({ changed: true, changes: { opt1: { blockpriv: '0' } } });
     const writes = post.mock.calls.filter(c => !c[0].endsWith('/search_item'));
     expect(writes).toEqual([
@@ -57,15 +53,8 @@ describe('InterfaceConfigResource writes', () => {
 
   it('sends nothing when already set', async () => {
     const { client, post } = mockClient();
-    const res = await new InterfaceConfigResource(client).enableInterVLANRoutingOnInterface('lan');
+    const res = await new InterfaceConfigResource(client).updateInterfaceConfig('lan', { blockpriv: '0', blockbogons: '0' });
     expect(res.changed).toBe(false);
-    expect(post.mock.calls.filter(c => !c[0].endsWith('/search_item'))).toEqual([]);
-  });
-
-  it('refuses external interfaces', async () => {
-    const { client, post } = mockClient();
-    await expect(new InterfaceConfigResource(client).enableInterVLANRoutingOnInterface('wan')).rejects.toThrow(/external interface/);
-    await expect(new InterfaceConfigResource(client).enableInterVLANRoutingOnInterface('StaticUplink')).rejects.toThrow(/external interface/);
     expect(post.mock.calls.filter(c => !c[0].endsWith('/search_item'))).toEqual([]);
   });
 
@@ -87,17 +76,9 @@ describe('InterfaceConfigResource writes', () => {
     await expect(r.updateInterfaceConfig('opt1', { blockpriv: 'yes' })).rejects.toThrow(/'0' or '1'/);
   });
 
-  it('all-interfaces skips external and already-off interfaces and applies once', async () => {
-    const { client, post } = mockClient();
-    const res = await new InterfaceConfigResource(client).enableInterVLANRoutingOnAllInterfaces();
-    expect(res.changes).toEqual({ opt1: { blockpriv: '0' } });
-    expect(res.skipped).toEqual({ wan: 'external (Uplink)', lan: 'already off', opt2: 'external (StaticUplink)' });
-    expect(post.mock.calls.filter(c => c[0].endsWith('/reconfigure'))).toHaveLength(1);
-  });
-
   it('reports a dry run as unchanged', async () => {
     const { client } = mockClient({ dryRun: true });
-    const res = await new InterfaceConfigResource(client).configureDMZInterface('opt1');
+    const res = await new InterfaceConfigResource(client).updateInterfaceConfig('opt1', { blockpriv: '0', enable: '1' });
     expect(res).toMatchObject({ changed: false, dryRun: true, changes: { opt1: { blockpriv: '0' } } });
   });
 });

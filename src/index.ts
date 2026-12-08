@@ -71,7 +71,6 @@ import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
 import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
 import InterfaceConfigResource from './resources/network/interfaces.js';
-import RoutingDiagnosticsResource from './resources/diagnostics/routing.js';
 import SSHExecutor from './resources/ssh/executor.js';
 import { MonitResource } from './resources/services/monitoring/monit.js';
 import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
@@ -143,9 +142,7 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'monit_add_alert', 'monit_update_alert', 'monit_delete_alert',
   'acme_update_certificate', 'acme_renew_certificate', 'acme_sign_certificate',
   'acme_revoke_certificate', 'acme_add_action', 'acme_delete_action',
-  'interface_enable_intervlan_routing', 'interface_enable_intervlan_all',
-  'interface_configure_dmz', 'interface_update_config',
-  'routing_fix_all', 'routing_fix_dmz', 'routing_create_intervlan_rules',
+  'interface_update_config',
   'haproxy_backend_create', 'haproxy_backend_delete', 'haproxy_backend_update',
   'haproxy_frontend_create', 'haproxy_frontend_delete', 'haproxy_frontend_update',
   'haproxy_certificate_create',
@@ -156,7 +153,7 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'iac_apply_deployment', 'iac_destroy_deployment',
   'nat_set_mode', 'nat_create_outbound_rule', 'nat_delete_outbound_rule',
   'nat_create_port_forward', 'nat_delete_port_forward',
-  'nat_fix_dmz', 'nat_quick_fix_dmz', 'nat_cleanup_dmz_fix', 'nat_apply_changes'
+  'nat_apply_changes'
 ]);
 
 class OPNSenseMCPServer {
@@ -183,7 +180,6 @@ class OPNSenseMCPServer {
   private arpResource: ArpTableResource | null = null;
   private firewallLogResource: FirewallLogResource | null = null;
   private interfaceConfigResource: InterfaceConfigResource | null = null;
-  private routingDiagnosticsResource: RoutingDiagnosticsResource | null = null;
   private sshExecutor: SSHExecutor | null = null;
   private monitResource: MonitResource | null = null;
   private acmeResource: AcmeClientResource | null = null;
@@ -312,7 +308,6 @@ class OPNSenseMCPServer {
       this.arpResource = new ArpTableResource(this.client);
       this.firewallLogResource = new FirewallLogResource(this.client);
       this.interfaceConfigResource = new InterfaceConfigResource(this.client);
-      this.routingDiagnosticsResource = new RoutingDiagnosticsResource(this.client);
       this.monitResource = new MonitResource(this.client);
       this.acmeResource = new AcmeClientResource(this.client);
 
@@ -522,7 +517,7 @@ class OPNSenseMCPServer {
               preset: { 
                 type: 'string', 
                 description: 'Preset name', 
-                enum: ['allow-web', 'allow-ssh', 'allow-minecraft', 'block-all'] 
+                enum: ['allow-web', 'allow-ssh', 'block-all'] 
               },
               interface: { type: 'string', description: 'Interface name' },
               source: { type: 'string', description: 'Source override (optional)' },
@@ -840,14 +835,6 @@ class OPNSenseMCPServer {
           }
         },
         {
-          name: 'get_guest_devices',
-          description: 'Get all devices on guest network (VLAN 4)',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
           name: 'get_devices_by_interface',
           description: 'Group devices by network interface',
           inputSchema: {
@@ -873,7 +860,7 @@ class OPNSenseMCPServer {
             properties: {
               ipPattern: {
                 type: 'string',
-                description: 'IP address, prefix, or subnet (e.g., "10.0.6", "10.0.6.0/24")'
+                description: 'IP address, prefix, or subnet (e.g., "192.168.1", "192.168.1.0/24")'
               }
             },
             required: ['ipPattern']
@@ -1412,36 +1399,6 @@ class OPNSenseMCPServer {
           }
         },
         {
-          name: 'interface_enable_intervlan_routing',
-          description: 'Turn off "Block private networks" and "Block bogon networks" on one internal interface. Refuses WAN-type interfaces. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              interfaceName: { type: 'string', description: 'Identifier (opt3), description (IoT) or device' }
-            },
-            required: ['interfaceName']
-          }
-        },
-        {
-          name: 'interface_enable_intervlan_all',
-          description: 'Turn off private/bogon blocking on every internal interface in one apply. WAN-type interfaces (DHCP/PPP addressed, upstream gateway, or named wan) are skipped. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'interface_configure_dmz',
-          description: 'Make sure a DMZ interface is enabled and does not block private/bogon sources. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              dmzInterface: { type: 'string', description: 'Identifier, description or device of the DMZ interface' }
-            },
-            required: ['dmzInterface']
-          }
-        },
-        {
           name: 'interface_update_config',
           description: 'Change settings of one assigned interface. Applying reconfigures the interface, which can briefly interrupt traffic on it. Refuses if other interface changes are pending; does nothing if already set.',
           inputSchema: {
@@ -1459,62 +1416,6 @@ class OPNSenseMCPServer {
         },
 
         // Routing Diagnostics and Fixes
-        {
-          name: 'routing_diagnostics',
-          description: 'Run comprehensive inter-VLAN routing diagnostics',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              sourceNetwork: { 
-                type: 'string', 
-                description: 'Source network (e.g., 10.0.6.0/24 for DMZ)' 
-              },
-              destNetwork: { 
-                type: 'string', 
-                description: 'Destination network (e.g., 10.0.0.0/24 for LAN)' 
-              }
-            }
-          }
-        },
-        {
-          name: 'routing_fix_all',
-          description: 'Automatically fix all detected inter-VLAN routing issues',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'routing_fix_dmz',
-          description: 'Quick fix for DMZ to LAN routing (includes NFS rules)',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'routing_create_intervlan_rules',
-          description: 'Create firewall rules for inter-VLAN routing',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              sourceNetwork: { 
-                type: 'string', 
-                description: 'Source network (e.g., 10.0.6.0/24)' 
-              },
-              destNetwork: { 
-                type: 'string', 
-                description: 'Destination network (e.g., 10.0.0.0/24)' 
-              },
-              bidirectional: { 
-                type: 'boolean', 
-                description: 'Create rules in both directions',
-                default: true
-              }
-            },
-            required: ['sourceNetwork', 'destNetwork']
-          }
-        },
 
         // CLI Execution Tools
 
@@ -2224,36 +2125,6 @@ class OPNSenseMCPServer {
           }
         },
         {
-          name: 'ssh_fix_interface_blocking',
-          description: 'Fix interface blocking settings via SSH (resolves DMZ routing issues)',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              interface: { 
-                type: 'string', 
-                description: 'Interface name (e.g., opt8 for DMZ)' 
-              }
-            },
-            required: ['interface']
-          }
-        },
-        {
-          name: 'ssh_fix_dmz_routing',
-          description: 'Apply comprehensive DMZ routing fix via SSH',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'ssh_enable_intervlan_routing',
-          description: 'Enable inter-VLAN routing via SSH',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
           name: 'ssh_reload_firewall',
           description: 'Reload firewall rules via SSH',
           inputSchema: {
@@ -2308,20 +2179,6 @@ class OPNSenseMCPServer {
               }
             },
             required: ['backupPath']
-          }
-        },
-        {
-          name: 'ssh_check_nfs_connectivity',
-          description: 'Check NFS connectivity from OPNsense',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              targetIP: {
-                type: 'string',
-                description: 'Target NFS server IP',
-                default: '10.0.0.14'
-              }
-            }
           }
         },
         {
@@ -2380,7 +2237,7 @@ class OPNSenseMCPServer {
             type: 'object',
             properties: {
               interface: { type: 'string', description: 'Outbound interface (e.g., wan)' },
-              source_net: { type: 'string', description: 'Source network (e.g., 10.0.6.0/24)' },
+              source_net: { type: 'string', description: 'Source network (e.g., 192.168.1.0/24)' },
               destination_net: { type: 'string', description: 'Destination network (e.g., any)' },
               target: { type: 'string', description: 'NAT target IP (empty for no NAT)' },
               nonat: { type: 'string', description: 'Set to "1" for no NAT (exception rule)' },
@@ -2430,39 +2287,6 @@ class OPNSenseMCPServer {
           }
         },
         {
-          name: 'nat_fix_dmz',
-          description: 'Fix DMZ NAT issue - adds no-NAT rules for inter-VLAN traffic',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              dmzNetwork: { type: 'string', description: 'DMZ network', default: '10.0.6.0/24' },
-              lanNetwork: { type: 'string', description: 'LAN network', default: '10.0.0.0/24' },
-              otherInternalNetworks: { 
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Other internal networks to exclude from NAT',
-                default: ['10.0.2.0/24', '10.0.4.0/24']
-              }
-            }
-          }
-        },
-        {
-          name: 'nat_quick_fix_dmz',
-          description: 'Quick fix for DMZ NAT issue with minimal configuration',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
-          name: 'nat_cleanup_dmz_fix',
-          description: 'Remove all MCP-created NAT fix rules',
-          inputSchema: {
-            type: 'object',
-            properties: {}
-          }
-        },
-        {
           name: 'nat_analyze_config',
           description: 'Analyze NAT configuration for issues',
           inputSchema: {
@@ -2494,14 +2318,6 @@ class OPNSenseMCPServer {
               }
             },
             required: ['sourceInterface', 'targetIP']
-          }
-        },
-        {
-          name: 'ssh_quick_dmz_fix',
-          description: 'Apply quick DMZ fix (streamlined version)',
-          inputSchema: {
-            type: 'object',
-            properties: {}
           }
         },
         {
@@ -3793,40 +3609,6 @@ class OPNSenseMCPServer {
           }
         }
 
-        case 'get_guest_devices': {
-          await this.ensureInitialized();
-          
-          try {
-            const guestDevices = await this.dhcpResource!.getGuestLeases();
-            
-            if (guestDevices.length === 0) {
-              return {
-                content: [{
-                  type: 'text',
-                  text: 'No devices currently connected to guest network'
-                }]
-              };
-            }
-            
-            const formatted = guestDevices.map(lease => {
-              const info = this.dhcpResource!.getDeviceInfo(lease);
-              return `• ${info}`;
-            });
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `${guestDevices.length} device(s) on guest network:\n\n${formatted.join('\n')}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to get guest devices: ${error.message}`
-            );
-          }
-        }
-
         case 'get_devices_by_interface': {
           await this.ensureInitialized();
           
@@ -4815,182 +4597,24 @@ class OPNSenseMCPServer {
           }
         }
 
-        case 'interface_enable_intervlan_routing':
-        case 'interface_enable_intervlan_all':
-        case 'interface_configure_dmz':
         case 'interface_update_config': {
           await this.ensureInitialized();
-          const iface = this.interfaceConfigResource!;
-          const need = (key: string) => {
-            if (!args?.[key]) throw new McpError(ErrorCode.InvalidRequest, `${key} parameter is required`);
-            return args[key] as string;
-          };
+          if (!args?.interfaceName) {
+            throw new McpError(ErrorCode.InvalidRequest, 'interfaceName parameter is required');
+          }
+          const change: Record<string, string> = {};
+          for (const key of InterfaceConfigResource.UPDATABLE) {
+            if (args[key] !== undefined) change[key] = String(args[key]);
+          }
+          if (!Object.keys(change).length) {
+            throw new McpError(ErrorCode.InvalidRequest,
+              `Nothing to change; give one of ${InterfaceConfigResource.UPDATABLE.join(', ')}`);
+          }
           try {
-            let result: any;
-            if (name === 'interface_enable_intervlan_routing') {
-              result = await iface.enableInterVLANRoutingOnInterface(need('interfaceName'));
-            } else if (name === 'interface_enable_intervlan_all') {
-              result = await iface.enableInterVLANRoutingOnAllInterfaces();
-            } else if (name === 'interface_configure_dmz') {
-              result = await iface.configureDMZInterface(need('dmzInterface'));
-            } else {
-              const change: Record<string, string> = {};
-              for (const key of InterfaceConfigResource.UPDATABLE) {
-                if (args?.[key] !== undefined) change[key] = String(args[key]);
-              }
-              if (!Object.keys(change).length) {
-                throw new McpError(ErrorCode.InvalidRequest,
-                  `Nothing to change; give one of ${InterfaceConfigResource.UPDATABLE.join(', ')}`);
-              }
-              result = await iface.updateInterfaceConfig(need('interfaceName'), change);
-            }
+            const result = await this.interfaceConfigResource!.updateInterfaceConfig(args.interfaceName as string, change);
             return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
           } catch (error: any) {
-            if (error instanceof McpError) throw error;
-            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
-          }
-        }
-
-        case 'routing_diagnostics': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.routingDiagnosticsResource!.runDiagnostics(
-              args?.sourceNetwork as string,
-              args?.destNetwork as string
-            );
-            
-            let output = `Routing Diagnostics Report\n`;
-            output += `==========================\n\n`;
-            output += `Summary: ${result.summary}\n\n`;
-            
-            if (result.issues.length > 0) {
-              output += `Issues Found:\n`;
-              for (const issue of result.issues) {
-                const icon = issue.severity === 'critical' ? '❌' : 
-                            issue.severity === 'warning' ? '⚠️' : 'ℹ️';
-                output += `${icon} [${issue.component}] ${issue.issue}\n`;
-                if (issue.fixAvailable) {
-                  output += `   Fix available: ${issue.fixCommand}\n`;
-                }
-              }
-              output += `\n`;
-            }
-            
-            if (result.recommendations.length > 0) {
-              output += `Recommendations:\n`;
-              for (const rec of result.recommendations) {
-                output += `• ${rec}\n`;
-              }
-            }
-            
-            if (result.canAutoFix) {
-              output += `\nAuto-fix available: Run 'routing_fix_all' to fix issues automatically`;
-            }
-            
-            return {
-              content: [{
-                type: 'text',
-                text: output
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Routing diagnostics failed: ${error.message}`
-            );
-          }
-        }
-
-        case 'routing_fix_all': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.routingDiagnosticsResource!.fixAllRoutingIssues();
-            
-            let output = `Inter-VLAN Routing Fix Results\n`;
-            output += `===============================\n\n`;
-            output += `Status: ${result.success ? '✅ Success' : '⚠️ Partial Success'}\n\n`;
-            
-            if (result.actions.length > 0) {
-              output += `Actions Taken:\n`;
-              for (const action of result.actions) {
-                output += `• ${action}\n`;
-              }
-            }
-            
-            if (result.success) {
-              output += `\nRouting should now be working. Test with:\n`;
-              output += `• ping 10.0.0.14 (from DMZ)\n`;
-              output += `• showmount -e 10.0.0.14 (for NFS)\n`;
-            }
-            
-            return {
-              content: [{
-                type: 'text',
-                text: output
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Routing fix failed: ${error.message}`
-            );
-          }
-        }
-
-        case 'routing_fix_dmz': {
-          await this.ensureInitialized();
-          
-          try {
-            const success = await this.routingDiagnosticsResource!.fixDMZRouting();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  '✅ DMZ routing fixed successfully! Test with: ping 10.0.0.14 from DMZ' :
-                  '⚠️ Some DMZ routing fixes failed. Run routing_diagnostics for details.'
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `DMZ routing fix failed: ${error.message}`
-            );
-          }
-        }
-
-        case 'routing_create_intervlan_rules': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.sourceNetwork || !args.destNetwork) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'sourceNetwork and destNetwork parameters are required'
-            );
-          }
-          
-          try {
-            const success = await this.routingDiagnosticsResource!.createInterVLANRules(
-              args.sourceNetwork as string,
-              args.destNetwork as string,
-              args.bidirectional !== false
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: success ? 
-                  `✅ Inter-VLAN rules created between ${args.sourceNetwork} and ${args.destNetwork}` :
-                  '❌ Failed to create inter-VLAN rules'
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to create inter-VLAN rules: ${error.message}`
-            );
+            throw new McpError(ErrorCode.InternalError, `interface_update_config failed: ${error.message}`);
           }
         }
 
@@ -5027,81 +4651,6 @@ class OPNSenseMCPServer {
             throw new McpError(
               ErrorCode.InternalError,
               `Failed to execute SSH command: ${error.message}`
-            );
-          }
-        }
-
-        case 'ssh_fix_interface_blocking': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.interface) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'interface parameter is required'
-            );
-          }
-          
-          try {
-            const result = await this.sshExecutor!.fixInterfaceBlocking(
-              args.interface as string
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ Successfully fixed interface blocking on ${args.interface} via SSH:\n${result.stdout}` :
-                  `❌ Failed to fix interface blocking: ${result.stderr}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to fix interface blocking via SSH: ${error.message}`
-            );
-          }
-        }
-
-        case 'ssh_fix_dmz_routing': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.sshExecutor!.fixDMZRouting();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ DMZ Routing Fix Applied Successfully via SSH:\n${result.stdout}` :
-                  `❌ DMZ Routing Fix Failed:\n${result.stderr}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to fix DMZ routing via SSH: ${error.message}`
-            );
-          }
-        }
-
-        case 'ssh_enable_intervlan_routing': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.sshExecutor!.enableInterVLANRouting();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ Inter-VLAN routing enabled successfully via SSH:\n${result.stdout}` :
-                  `❌ Failed to enable inter-VLAN routing:\n${result.stderr}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to enable inter-VLAN routing via SSH: ${error.message}`
             );
           }
         }
@@ -5229,30 +4778,6 @@ class OPNSenseMCPServer {
           }
         }
 
-        case 'ssh_check_nfs_connectivity': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.sshExecutor!.checkNFSConnectivity(
-              args?.targetIP as string
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `NFS Connectivity Check:\n${result.stdout}` :
-                  `NFS connectivity check failed: ${result.stderr}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to check NFS connectivity via SSH: ${error.message}`
-            );
-          }
-        }
-
         case 'ssh_system_status': {
           await this.ensureInitialized();
           
@@ -5303,28 +4828,6 @@ class OPNSenseMCPServer {
             throw new McpError(
               ErrorCode.InternalError,
               `Failed to test VLAN connectivity via SSH: ${error.message}`
-            );
-          }
-        }
-
-        case 'ssh_quick_dmz_fix': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.sshExecutor!.quickDMZFix();
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ? 
-                  `✅ Quick DMZ fix applied successfully via SSH` :
-                  `❌ Quick DMZ fix failed: ${result.stderr}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to apply quick DMZ fix via SSH: ${error.message}`
             );
           }
         }
@@ -6542,72 +6045,6 @@ class OPNSenseMCPServer {
             throw new McpError(
               ErrorCode.InternalError,
               `Failed to delete port forward: ${error.message}`
-            );
-          }
-        }
-
-        case 'nat_fix_dmz': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.natResource!.fixDMZNAT({
-              dmzNetwork: args?.dmzNetwork as string,
-              lanNetwork: args?.lanNetwork as string,
-              otherInternalNetworks: args?.otherInternalNetworks as string[]
-            });
-            
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ?
-                  `✅ ${result.message}\n\nCreated rules:\n${result.rulesCreated.join('\n')}` :
-                  `❌ ${result.message}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to fix DMZ NAT: ${error.message}`
-            );
-          }
-        }
-
-        case 'nat_quick_fix_dmz': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.natResource!.quickFixDMZNAT();
-            return {
-              content: [{
-                type: 'text',
-                text: result.success ?
-                  `✅ ${result.message}` :
-                  `❌ ${result.message}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to apply quick DMZ NAT fix: ${error.message}`
-            );
-          }
-        }
-
-        case 'nat_cleanup_dmz_fix': {
-          await this.ensureInitialized();
-          
-          try {
-            const result = await this.natResource!.cleanupDMZNATFix();
-            return {
-              content: [{
-                type: 'text',
-                text: `✅ Cleanup complete. Removed ${result.deletedCount} MCP-created NAT rules.`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              `Failed to cleanup NAT fix rules: ${error.message}`
             );
           }
         }
