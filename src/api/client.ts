@@ -1029,6 +1029,25 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * Best-effort OPNsense version, for gating tools on the release that added
+   * their API. `known` is what testConnection() already read from
+   * core/firmware/info; when that probe was denied (least-privilege key) fall
+   * back to diagnostics/system/system_information (24.7+), whose `versions[0]`
+   * is e.g. "OPNsense 26.7.10p1-amd64". Returns null if neither is readable;
+   * callers must then treat the version as unknown, not as old.
+   */
+  async detectVersion(known?: string): Promise<string | null> {
+    if (known) return known;
+    try {
+      const info = await this.get<any>('/diagnostics/system/system_information');
+      const first = Array.isArray(info?.versions) ? info.versions[0] : undefined;
+      return typeof first === 'string' && first ? first : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Get service status
    */
   async getServiceStatus(serviceName: string): Promise<{ status: 'running' | 'stopped'; pid?: number }> {

@@ -14,6 +14,12 @@ import {
 import { z } from 'zod';
 import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
+import {
+  OpnsenseVersion,
+  parseOpnsenseVersion,
+  filterToolsByVersion,
+  toolVersionBlocker
+} from './utils/opnsense-version.js';
 
 // Register global error handlers to prevent process crashes from uncaught exceptions
 // This is defense-in-depth for errors in async callbacks (e.g., ssh2 stream handlers)
@@ -151,6 +157,9 @@ class OPNSenseMCPServer {
   private server: Server;
   private client: OPNSenseAPIClient | null = null;
   private lastInitError: string | null = null;
+  // Connected firewall's version, used to hide/block tools whose API is newer
+  // than the firewall. null = unknown, which gates nothing.
+  private firmwareVersion: OpnsenseVersion | null = null;
   private vlanResource: VlanResource | null = null;
   private firewallRuleResource: FirewallRuleResource | null = null;
   private natResource: NATResource | null = null;
@@ -260,6 +269,7 @@ class OPNSenseMCPServer {
       }
       this.client = client;
       this.lastInitError = null;
+      await this.detectFirmwareVersion(client, connectionTest.version);
 
       // Initialize macro recorder
       this.macroRecorder = new MacroRecorder(this.client, process.env.MACRO_STORAGE_PATH);
@@ -336,6 +346,15 @@ class OPNSenseMCPServer {
       this.lastInitError = error instanceof Error ? error.message : 'Unknown error';
       logger.error('Failed to initialize OPNsense MCP server:', this.lastInitError);
       return false;
+    }
+  }
+
+  private async detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void> {
+    this.firmwareVersion = parseOpnsenseVersion(await client.detectVersion(known));
+    if (this.firmwareVersion) {
+      logger.info(`OPNsense version ${this.firmwareVersion.raw}: tools needing a newer release are hidden`);
+    } else {
+      logger.warn('Could not determine the OPNsense version; version-gated tools stay available');
     }
   }
 
@@ -2450,9 +2469,12 @@ class OPNSenseMCPServer {
       // enforcement is in OPNSenseAPIClient/SSHExecutor (they reject/simulate
       // mutations regardless of which tool called them), but not exposing the
       // tool at all is a stronger guarantee than trusting every call site.
-      const tools = getSafetyConfig().readOnly
+      const safeTools = getSafetyConfig().readOnly
         ? allTools.filter(t => !WRITE_TOOL_NAMES.has(t.name))
         : allTools;
+
+      // Hide tools whose API the connected firewall's release doesn't have.
+      const tools = filterToolsByVersion(safeTools, this.firmwareVersion);
 
       return { tools };
     });
@@ -2755,6 +2777,12 @@ class OPNSenseMCPServer {
         );
       }
 
+      // Same check at call time, for clients holding a stale tool list.
+      const versionBlocker = toolVersionBlocker(name, this.firmwareVersion);
+      if (versionBlocker) {
+        throw new McpError(ErrorCode.InvalidRequest, versionBlocker);
+      }
+
       // Route IaC tools
       if (name.startsWith('iac_')) {
         if (!this.iacEnabled) {
@@ -2796,6 +2824,7 @@ class OPNSenseMCPServer {
             if (test.success || probeDenied) {
               this.client = client;
               this.lastInitError = null;
+              await this.detectFirmwareVersion(client, test.version);
               this.vlanResource = new VlanResource(this.client);
               this.firewallRuleResource = new FirewallRuleResource(this.client);
               this.natResource = new NATResource(this.client);

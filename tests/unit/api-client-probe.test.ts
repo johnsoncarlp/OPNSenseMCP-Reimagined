@@ -122,3 +122,28 @@ describe('probe policy: which failures are fatal (issue #99)', () => {
     expect(isProbeDeniedByPrivilege({ success: true, statusCode: 403 })).toBe(false);
   });
 });
+
+describe('OPNSenseAPIClient.detectVersion', () => {
+  it('returns the version testConnection already read without another request', async () => {
+    const client = new OPNSenseAPIClient(baseConfig());
+    expect(await client.detectVersion('26.7.10p1')).toBe('26.7.10p1');
+    expect(mockAxiosInstance.get).not.toHaveBeenCalled();
+  });
+
+  it('falls back to system_information when the firmware probe gave nothing', async () => {
+    mockAxiosInstance.get.mockResolvedValueOnce(
+      { status: 200, statusText: 'OK', data: { name: 'fw', versions: ['OPNsense 26.7.10p1-amd64', 'FreeBSD 14.3'] } }
+    );
+    const client = new OPNSenseAPIClient(baseConfig());
+    expect(await client.detectVersion(undefined)).toBe('OPNsense 26.7.10p1-amd64');
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+      '/diagnostics/system/system_information', expect.anything()
+    );
+  });
+
+  it('returns null when the fallback is denied too', async () => {
+    mockAxiosInstance.get.mockResolvedValueOnce({ status: 403, statusText: 'Forbidden', data: {}, headers: {} });
+    const client = new OPNSenseAPIClient(baseConfig());
+    expect(await client.detectVersion(undefined)).toBeNull();
+  });
+});
