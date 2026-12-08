@@ -1048,47 +1048,47 @@ export class HAProxyResource {
     }
   }
 
+  /**
+   * Create a certificate in the system trust store (System: Trust:
+   * Certificates) via POST trust/cert/add (core 24.7+), for HAProxy to use.
+   * - selfsigned: action 'internal' with an empty caref (blank = self-signed),
+   *   RSA-2048/SHA-256 server certificate; SANs are newline-separated.
+   * - import: PEM certificate and key in crt_payload / prv_payload.
+   * ACME certificates are issued by the ACME client, not created here.
+   */
   async createCertificate(cert: Omit<HAProxyCertificate, 'uuid'>): Promise<{ uuid: string }> {
-    try {
-      const payload = {
+    const payload = HAProxyResource.trustCertPayload(cert);
+    const response = await this.client.post('/trust/cert/add', payload);
+    if (response?.dryRun) return { uuid: 'dry-run' };
+    if (response?.result !== 'saved' || !response.uuid) {
+      throw new Error(`Failed to create certificate: ${JSON.stringify(response?.validations ?? response)}`);
+    }
+    return { uuid: response.uuid };
+  }
+
+  static trustCertPayload(cert: Omit<HAProxyCertificate, 'uuid'>): { cert: Record<string, string> } {
+    if (cert.type === 'selfsigned') {
+      return {
         cert: {
           descr: cert.name,
-          method: cert.type
-        }
+          action: 'internal',
+          caref: '',
+          key_type: '2048',
+          digest: 'sha256',
+          cert_type: 'server_cert',
+          lifetime: '397',
+          commonname: cert.cn || cert.name,
+          altnames_dns: (cert.san ?? []).join('\n'),
+        },
       };
-
-      if (cert.type === 'selfsigned') {
-        Object.assign(payload.cert, {
-          keylen: '2048',
-          digest_alg: 'sha256',
-          lifetime: '825',
-          dn_commonname: cert.cn || cert.name,
-          dn_country: 'US',
-          dn_state: 'State',
-          dn_city: 'City',
-          dn_organization: 'Organization'
-        });
-
-        if (cert.san && cert.san.length > 0) {
-          (payload.cert as any).altnames = cert.san.join(',');
-        }
-      } else if (cert.type === 'import') {
-        Object.assign(payload.cert, {
-          crt: cert.certificate,
-          prv: cert.key,
-          ca: cert.ca
-        });
-      }
-
-      const response = await this.client.post('/system/certificates/addCertificate', payload);
-      if (!response.uuid) {
-        throw new Error('No UUID returned from create certificate');
-      }
-      
-      return { uuid: response.uuid };
-    } catch (error) {
-      throw new Error(`Failed to create certificate: ${error}`);
     }
+    if (cert.type === 'import') {
+      if (!cert.certificate || !cert.key) {
+        throw new Error('Importing a certificate needs both certificate and key (PEM)');
+      }
+      return { cert: { descr: cert.name, action: 'import', crt_payload: cert.certificate, prv_payload: cert.key } };
+    }
+    throw new Error(`Certificate type '${cert.type}' cannot be created here; ACME certificates are issued with the acme_* tools`);
   }
 
   // Stats Methods

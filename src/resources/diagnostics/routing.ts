@@ -363,34 +363,31 @@ export class RoutingDiagnosticsResource {
     const issues: RoutingIssue[] = [];
 
     try {
-      // Try to get NAT rules
-      const response = await this.client.get('/firewall/nat/get');
-      
-      if (response && response.outbound) {
-        const rules = response.outbound.rule || [];
-        
-        // Check for rules that might NAT internal traffic
-        const problematicNAT = rules.find((rule: any) => {
-          return rule.source?.network?.includes('10.0.') && 
-                 rule.destination?.network?.includes('10.0.') &&
-                 rule.target !== 'no-nat';
+      // Outbound NAT lives in the MVC source NAT store (core 24.1+).
+      const response = await this.client.post('/firewall/source_nat/searchRule', { current: 1, rowCount: -1 });
+      const rows: any[] = Array.isArray(response?.rows) ? response.rows : [];
+      // A translating rule whose destination is a private network rewrites
+      // traffic between internal networks, which breaks inter-VLAN routing.
+      const problematic = rows.filter(r =>
+        r.enabled === '1' && r.nonat !== '1' && RoutingDiagnosticsResource.isPrivateNet(r.destination_net)
+      );
+      for (const rule of problematic) {
+        issues.push({
+          severity: 'warning',
+          component: 'NAT',
+          issue: 'Outbound NAT rule translates traffic to a private network',
+          details: {
+            uuid: rule.uuid,
+            description: rule.description,
+            interface: rule['%interface'] || rule.interface,
+            source: rule.source_net,
+            destination: rule.destination_net
+          },
+          fixAvailable: false
         });
-
-        if (problematicNAT) {
-          issues.push({
-            severity: 'warning',
-            component: 'NAT',
-            issue: 'NAT rule may be translating internal traffic',
-            details: {
-              source: problematicNAT.source,
-              destination: problematicNAT.destination
-            },
-            fixAvailable: false
-          });
-          logger.warn('NAT: Rule may be translating internal traffic');
-        } else {
-          logger.info('NAT: No problematic NAT rules found');
-        }
+      }
+      if (problematic.length === 0) {
+        logger.info(`NAT: ${rows.length} outbound rule(s), none translating traffic to private networks`);
       }
     } catch (error) {
       logger.debug('NAT: Unable to check NAT rules');
@@ -498,30 +495,18 @@ export class RoutingDiagnosticsResource {
    * Apply all configuration changes
    */
   private async applyAllChanges(): Promise<void> {
-    const endpoints = [
-      '/firewall/filter/apply',
-      '/firewall/filter/reconfigure',
-      '/interfaces/reconfigure',
-      '/system/firmware/configctl',
-      '/system/firmware/reconfigure'
-    ];
+    // The fixes here only stage firewall rules; filter/apply loads them.
+    // (The other endpoints this used to try in turn do not exist.)
+    await this.client.post('/firewall/filter/apply', {});
+  }
 
-    for (const endpoint of endpoints) {
-      try {
-        await this.client.post(endpoint, endpoint.includes('configctl') ? { action: 'filter reload' } : {});
-        if (this.debugMode) {
-          logger.debug(`Applied changes via ${endpoint}`);
-        }
-      } catch (error) {
-        // Some endpoints might not exist, that's OK
-        if (this.debugMode) {
-          logger.debug(`${endpoint} not available`);
-        }
-      }
-    }
-
-    // Wait for changes to propagate
-    await new Promise(resolve => setTimeout(resolve, 2000));
+  /** RFC 1918 / RFC 4193 network or address (as written in a NAT rule). */
+  static isPrivateNet(net: unknown): boolean {
+    if (typeof net !== 'string') return false;
+    return net.split(',').some(n => {
+      const v = n.trim().toLowerCase();
+      return /^10\./.test(v) || /^192\.168\./.test(v) || /^172\.(1[6-9]|2\d|3[01])\./.test(v) || /^f[cd][0-9a-f]{2}:/.test(v);
+    });
   }
 
   /**

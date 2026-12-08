@@ -603,82 +603,32 @@ export class FirewallRuleResource {
    * Apply firewall changes and save configuration
    */
   async applyChanges(): Promise<any> {
+    // filter/apply reloads pf with the saved rules. On 24.1+ that is all that
+    // is needed: there is no separate reconfigure, and the savepoint/rollback
+    // actions some releases had are not part of a plain apply (26.7 dropped
+    // them). The body must be '{}': an empty POST is rejected as invalid JSON.
+    const response = await this.client.post('/firewall/filter/apply', {});
     if (this.debugMode) {
-      logger.debug('[FirewallRuleResource] Starting applyChanges()');
+      logger.debug('[FirewallRuleResource] apply response:', response);
     }
-    
-    try {
-      // First apply the firewall changes
-      const applyResponse = await this.client.post('/firewall/filter/apply');
-      
-      if (this.debugMode) {
-        logger.debug('[FirewallRuleResource] apply response:', applyResponse);
-      }
-      
-      // Add a delay to allow changes to propagate
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      // Save and reconfigure to ensure persistence
-      // OPNsense requires both apply and reconfigure for full persistence
-      try {
-        // Try to reconfigure the filter service
-        const reconfigureResponse = await this.client.post('/firewall/filter/reconfigure');
-        logger.info('Firewall filter reconfigured:', reconfigureResponse);
-      } catch (reconfigError) {
-        if (this.debugMode) {
-          logger.debug('[FirewallRuleResource] reconfigure failed, trying savepoint:', reconfigError);
-        }
-        
-        // If reconfigure fails, try the savepoint approach
-        try {
-          const savepointResponse = await this.client.post('/firewall/filter/savepoint');
-          logger.info('Firewall configuration saved via savepoint:', savepointResponse);
-        } catch (savepointError) {
-          logger.warn('Could not save firewall configuration:', savepointError);
-        }
-      }
-      
-      // Additional delay for the reconfiguration to complete
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      return applyResponse;
-    } catch (error) {
-      logger.error('Failed to apply firewall changes:', error);
-      throw error;
+    const status = typeof response?.status === 'string' ? response.status.trim().toLowerCase() : '';
+    if (status && status !== 'ok' && !response?.dryRun) {
+      throw new Error(`Applying firewall rules failed: ${JSON.stringify(response)}`);
     }
+    return response;
   }
+
 
   /**
    * Force apply changes using multiple methods
    */
   async forceApply(): Promise<void> {
-    if (this.debugMode) {
-      logger.debug('[FirewallRuleResource] Starting forceApply() - trying all apply methods');
-    }
-    
-    const applyMethods = [
-      { endpoint: '/firewall/filter/apply', name: 'apply' },
-      { endpoint: '/firewall/filter/reconfigure', name: 'reconfigure' },
-      { endpoint: '/firewall/filter/savepoint', name: 'savepoint' },
-      { endpoint: '/firewall/filter/reload', name: 'reload' },
-      { endpoint: '/firewall/filter/commit', name: 'commit' }
-    ];
-    
-    for (const method of applyMethods) {
-      try {
-        const response = await this.client.post(method.endpoint);
-        logger.debug(`[FirewallRuleResource] ${method.name} succeeded:`, response);
-        await new Promise(resolve => setTimeout(resolve, 500));
-      } catch (error: any) {
-        if (this.debugMode) {
-          logger.debug(`[FirewallRuleResource] ${method.name} failed:`, error?.message || error);
-        }
-      }
-    }
-    
-    // Final delay for all changes to propagate
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // A rule missing from the list right after apply is almost always a
+    // timing issue; apply once more after a short pause.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    await this.applyChanges();
   }
+
 
   /**
    * Get available options for rule creation
@@ -730,42 +680,6 @@ export class FirewallRuleResource {
 
     } catch (error) {
       logger.error('Error discovering interfaces:', error);
-    }
-  }
-
-  /**
-   * Test alternative API endpoints
-   */
-  async testAlternativeEndpoints(): Promise<void> {
-    logger.debug('[FirewallRuleResource] Testing alternative endpoints...');
-
-    const endpoints = [
-      '/firewall/filter/get',
-      '/firewall/filter/listRules',
-      '/firewall/filter/searchRule',
-      '/firewall/filter/getAllRules',
-      '/firewall/filter/status',
-      '/firewall/filter/info'
-    ];
-
-    for (const endpoint of endpoints) {
-      try {
-        const response = await this.client.get(endpoint);
-        logger.debug(`${endpoint}: Success - Response keys:`, Object.keys(response || {}));
-
-        // Check for rules in various places
-        if (response?.rules) {
-          logger.debug(`  Found rules at .rules: ${Array.isArray(response.rules) ? `Array(${response.rules.length})` : typeof response.rules}`);
-        }
-        if (response?.filter?.rules) {
-          logger.debug(`  Found rules at .filter.rules: ${Array.isArray(response.filter.rules) ? `Array(${response.filter.rules.length})` : typeof response.filter.rules}`);
-        }
-        if (response?.rows) {
-          logger.debug(`  Found rules at .rows: ${Array.isArray(response.rows) ? `Array(${response.rows.length})` : typeof response.rows}`);
-        }
-      } catch (error: any) {
-        logger.debug(`${endpoint}: Failed:`, error?.message || error);
-      }
     }
   }
 

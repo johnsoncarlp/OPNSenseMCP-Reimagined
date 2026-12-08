@@ -344,6 +344,19 @@ export class AcmeClientResource {
     await this.applyChanges();
   }
 
+  /**
+   * certificates/sign|revoke answer { response: <configd output> } on success
+   * and { result: 'failed' } otherwise; dry-run answers { dryRun: true }.
+   */
+  static certActionStatus(response: any): { status: string } {
+    if (response?.result === 'failed') {
+      throw new Error('ACME client rejected the request: ' + JSON.stringify(response));
+    }
+    if (response?.dryRun) return { status: 'dry-run' };
+    const out = response?.response ?? response?.status;
+    return { status: typeof out === 'string' && out.trim() ? out.trim() : 'ok' };
+  }
+
   async renewCertificate(uuid: string): Promise<{ status: string }> {
     AcmeClientResource.validateUuid(uuid);
     const overview = await this.getOverview();
@@ -353,7 +366,7 @@ export class AcmeClientResource {
     }
 
     const response = await this.client.renewAcmeCertificate(uuid);
-    return { status: response?.status ?? 'unknown' };
+    return AcmeClientResource.certActionStatus(response);
   }
 
   async signCertificate(uuid: string): Promise<{ status: string }> {
@@ -365,7 +378,7 @@ export class AcmeClientResource {
     }
 
     const response = await this.client.signAcmeCertificate(uuid);
-    return { status: response?.status ?? 'unknown' };
+    return AcmeClientResource.certActionStatus(response);
   }
 
   async revokeCertificate(uuid: string): Promise<{ status: string }> {
@@ -377,7 +390,7 @@ export class AcmeClientResource {
     }
 
     const response = await this.client.revokeAcmeCertificate(uuid);
-    return { status: response?.status ?? 'unknown' };
+    return AcmeClientResource.certActionStatus(response);
   }
 
   // --- Automation action operations ---

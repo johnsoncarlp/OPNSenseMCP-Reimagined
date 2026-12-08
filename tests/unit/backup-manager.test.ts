@@ -1,0 +1,75 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { BackupManager, defaultBackupDir } from '../../src/resources/backup/manager.js';
+
+const HISTORY = {
+  items: [
+    { time: '1796493216.16', time_iso: '2026-12-08T10:00:00-07:00', description: '/api/firewall/alias/set_item made changes', username: 'root', filesize: 98304, id: 'config-1796493216.16.xml' },
+    { time: '1796400000.01', time_iso: '2026-12-07T08:00:00-07:00', description: 'older', username: 'root', filesize: 98000, id: 'config-1796400000.01.xml' },
+  ],
+};
+
+let dir: string;
+beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opn-backup-test-')); });
+afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+function fakeClient(revertResponse: any = { status: 'reverted' }) {
+  return {
+    get: vi.fn(async (p: string) => {
+      if (p === '/core/backup/backups/this') return HISTORY;
+      if (p === '/core/backup/download/this') return '<?xml version="1.0"?>\n<opnsense><system/></opnsense>';
+      throw new Error('unexpected ' + p);
+    }),
+    post: vi.fn(async () => revertResponse),
+  };
+}
+
+describe('BackupManager', () => {
+  it('defaults to a private directory under the home directory, not the cwd', () => {
+    expect(defaultBackupDir()).toBe(path.join(os.homedir(), '.opnsense-mcp', 'backups'));
+  });
+
+  it('lists the firewall config history', async () => {
+    const revs = await new BackupManager(fakeClient() as any, dir).listRevisions();
+    expect(revs[0]).toEqual({ id: 'config-1796493216.16.xml', time: '2026-12-08T10:00:00-07:00', description: '/api/firewall/alias/set_item made changes', username: 'root', size: 98304 });
+  });
+
+  it('saves a real local copy with owner-only permissions and lists it', async () => {
+    const m = new BackupManager(fakeClient() as any, path.join(dir, 'b'));
+    const b = await m.createBackup({ description: 'before change' });
+    expect(fs.readFileSync(b.path, 'utf8')).toContain('<opnsense>');
+    expect(fs.statSync(b.path).mode & 0o777).toBe(0o600);
+    expect(fs.statSync(path.join(dir, 'b')).mode & 0o777).toBe(0o700);
+    expect(m.listLocal()).toEqual([expect.objectContaining({ id: b.id, description: 'before change' })]);
+  });
+
+  it('refuses to save something that is not an OPNsense config', async () => {
+    const c = fakeClient();
+    c.get.mockResolvedValueOnce({ errorMessage: 'nope' });
+    await expect(new BackupManager(c as any, dir).createBackup()).rejects.toThrow(/not an OPNsense config/);
+  });
+
+  it('reverts to an existing revision via revert_backup', async () => {
+    const c = fakeClient();
+    const out = await new BackupManager(c as any, dir).revertToRevision('config-1796400000.01.xml');
+    expect(c.post).toHaveBeenCalledWith('/core/backup/revert_backup/config-1796400000.01.xml', {});
+    expect(out.reverted.description).toBe('older');
+  });
+
+  it('rejects ids that are not config history entries, before calling the API', async () => {
+    const c = fakeClient();
+    const m = new BackupManager(c as any, dir);
+    await expect(m.revertToRevision('../../etc/passwd')).rejects.toThrow(/not a config history id/);
+    await expect(m.revertToRevision('config-1.xml')).rejects.toThrow(/No config history entry/);
+    expect(c.post).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a failed revert and reports dry runs', async () => {
+    await expect(new BackupManager(fakeClient({ status: 'not_found' }) as any, dir).revertToRevision('config-1796400000.01.xml'))
+      .rejects.toThrow(/failed/);
+    expect((await new BackupManager(fakeClient({ dryRun: true }) as any, dir).revertToRevision('config-1796400000.01.xml')).dryRun)
+      .toBe(true);
+  });
+});
