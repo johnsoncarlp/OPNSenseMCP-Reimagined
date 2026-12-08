@@ -39,7 +39,13 @@ export function compareOpnsenseVersions(a: OpnsenseVersion, b: OpnsenseVersion):
  * release whose core ships the API controller/action the tool calls (checked
  * against the opnsense/core release tags). Tools not listed are ungated.
  */
-export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {};
+export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
+  list_firewall_aliases: '19.7',
+  get_firewall_alias: '19.7',
+  create_firewall_alias: '19.7',
+  update_firewall_alias: '19.7',
+  delete_firewall_alias: '19.7',
+};
 
 /**
  * Why `tool` cannot run on `version`, or null if it can.
