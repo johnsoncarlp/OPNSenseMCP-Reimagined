@@ -541,14 +541,7 @@ export class OPNSenseAPIClient {
    * Apply firewall changes
    */
   async applyFirewallChanges(): Promise<any> {
-    return this.post('/firewall/filter/apply');
-  }
-
-  /**
-   * Reconfigure firewall filter
-   */
-  async reconfigureFirewall(): Promise<any> {
-    return this.post('/firewall/filter/reconfigure');
+    return this.post('/firewall/filter/apply', {});
   }
 
   /**
@@ -991,13 +984,6 @@ export class OPNSenseAPIClient {
     return this.post('/diagnostics/interface/flushArp', data);
   }
 
-  /**
-   * Add static ARP entry
-   */
-  async setArpEntry(data: { address: string; mac: string; interface: string }): Promise<any> {
-    return this.post('/diagnostics/interface/setArp', data);
-  }
-
   // ===== COMMON UTILITY METHODS =====
 
   /**
@@ -1027,15 +1013,21 @@ export class OPNSenseAPIClient {
   /**
    * Get service status
    */
-  async getServiceStatus(serviceName: string): Promise<{ status: 'running' | 'stopped'; pid?: number }> {
-    return this.post('/core/service/status', { name: serviceName });
+  async getServiceStatus(serviceName: string): Promise<{ status: 'running' | 'stopped' | 'unknown'; description?: string }> {
+    // core/service has no status action: search lists every service with a
+    // `running` flag (core 23.1.5+).
+    const res = await this.post<any>('/core/service/search', { current: 1, rowCount: -1, searchPhrase: serviceName });
+    const row = (Array.isArray(res?.rows) ? res.rows : []).find((r: any) => r.name === serviceName || r.id === serviceName);
+    if (!row) return { status: 'unknown' };
+    return { status: Number(row.running) === 1 ? 'running' : 'stopped', description: row.description };
   }
 
   /**
    * Control service (start/stop/restart)
    */
   async controlService(serviceName: string, action: 'start' | 'stop' | 'restart'): Promise<{ response: string }> {
-    return this.post('/core/service/' + action, { name: serviceName });
+    // The service name (and optional id) are URL parameters, not body fields.
+    return this.post(`/core/service/${action}/${encodeURIComponent(serviceName)}`, {});
   }
 }
 

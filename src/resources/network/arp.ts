@@ -318,24 +318,6 @@ export class ArpTableResource {
     }
   }
 
-  /**
-   * Add static ARP entry (requires specific permissions)
-   */
-  async addStaticEntry(ip: string, mac: string, interfaceName: string): Promise<boolean> {
-    try {
-      await this.client.post('/diagnostics/interface/setArp', {
-        address: ip,
-        mac: mac,
-        interface: interfaceName
-      });
-      return true;
-    } catch (error) {
-      if (this.debugMode) {
-        logger.error('[ARP] Failed to add static entry:', error);
-      }
-      throw new Error(`Failed to add static ARP entry: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
 }
 
 export default ArpTableResource;
