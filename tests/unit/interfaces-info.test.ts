@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import InterfaceConfigResource from '../../src/resources/network/interfaces.js';
 
 const row = {
@@ -22,7 +22,7 @@ describe('interface overview', () => {
   });
 
   it('reads interfaces/overview/interfaces_info and never the removed overview/list', async () => {
-    const client = { get: vi.fn(async () => ({ rows: [row], total: 1 })) };
+    const client = { get: jest.fn(async () => ({ rows: [row], total: 1 })) };
     const list = await new InterfaceConfigResource(client as any).listOverview();
     expect(list).toHaveLength(1);
     expect(client.get).toHaveBeenCalledWith('/interfaces/overview/interfaces_info');
@@ -30,7 +30,7 @@ describe('interface overview', () => {
   });
 
   it('falls back to the diagnostics endpoints before 24.1', async () => {
-    const client = { get: vi.fn(async (p: string) => {
+    const client = { get: jest.fn(async (p: string) => {
       if (p === '/interfaces/overview/interfaces_info') throw new Error('Endpoint not found');
       if (p === '/diagnostics/interface/getInterfaceNames') return { em0: 'LAN' };
       return {};

@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { PacketCaptureResource } from '../../src/resources/diagnostics/packet-capture.js';
 
-vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 2000 });
+jest.useFakeTimers({ advanceTimers: 2000 });
 
 const JOB = '0b1c2d3e-0000-4000-8000-000000000001';
 const options = { packetcapture: { settings: { interface: {
@@ -12,12 +12,12 @@ function client() {
   const posts: [string, any][] = [];
   return {
     posts,
-    get: vi.fn(async (p: string) => p.endsWith('/get') ? options : {
+    get: jest.fn(async (p: string) => p.endsWith('/get') ? options : {
       status: 'ok', interfaces: { igc0: { name: 'PrimaryWAN', rows: [
         { timestamp: '2026-01-01T00:00:02', esrc: 'aa', edst: 'bb', raw: 'IPv4, reply' },
         { timestamp: '2026-01-01T00:00:01', esrc: 'bb', edst: 'aa', raw: 'IPv4, request' },
       ] } } }),
-    post: vi.fn(async (p: string, body: any) => {
+    post: jest.fn(async (p: string, body: any) => {
       posts.push([p, body]);
       if (p.endsWith('/set')) return { result: 'ok', uuid: JOB };
       if (p.includes('/start/')) return { status: 'ok' };

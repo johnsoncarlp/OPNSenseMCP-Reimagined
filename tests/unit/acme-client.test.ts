@@ -118,7 +118,7 @@ function createMockClient(overrides = {}) {
 let AcmeClientResource;
 
 beforeAll(async () => {
-  const mod = await import('../../dist/resources/services/acme/client.js');
+  const mod = await import('../../src/resources/services/acme/client.js');
   AcmeClientResource = mod.AcmeClientResource;
 });
 

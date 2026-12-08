@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from '@jest/globals';
 import { execFileSync } from 'child_process';
 
 describe('docs/TOOLS.md', () => {

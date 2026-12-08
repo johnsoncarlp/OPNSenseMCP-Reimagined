@@ -4,14 +4,14 @@
 // a tool with no handler, a write tool that read-only mode would not hide,
 // a gate for a tool that no longer exists, a required argument the schema
 // does not declare.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { TOOL_MIN_VERSIONS, TOOL_PLUGINS } from '../../src/utils/opnsense-version.js';
 
-const repo = path.resolve(__dirname, '../..');
+const repo = process.cwd();   // npm test runs from the repo root
 const index = fs.readFileSync(path.join(repo, 'src/index.ts'), 'utf8');
 const writeBlock = index.slice(index.indexOf('const WRITE_TOOL_NAMES'), index.indexOf(']);', index.indexOf('const WRITE_TOOL_NAMES')));
 const writes = new Set([...writeBlock.matchAll(/'(\w+)'/g)].map(m => m[1]));

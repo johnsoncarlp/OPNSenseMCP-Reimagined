@@ -7,7 +7,7 @@
  * element *presence* — or plain truthiness, since "0" is a truthy string —
  * reported these fields as constants regardless of the real configuration.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import { NATResource } from '../../src/resources/firewall/nat.js';
 import { OPNSenseAPIError } from '../../src/api/client.js';
 

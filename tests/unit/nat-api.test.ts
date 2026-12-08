@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { NatApiResource } from '../../src/resources/firewall/nat-api.js';
 import { NATResource } from '../../src/resources/firewall/nat.js';
 
@@ -14,7 +14,7 @@ const forwardRows = [
 ];
 
 function client(overrides: Record<string, any> = {}) {
-  const post = vi.fn(async (path: string, body?: any) => {
+  const post = jest.fn(async (path: string, body?: any) => {
     if (path in overrides) return overrides[path];
     if (path.endsWith('/source_nat/search_rule')) return { rows: outboundRows };
     if (path.endsWith('/d_nat/search_rule')) return { rows: forwardRows };
@@ -24,7 +24,7 @@ function client(overrides: Record<string, any> = {}) {
     if (path.endsWith('/source_nat/set')) return { result: 'saved' };
     return {};
   });
-  const get = vi.fn(async () => ({ filter: { general: { snat_mode: {
+  const get = jest.fn(async () => ({ filter: { general: { snat_mode: {
     automatic: { selected: 0 }, hybrid: { selected: 0 }, advanced: { selected: 1 }, disabled: { selected: 0 } } } } }));
   return { post, get };
 }

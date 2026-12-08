@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from '@jest/globals';
 import fs from 'fs';
 import { PROMPTS, listPrompts, getPrompt } from '../../src/prompts/index.js';
 
@@ -23,7 +23,7 @@ describe('prompts', () => {
       const text = p.render(sample);
       const mentioned = [...text.matchAll(/\b([a-z]+(?:_[a-z0-9]+)+)\b/g)].map(m => m[1])
         .filter(w => /^(get|list|create|update|delete|clear|nat|interface|restore|find|ping|traceroute)_/.test(w));
-      expect(mentioned.filter(t => !tools.has(t)), p.name).toEqual([]);
+      expect({ prompt: p.name, unknownTools: mentioned.filter(t => !tools.has(t)) }).toEqual({ prompt: p.name, unknownTools: [] });
     }
   });
 });

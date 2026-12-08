@@ -7,25 +7,25 @@
  * need the status code to tell that apart from bad credentials (401) or an
  * unreachable host (no status at all). See issue #99.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import axios from 'axios';
+import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
 const mockAxiosInstance = {
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
+  get: jest.fn(),
+  post: jest.fn(),
+  put: jest.fn(),
+  delete: jest.fn(),
   interceptors: {
-    request: { use: vi.fn() },
-    response: { use: vi.fn() },
+    request: { use: jest.fn() },
+    response: { use: jest.fn() },
   },
 };
 
-vi.mock('axios', () => ({
-  default: { create: vi.fn(() => mockAxiosInstance) },
+jest.unstable_mockModule('axios', () => ({
+  default: { create: jest.fn(() => mockAxiosInstance) },
 }));
 
-import { OPNSenseAPIClient } from '../../src/api/client.js';
+// ESM: import the code under test after registering the mock.
+const { OPNSenseAPIClient } = await import('../../src/api/client.js');
 
 const baseConfig = () => ({
   host: 'https://opnsense.example.test',
@@ -34,7 +34,7 @@ const baseConfig = () => ({
 });
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  jest.clearAllMocks();
 });
 
 describe('testConnection status reporting (issue #99)', () => {

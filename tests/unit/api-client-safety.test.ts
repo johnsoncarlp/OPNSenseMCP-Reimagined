@@ -7,27 +7,27 @@
  * happened. Both must hold even though GET requests are always allowed
  * through unmodified.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import axios from 'axios';
+import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
 const mockAxiosInstance = {
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
+  get: jest.fn(),
+  post: jest.fn(),
+  put: jest.fn(),
+  delete: jest.fn(),
   interceptors: {
-    request: { use: vi.fn() },
-    response: { use: vi.fn() },
+    request: { use: jest.fn() },
+    response: { use: jest.fn() },
   },
 };
 
-vi.mock('axios', () => ({
+jest.unstable_mockModule('axios', () => ({
   default: {
-    create: vi.fn(() => mockAxiosInstance),
+    create: jest.fn(() => mockAxiosInstance),
   },
 }));
 
-import { OPNSenseAPIClient, OPNSenseAPIError } from '../../src/api/client.js';
+// ESM: import the code under test after registering the mock.
+const { OPNSenseAPIClient, OPNSenseAPIError } = await import('../../src/api/client.js');
 
 function baseConfig(overrides: Partial<{ dryRun: boolean; readOnly: boolean }> = {}) {
   return {
@@ -43,7 +43,7 @@ function okResponse(data: any = { result: 'saved' }) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  jest.clearAllMocks();
   mockAxiosInstance.get.mockResolvedValue(okResponse({ rows: [] }));
   mockAxiosInstance.post.mockResolvedValue(okResponse());
   mockAxiosInstance.put.mockResolvedValue(okResponse());
@@ -110,7 +110,7 @@ describe('OPNSenseAPIClient dry-run mode', () => {
 
   it('feeds a dryRun-flagged entry to the recorder instead of a silent no-op', async () => {
     const client = new OPNSenseAPIClient(baseConfig({ dryRun: true }));
-    const recorder = vi.fn();
+    const recorder = jest.fn();
     client.setRecorder(recorder);
 
     await client.post('/interfaces/vlan_settings/addItem', { vlan: { tag: '99' } });

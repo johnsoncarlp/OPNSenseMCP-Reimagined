@@ -655,7 +655,7 @@ export default class MonitorPlugin extends BasePlugin {
 ### 1. Unit Testing
 
 ```typescript
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import MyPlugin from './index.js';
 
 describe('MyPlugin', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { HAProxyResource } from '../../src/resources/services/haproxy/index.js';
 
 describe('HAProxy certificate creation (trust/cert/add)', () => {
@@ -22,7 +22,7 @@ describe('HAProxy certificate creation (trust/cert/add)', () => {
   });
 
   it('posts to trust/cert/add and returns the uuid; surfaces validation errors', async () => {
-    const client = { post: vi.fn(async () => ({ result: 'saved', uuid: 'u1' })), get: vi.fn() };
+    const client = { post: jest.fn(async () => ({ result: 'saved', uuid: 'u1' })), get: jest.fn() };
     const r = new HAProxyResource(client as any);
     expect(await r.createCertificate({ name: 'web', type: 'selfsigned' })).toEqual({ uuid: 'u1' });
     expect(client.post).toHaveBeenCalledWith('/trust/cert/add', expect.objectContaining({ cert: expect.objectContaining({ action: 'internal' }) }));

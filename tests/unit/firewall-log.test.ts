@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { FirewallLogResource } from '../../src/resources/diagnostics/firewall-log.js';
 
 const line = (o: Record<string, string>) => ({
@@ -9,12 +9,12 @@ const line = (o: Record<string, string>) => ({
 
 function fakeClient(log: any[], names: any = { 'vlan0.200': 'IoT', igc0: 'WAN' }, states: any = {}) {
   return {
-    get: vi.fn(async (path: string) => {
+    get: jest.fn(async (path: string) => {
       if (path.startsWith('/diagnostics/firewall/log')) return log;
       if (path === '/diagnostics/interface/getInterfaceNames') return names;
       throw new Error('unexpected ' + path);
     }),
-    post: vi.fn(async () => states),
+    post: jest.fn(async () => states),
   };
 }
 

@@ -2,7 +2,7 @@
  * Unit Tests for Plugin System
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import { PluginRegistry } from '../../src/core/plugin-system/registry.js';
 import { EventBus } from '../../src/core/event-bus/bus.js';
 import { BasePlugin } from '../../src/core/plugin-system/base-plugin.js';
@@ -48,10 +48,10 @@ describe('PluginRegistry', () => {
 
   beforeEach(() => {
     mockLogger = {
-      info: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
-      debug: vi.fn(),
+      info: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
     };
     registry = new PluginRegistry(mockLogger);
   });
@@ -161,7 +161,7 @@ describe('EventBus', () => {
   });
 
   it('should publish and subscribe to events', () => {
-    const handler = vi.fn();
+    const handler = jest.fn();
     eventBus.subscribe(handler);
 
     eventBus.publish({
@@ -178,7 +178,7 @@ describe('EventBus', () => {
   });
 
   it('should filter events by type', () => {
-    const handler = vi.fn();
+    const handler = jest.fn();
     eventBus.subscribe(handler, {
       types: ['test.specific'],
     });
@@ -201,7 +201,7 @@ describe('EventBus', () => {
   });
 
   it('should unsubscribe from events', () => {
-    const handler = vi.fn();
+    const handler = jest.fn();
     const subscriptionId = eventBus.subscribe(handler);
 
     eventBus.publish({
@@ -269,16 +269,16 @@ describe('BasePlugin', () => {
       apiClient: {},
       sshExecutor: {},
       eventBus: new EventBus(),
-      cache: { get: vi.fn(), set: vi.fn() },
-      state: { get: vi.fn(), set: vi.fn() },
+      cache: { get: jest.fn(), set: jest.fn() },
+      state: { get: jest.fn(), set: jest.fn() },
       logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn(),
       },
       config: {},
-      getPlugin: vi.fn(),
+      getPlugin: jest.fn(),
     };
   });
 
@@ -312,7 +312,7 @@ describe('BasePlugin', () => {
   it('should emit events', async () => {
     await plugin.initialize(mockContext);
 
-    const handler = vi.fn();
+    const handler = jest.fn();
     mockContext.eventBus.subscribe(handler);
 
     plugin.emit('test.event', { data: 'test' });
@@ -323,7 +323,7 @@ describe('BasePlugin', () => {
   it('should listen to events', async () => {
     await plugin.initialize(mockContext);
 
-    const handler = vi.fn();
+    const handler = jest.fn();
     plugin.on('test.event', handler);
 
     mockContext.eventBus.publish({

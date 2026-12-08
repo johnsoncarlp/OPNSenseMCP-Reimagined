@@ -6,15 +6,15 @@
  * the flag, a rule meant for Internet-bound traffic silently matches only
  * local traffic, and the intended flow falls through to the default deny.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { FirewallRuleResource } from '../../src/resources/firewall/rule.js';
 
 function fakeClient(existingRule: Record<string, any> = {}) {
   return {
-    get: vi.fn(async (path: string) =>
+    get: jest.fn(async (path: string) =>
       path.startsWith('/firewall/filter/getRule/') ? { rule: existingRule } : {}
     ),
-    post: vi.fn(async (path: string) =>
+    post: jest.fn(async (path: string) =>
       path === '/firewall/filter/addRule' ? { result: 'saved', uuid: 'new-uuid' } : { status: 'ok' }
     ),
   };
@@ -24,9 +24,9 @@ function fakeClient(existingRule: Record<string, any> = {}) {
 // retries and delays; only the addRule payload matters here.
 function resourceFor(client: ReturnType<typeof fakeClient>) {
   const r = new FirewallRuleResource(client as any);
-  vi.spyOn(r, 'applyChanges').mockResolvedValue(undefined);
-  vi.spyOn(r, 'getAllRules').mockResolvedValue([]);
-  vi.spyOn(r, 'get').mockResolvedValue(null);
+  jest.spyOn(r, 'applyChanges').mockResolvedValue(undefined);
+  jest.spyOn(r, 'getAllRules').mockResolvedValue([]);
+  jest.spyOn(r, 'get').mockResolvedValue(null);
   return r;
 }
 
@@ -80,7 +80,7 @@ describe('update(): negation flags survive the getRule -> setRule round trip', (
 
 describe('create() in dry-run mode', () => {
   it('reports the dry run instead of failing for lack of a uuid, and applies nothing', async () => {
-    const client = { get: vi.fn(), post: vi.fn(async () => ({ result: 'dry-run', dryRun: true })) };
+    const client = { get: jest.fn(), post: jest.fn(async () => ({ result: 'dry-run', dryRun: true })) };
     const r = resourceFor(client as any);
     expect(await r.create(baseRule)).toEqual({ uuid: '(dry run: nothing created)', success: true });
     expect(r.applyChanges).not.toHaveBeenCalled();

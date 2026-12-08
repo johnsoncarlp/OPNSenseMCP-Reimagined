@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: one test framework (Jest)
+- Tests run on Jest only (ESM via ts-jest; `npm test` sets `NODE_OPTIONS=--experimental-vm-modules`). Vitest is removed.
+- `acme-client`, `dnsbl-subscription` and `monit` tests (72 tests) were Jest files that the Vitest config never picked up, and they imported the compiled `dist/`. They now run against `src/`.
+- Removed `test-suite/` (live scripts hard-coded to one network's DMZ and NFS server, which created real firewall rules) and eleven `test:*` npm scripts, seven of which pointed at files that no longer existed.
+
 ### Added: status, diagnostics and prompts
 - `list_kea_leases` (24.1+): Kea DHCPv4 leases with hostname, interface, expiry and reservation flag.
 - `get_gateway_status` (20.7.4+), `get_firmware_status` (19.7+).

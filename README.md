@@ -334,21 +334,19 @@ automatically. Main groups:
 
 ## Testing
 
-The repository includes comprehensive testing utilities:
-
 ```bash
-# Test NAT functionality
-npx tsx scripts/test/test-nat-ssh.ts
-
-# Test firewall rules
-npx tsx scripts/test/test-rules.ts
-
-# Test routing diagnostics
-npx tsx scripts/test/test-routing.ts
-
-# Run all tests
-npm test
+npm test            # Jest: unit tests with a mocked OPNsense client, no firewall needed
+npm run test:coverage
 ```
+
+The suite includes a contract test (`tests/unit/tool-contract.test.ts`) that
+starts the server and checks every advertised tool: it has a handler, a valid
+schema with its required arguments declared, correct version gates, and write
+tools are hidden in read-only mode. `docs/TOOLS.md` is checked against the
+code too.
+
+Testing against a real firewall is up to you: run your build with
+`OPNSENSE_READ_ONLY=true` or `OPNSENSE_DRY_RUN=true` first.
 
 ## Development
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { InterfaceConfigResource } from '../../src/resources/network/interfaces.js';
 
 const opt = (sel: string, ...others: string[]) =>
@@ -15,13 +15,13 @@ const rows = [
 const item = (r: any) => ({ interface: { ...r, if: opt(r.if, 'igb9'), type4: opt(r.type4 || 'none', 'staticv4', 'dhcp'), type6: opt(r.type6 || 'none', 'staticv6') } });
 
 function mockClient(opts: { pending?: boolean; setResult?: any; dryRun?: boolean } = {}) {
-  const get = vi.fn(async (path: string) => {
+  const get = jest.fn(async (path: string) => {
     if (path === '/interfaces/assignment/pending') return { status: opts.pending ? 'pending' : 'ok' };
     const id = path.split('/').pop();
     const r = rows.find(x => x.identifier === id);
     return r ? item(r) : {};
   });
-  const post = vi.fn(async (path: string, _data?: any) => {
+  const post = jest.fn(async (path: string, _data?: any) => {
     if (path.endsWith('/search_item')) return { rows, total: rows.length };
     if (opts.dryRun) return { result: 'dry-run', dryRun: true };
     if (path.includes('/set_item/')) return opts.setResult ?? { result: 'saved' };

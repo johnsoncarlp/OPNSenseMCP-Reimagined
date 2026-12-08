@@ -7,7 +7,7 @@
  * backend accepts. Anything that reaches setRule un-flattened comes back to
  * the caller as an opaque MCP -32600.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from '@jest/globals';
 import { FirewallRuleResource } from '../../src/resources/firewall/rule.js';
 
 describe('flattenRule array handling (issue #97)', () => {
@@ -35,7 +35,7 @@ describe('flattenRule array handling (issue #97)', () => {
     });
 
     for (const [key, value] of Object.entries(out)) {
-      expect(Array.isArray(value), `${key} must not stay an array`).toBe(false);
+      expect({ key, isArray: Array.isArray(value) }).toEqual({ key, isArray: false });
     }
   });
 });

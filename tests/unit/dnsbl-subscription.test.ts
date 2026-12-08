@@ -56,7 +56,7 @@ function createMockClient(overrides = {}) {
 let DnsBlocklistResource;
 
 beforeAll(async () => {
-  const mod = await import('../../dist/resources/services/dns/blocklist.js');
+  const mod = await import('../../src/resources/services/dns/blocklist.js');
   DnsBlocklistResource = mod.DnsBlocklistResource;
 });
 

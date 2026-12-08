@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -17,12 +17,12 @@ afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 function fakeClient(revertResponse: any = { status: 'reverted' }) {
   return {
-    get: vi.fn(async (p: string) => {
+    get: jest.fn(async (p: string) => {
       if (p === '/core/backup/backups/this') return HISTORY;
       if (p === '/core/backup/download/this') return '<?xml version="1.0"?>\n<opnsense><system/></opnsense>';
       throw new Error('unexpected ' + p);
     }),
-    post: vi.fn(async () => revertResponse),
+    post: jest.fn(async () => revertResponse),
   };
 }
 

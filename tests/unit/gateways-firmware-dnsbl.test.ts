@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { GatewayResource } from '../../src/resources/routing/gateways.js';
 import { FirmwareResource } from '../../src/resources/system/firmware.js';
 import { DnsblAllowlistResource, domainPattern } from '../../src/resources/services/dns/dnsbl-allowlist.js';
@@ -21,8 +21,8 @@ function mock(routes: Record<string, unknown>, opts: { dryRun?: boolean } = {}) 
   };
   return {
     calls,
-    get: vi.fn(async (p: string) => answer('GET', p)),
-    post: vi.fn(async (p: string, b: any) => answer('POST', p, b)),
+    get: jest.fn(async (p: string) => answer('GET', p)),
+    post: jest.fn(async (p: string, b: any) => answer('POST', p, b)),
   };
 }
 

@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { DhcpLeaseResource } from '../../src/resources/services/dhcp/leases.js';
 
 const notFound = () => Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } });
 
 describe('DhcpLeaseResource.listLeases', () => {
   it('merges Kea and dnsmasq leases and skips a server that is not installed', async () => {
-    const post = vi.fn(async (path: string) => {
+    const post = jest.fn(async (path: string) => {
       if (path.startsWith('/dhcpv4/')) throw notFound();
       if (path === '/kea/leases4/search') return { rows: [
         { address: '192.0.2.5', hwaddr: 'aa:bb:cc:00:00:01', hostname: 'cam', if: 'opt7', if_descr: 'Cameras', expire: 1800000000, state: 0 },
@@ -24,7 +24,7 @@ describe('DhcpLeaseResource.listLeases', () => {
   });
 
   it('still reads ISC leases where ISC DHCP is installed', async () => {
-    const post = vi.fn(async (path: string) => {
+    const post = jest.fn(async (path: string) => {
       if (path.startsWith('/dhcpv4/')) return { rows: [{ address: '203.0.113.4', mac: 'aa:bb:cc:00:00:04', hostname: 'old', if: 'lan' }] };
       throw notFound();
     });

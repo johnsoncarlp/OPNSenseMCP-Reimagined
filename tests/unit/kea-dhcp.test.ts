@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { KeaDhcpResource, cidrContains } from '../../src/resources/services/dhcp/kea.js';
 
 const SUB_IOT = { uuid: 'sub-iot', subnet: '192.0.2.0/24', description: 'IoT', pools: '192.0.2.100-192.0.2.199', 'option_data.routers': '192.0.2.1' };
@@ -7,7 +7,7 @@ const RES = { uuid: 'res-1', subnet: 'sub-iot', '%subnet': '192.0.2.0/24', ip_ad
 
 function fakeClient(overrides: Record<string, any> = {}) {
   return {
-    post: vi.fn(async (p: string) => {
+    post: jest.fn(async (p: string) => {
       if (p in overrides) return overrides[p];
       if (p === '/kea/dhcpv4/searchSubnet') return { rows: [SUB_IOT, SUB_LAN] };
       if (p === '/kea/dhcpv4/searchReservation') return { rows: [RES] };

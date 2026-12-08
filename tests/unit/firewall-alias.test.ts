@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, jest } from '@jest/globals';
 import { FirewallAliasResource } from '../../src/resources/firewall/alias.js';
 
 const UUID = '206e0795-3fb2-40fa-baf8-ee6e4716ab8e';
@@ -12,13 +12,13 @@ function fakeClient() {
     description: 'cameras', current_items: '2', password: 'secret',
   };
   return {
-    get: vi.fn(async (p: string) => {
+    get: jest.fn(async (p: string) => {
       if (p === '/firewall/alias/getAliasUUID/cams') return { uuid: UUID };
       if (p === '/firewall/alias/getAliasUUID/nope') return [];
       if (p === `/firewall/alias/getItem/${UUID}`) return { alias: item };
       throw new Error('unexpected GET ' + p);
     }),
-    post: vi.fn(async (p: string) => {
+    post: jest.fn(async (p: string) => {
       if (p === '/firewall/alias/searchItem') return { rows: [{ uuid: UUID, name: 'cams', type: 'host', enabled: '1', content: '192.0.2.1\n192.0.2.2', description: 'cameras', current_items: '2' }] };
       if (p === '/firewall/alias/addItem') return { result: 'saved', uuid: 'new-uuid' };
       if (p.startsWith('/firewall/alias/setItem/')) return { result: 'saved' };

@@ -7,7 +7,7 @@
  * and OPNSENSE_READ_ONLY must stop anything but a small set of known
  * read-only commands from ever reaching the SSH connection.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { EventEmitter } from 'events';
 
 class FakeStream extends EventEmitter {
@@ -15,12 +15,12 @@ class FakeStream extends EventEmitter {
 }
 
 class FakeSSHClient extends EventEmitter {
-  connect = vi.fn(() => {
+  connect = jest.fn(() => {
     // Simulate an async, successful SSH handshake.
     setImmediate(() => this.emit('ready'));
     return this;
   });
-  exec = vi.fn((_command: string, cb: (err: Error | undefined, stream: FakeStream) => void) => {
+  exec = jest.fn((_command: string, cb: (err: Error | undefined, stream: FakeStream) => void) => {
     const stream = new FakeStream();
     cb(undefined, stream);
     setImmediate(() => {
@@ -28,11 +28,11 @@ class FakeSSHClient extends EventEmitter {
       stream.emit('close', 0, undefined);
     });
   });
-  end = vi.fn();
+  end = jest.fn();
 }
 
-vi.mock('ssh2', () => ({
-  Client: vi.fn().mockImplementation(function (this: any) {
+jest.unstable_mockModule('ssh2', () => ({
+  Client: jest.fn().mockImplementation(function (this: any) {
     return new FakeSSHClient();
   }),
 }));
@@ -40,7 +40,7 @@ vi.mock('ssh2', () => ({
 const ORIGINAL_ENV = { ...process.env };
 
 beforeEach(() => {
-  vi.resetModules();
+  jest.resetModules();
   process.env = { ...ORIGINAL_ENV, OPNSENSE_SSH_HOST: 'opnsense.example.test', OPNSENSE_SSH_PASSWORD: 'x' };
 });
 

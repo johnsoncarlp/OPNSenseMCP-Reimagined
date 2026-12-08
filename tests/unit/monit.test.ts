@@ -143,7 +143,7 @@ function createMockClient(overrides = {}) {
 let MonitResource;
 
 beforeAll(async () => {
-  const mod = await import('../../dist/resources/services/monitoring/monit.js');
+  const mod = await import('../../src/resources/services/monitoring/monit.js');
   MonitResource = mod.MonitResource;
 });
 
