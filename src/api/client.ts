@@ -575,17 +575,10 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * List available backups
+   * Firewall config history, newest first (core/backup/backups/this, 23.7.6+).
    */
   async listBackups(): Promise<any> {
-    return this.get('/core/backup/list');
-  }
-
-  /**
-   * Upload/restore configuration
-   */
-  async restoreConfig(configData: any): Promise<any> {
-    return this.post('/core/backup/restore', configData);
+    return this.get('/core/backup/backups/this');
   }
 
   /**

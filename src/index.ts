@@ -558,7 +558,7 @@ class OPNSenseMCPServer {
         // Backup Management Tools
         {
           name: 'create_backup',
-          description: 'Create a configuration backup',
+          description: 'Download the current OPNsense config.xml and keep a copy on this machine (BACKUP_PATH, default ~/.opnsense-mcp/backups). The file contains secrets.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -568,7 +568,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'list_backups',
-          description: 'List available backups',
+          description: 'List the firewall config history (one revision per config change; restorable with restore_backup) and the local copies made by create_backup',
           inputSchema: {
             type: 'object',
             properties: {}
@@ -576,11 +576,11 @@ class OPNSenseMCPServer {
         },
         {
           name: 'restore_backup',
-          description: 'Restore a configuration backup',
+          description: 'Revert the firewall configuration to a config history revision from list_backups. Rewrites config.xml only: services keep running with their current settings until reconfigured or the firewall reboots. Local copies cannot be restored over the API.',
           inputSchema: {
             type: 'object',
             properties: {
-              backupId: { type: 'string', description: 'Backup ID to restore' }
+              backupId: { type: 'string', description: 'Config history id from list_backups, e.g. config-1796493216.16.xml' }
             },
             required: ['backupId']
           }
@@ -3304,7 +3304,7 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: `Backup created successfully:\nID: ${backup.id}\nDescription: ${backup.description}\nTimestamp: ${backup.timestamp}`
+                text: `Saved the current configuration to ${backup.path} (${backup.size} bytes, ${backup.time}).`
               }]
             };
           } catch (error: any) {
@@ -3324,7 +3324,10 @@ class OPNSenseMCPServer {
             );
           }
           
-          const backups = await this.backupManager.listBackups();
+          const backups = {
+            firewallHistory: await this.backupManager.listRevisions(),
+            local: this.backupManager.listLocal()
+          };
           return {
             content: [{
               type: 'text',
@@ -3350,13 +3353,14 @@ class OPNSenseMCPServer {
           }
           
           try {
-            const success = await this.backupManager.restoreBackup(args.backupId as string);
+            const { reverted, dryRun } = await this.backupManager.revertToRevision(args.backupId as string);
             return {
               content: [{
                 type: 'text',
-                text: success ? 
-                  `Backup ${args.backupId} restored successfully` :
-                  `Failed to restore backup ${args.backupId}`
+                text: dryRun
+                  ? `DRY RUN: would have reverted the configuration to ${reverted.id} (${reverted.time}); nothing was sent`
+                  : `Reverted the configuration to ${reverted.id} (${reverted.time}: ${reverted.description}). ` +
+                    'Only config.xml changed: apply the affected sections (or reboot) for running services to pick it up.'
               }]
             };
           } catch (error: any) {
