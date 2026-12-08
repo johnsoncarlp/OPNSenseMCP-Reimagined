@@ -63,6 +63,7 @@ import { MCPCacheManager } from './cache/manager.js';
 import { DhcpLeaseResource } from './resources/services/dhcp/leases.js';
 import { DnsBlocklistResource } from './resources/services/dns/blocklist.js';
 import { HAProxyResource } from './resources/services/haproxy/index.js';
+import { FirewallAliasResource } from './resources/firewall/alias.js';
 import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
 import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
@@ -128,6 +129,7 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'create_firewall_rule', 'create_firewall_preset', 'update_firewall_rule',
   'delete_firewall_rule', 'toggle_firewall_rule', 'toggle_firewall_rule_log',
   'restore_backup',
+  'create_firewall_alias', 'update_firewall_alias', 'delete_firewall_alias',
   'block_domain', 'unblock_domain', 'block_multiple_domains',
   'apply_blocklist_category', 'toggle_blocklist_entry',
   'add_dnsbl_subscription', 'remove_dnsbl_subscription', 'update_dnsbl_subscription',
@@ -169,6 +171,7 @@ class OPNSenseMCPServer {
   private dhcpResource: DhcpLeaseResource | null = null;
   private dnsBlocklistResource: DnsBlocklistResource | null = null;
   private haproxyResource: HAProxyResource | null = null;
+  private firewallAliasResource: FirewallAliasResource | null = null;
   private macroRecorder: MacroRecorder | null = null;
   private arpResource: ArpTableResource | null = null;
   private firewallLogResource: FirewallLogResource | null = null;
@@ -298,6 +301,7 @@ class OPNSenseMCPServer {
       this.dhcpResource = new DhcpLeaseResource(this.client);
       this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
       this.haproxyResource = new HAProxyResource(this.client);
+      this.firewallAliasResource = new FirewallAliasResource(this.client);
       this.arpResource = new ArpTableResource(this.client);
       this.firewallLogResource = new FirewallLogResource(this.client);
       this.systemSettingsResource = new SystemSettingsResource(this.client);
@@ -612,6 +616,69 @@ class OPNSenseMCPServer {
         },
 
         // Backup Management Tools
+        {
+          name: 'list_firewall_aliases',
+          description: 'List firewall aliases (name, type, entries, description, entries loaded in pf)',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              search: { type: 'string', description: 'Filter by text in name, description or content' }
+            }
+          }
+        },
+        {
+          name: 'get_firewall_alias',
+          description: 'Get one firewall alias by name or uuid',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              alias: { type: 'string', description: 'Alias name or uuid' }
+            },
+            required: ['alias']
+          }
+        },
+        {
+          name: 'create_firewall_alias',
+          description: 'Create a firewall alias and apply it',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'Alias name (letters, digits, underscore)' },
+              type: { type: 'string', description: 'host, network, port, url, urltable, geoip, networkgroup, mac, asn, dynipv6host, ...' },
+              content: { type: 'array', items: { type: 'string' }, description: 'Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type' },
+              description: { type: 'string', description: 'Alias description' },
+              enabled: { type: 'boolean', description: 'Enable alias', default: true }
+            },
+            required: ['name', 'type', 'content']
+          }
+        },
+        {
+          name: 'update_firewall_alias',
+          description: 'Change a firewall alias (entries, description, enabled) and apply it. Only the given fields are changed.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              alias: { type: 'string', description: 'Alias name or uuid' },
+              content: { type: 'array', items: { type: 'string' }, description: 'Replace all entries with these' },
+              addEntries: { type: 'array', items: { type: 'string' }, description: 'Entries to add (kept if already present)' },
+              removeEntries: { type: 'array', items: { type: 'string' }, description: 'Entries to remove' },
+              description: { type: 'string', description: 'New description' },
+              enabled: { type: 'boolean', description: 'Enable/disable alias' }
+            },
+            required: ['alias']
+          }
+        },
+        {
+          name: 'delete_firewall_alias',
+          description: 'Delete a firewall alias and apply. OPNsense refuses if a rule or another alias still uses it.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              alias: { type: 'string', description: 'Alias name or uuid' }
+            },
+            required: ['alias']
+          }
+        },
         {
           name: 'create_backup',
           description: 'Create a configuration backup',
@@ -2868,6 +2935,7 @@ class OPNSenseMCPServer {
               this.dhcpResource = new DhcpLeaseResource(this.client);
               this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
               this.haproxyResource = new HAProxyResource(this.client);
+              this.firewallAliasResource = new FirewallAliasResource(this.client);
               this.arpResource = new ArpTableResource(this.client);
               this.firewallLogResource = new FirewallLogResource(this.client);
               
@@ -3385,6 +3453,104 @@ class OPNSenseMCPServer {
         }
 
         // Backup Management
+        case 'list_firewall_aliases': {
+          await this.ensureInitialized();
+          const aliases = await this.firewallAliasResource!.list((args?.search as string) || '');
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(aliases, null, 2)
+            }]
+          };
+        }
+
+        case 'get_firewall_alias': {
+          await this.ensureInitialized();
+          if (!args || !args.alias) {
+            throw new McpError(ErrorCode.InvalidRequest, 'alias is required');
+          }
+          const alias = await this.firewallAliasResource!.get(args.alias as string);
+          if (!alias) {
+            throw new McpError(ErrorCode.InvalidRequest, `Alias ${args.alias} not found`);
+          }
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(alias, null, 2)
+            }]
+          };
+        }
+
+        case 'create_firewall_alias': {
+          await this.ensureInitialized();
+          if (!args || !args.name || !args.type || !Array.isArray(args.content)) {
+            throw new McpError(ErrorCode.InvalidRequest, 'name, type and content (array) are required');
+          }
+          try {
+            const result = await this.firewallAliasResource!.create({
+              name: args.name as string,
+              type: args.type as string,
+              content: args.content as string[],
+              description: args.description as string | undefined,
+              enabled: args.enabled as boolean | undefined
+            });
+            return {
+              content: [{
+                type: 'text',
+                text: result.dryRun
+                  ? `DRY RUN: would have created alias ${args.name}; nothing was sent`
+                  : `Created and applied alias ${args.name} (uuid ${result.uuid})`
+              }]
+            };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InvalidRequest, error.message);
+          }
+        }
+
+        case 'update_firewall_alias': {
+          await this.ensureInitialized();
+          if (!args || !args.alias) {
+            throw new McpError(ErrorCode.InvalidRequest, 'alias is required');
+          }
+          try {
+            const alias = await this.firewallAliasResource!.update(args.alias as string, {
+              content: args.content as string[] | undefined,
+              addEntries: args.addEntries as string[] | undefined,
+              removeEntries: args.removeEntries as string[] | undefined,
+              description: args.description as string | undefined,
+              enabled: args.enabled as boolean | undefined
+            });
+            return {
+              content: [{
+                type: 'text',
+                text: JSON.stringify(alias, null, 2)
+              }]
+            };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InvalidRequest, error.message);
+          }
+        }
+
+        case 'delete_firewall_alias': {
+          await this.ensureInitialized();
+          if (!args || !args.alias) {
+            throw new McpError(ErrorCode.InvalidRequest, 'alias is required');
+          }
+          try {
+            const result = await this.firewallAliasResource!.delete(args.alias as string);
+            return {
+              content: [{
+                type: 'text',
+                text: result.dryRun
+                  ? `DRY RUN: would have deleted alias ${args.alias}; nothing was sent`
+                  : `Deleted alias ${args.alias} and applied`
+              }]
+            };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InvalidRequest, error.message);
+          }
+        }
+
         case 'create_backup': {
           await this.ensureInitialized();
           if (!this.backupManager) {

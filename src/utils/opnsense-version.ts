@@ -42,6 +42,11 @@ export function compareOpnsenseVersions(a: OpnsenseVersion, b: OpnsenseVersion):
 export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   get_firewall_log: '19.7',
   list_firewall_states: '21.7',
+  list_firewall_aliases: '19.7',
+  get_firewall_alias: '19.7',
+  create_firewall_alias: '19.7',
+  update_firewall_alias: '19.7',
+  delete_firewall_alias: '19.7',
 };
 
 /**
