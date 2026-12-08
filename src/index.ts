@@ -5,6 +5,8 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   CallToolRequestSchema,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
   ListResourcesRequestSchema,
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
@@ -12,6 +14,7 @@ import {
   ErrorCode
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { listPrompts, getPrompt } from './prompts/index.js';
 import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
@@ -222,6 +225,7 @@ class OPNSenseMCPServer {
       },
       {
         capabilities: {
+          prompts: {},
           resources: {},
           tools: {}
         }
@@ -2459,6 +2463,19 @@ class OPNSenseMCPServer {
       const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates });
 
       return { tools };
+    });
+
+    // Prompts: general workflows (src/prompts)
+    server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: listPrompts() }));
+    server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+      try {
+        const prompt = getPrompt(request.params.name, (request.params.arguments ?? {}) as Record<string, string>);
+        if (!prompt) throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${request.params.name}`);
+        return prompt;
+      } catch (error: any) {
+        if (error instanceof McpError) throw error;
+        throw new McpError(ErrorCode.InvalidParams, error.message);
+      }
     });
 
     // List available resources
