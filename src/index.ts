@@ -16,9 +16,12 @@ import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
   OpnsenseVersion,
+  PluginState,
+  PLUGIN_PROBES,
   parseOpnsenseVersion,
-  filterToolsByVersion,
-  toolVersionBlocker
+  filterTools,
+  toolBlocker,
+  pluginsToProbe
 } from './utils/opnsense-version.js';
 
 // Register global error handlers to prevent process crashes from uncaught exceptions
@@ -160,6 +163,8 @@ class OPNSenseMCPServer {
   // Connected firewall's version, used to hide/block tools whose API is newer
   // than the firewall. null = unknown, which gates nothing.
   private firmwareVersion: OpnsenseVersion | null = null;
+  // Installed state of the plugins some tools need (see PLUGIN_PROBES).
+  private pluginStates: Record<string, PluginState> = {};
   private vlanResource: VlanResource | null = null;
   private firewallRuleResource: FirewallRuleResource | null = null;
   private natResource: NATResource | null = null;
@@ -355,6 +360,14 @@ class OPNSenseMCPServer {
       logger.info(`OPNsense version ${this.firmwareVersion.raw}: tools needing a newer release are hidden`);
     } else {
       logger.warn('Could not determine the OPNsense version; version-gated tools stay available');
+    }
+    this.pluginStates = {};
+    for (const plugin of pluginsToProbe(this.firmwareVersion)) {
+      this.pluginStates[plugin] = await client.probeEndpoint(PLUGIN_PROBES[plugin]);
+    }
+    const absent = Object.entries(this.pluginStates).filter(([, s]) => s === 'absent').map(([p]) => p);
+    if (absent.length) {
+      logger.info(`Plugins not installed: ${absent.join(', ')}; their tools are hidden`);
     }
   }
 
@@ -2474,7 +2487,7 @@ class OPNSenseMCPServer {
         : allTools;
 
       // Hide tools whose API the connected firewall's release doesn't have.
-      const tools = filterToolsByVersion(safeTools, this.firmwareVersion);
+      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates });
 
       return { tools };
     });
@@ -2778,7 +2791,7 @@ class OPNSenseMCPServer {
       }
 
       // Same check at call time, for clients holding a stale tool list.
-      const versionBlocker = toolVersionBlocker(name, this.firmwareVersion);
+      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates });
       if (versionBlocker) {
         throw new McpError(ErrorCode.InvalidRequest, versionBlocker);
       }

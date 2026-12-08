@@ -1048,6 +1048,20 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * Whether an endpoint exists: 'installed' on success, 'absent' on 404,
+   * 'unknown' for anything else (403 from a least-privilege key, timeouts).
+   * Used to learn whether a plugin is installed.
+   */
+  async probeEndpoint(path: string): Promise<'installed' | 'absent' | 'unknown'> {
+    try {
+      await this.get(path);
+      return 'installed';
+    } catch (error) {
+      return error instanceof OPNSenseAPIError && error.statusCode === 404 ? 'absent' : 'unknown';
+    }
+  }
+
+  /**
    * Get service status
    */
   async getServiceStatus(serviceName: string): Promise<{ status: 'running' | 'stopped'; pid?: number }> {
