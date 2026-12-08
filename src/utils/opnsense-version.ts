@@ -108,6 +108,15 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   // firewall/one_to_one (24.1.9) and firewall/npt (24.1): API-only listings
   nat_list_one_to_one: '24.1.9',
   nat_list_npt: '24.1',
+  // Status/diagnostics tools: first core release with every endpoint they call
+  list_kea_leases: '24.1',
+  get_gateway_status: '20.7.4',
+  get_firmware_status: '19.7',
+  ping_host: '23.1.6',
+  traceroute_host: '23.1.7',
+  clear_firewall_states: '21.7',
+  list_firewall_rule_order: '24.1',
+  get_wireguard_status: '24.1',
 };
 
 /**
@@ -158,6 +167,8 @@ export const PLUGIN_PROBES: Readonly<Record<string, string>> = {
   'os-acme-client': '/acmeclient/settings/get',
   // Served the MVC filter API from 20.1.3 until it moved into core in 24.1.
   'os-firewall': '/firewall/filter/get',
+  // WireGuard moved from the os-wireguard plugin into core in 24.1.
+  'os-wireguard': '/wireguard/general/get',
 };
 
 /**
@@ -203,6 +214,8 @@ export const TOOL_PLUGINS: Readonly<Record<string, string>> = {
   delete_firewall_rule: 'os-firewall',
   toggle_firewall_rule: 'os-firewall',
   toggle_firewall_rule_log: 'os-firewall',
+  list_firewall_rule_order: 'os-firewall',
+  get_wireguard_status: 'os-wireguard',
 };
 
 export interface GateContext {

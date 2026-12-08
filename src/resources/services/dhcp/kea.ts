@@ -33,6 +33,16 @@ export interface KeaReservationInput {
   subnet?: string;
 }
 
+export interface KeaLease {
+  address: string;
+  mac: string;
+  hostname: string;
+  interface: string;     // description, e.g. IoT
+  expires: string | null;
+  reserved: boolean;
+  state: string;
+}
+
 export class KeaDhcpResource {
   constructor(private client: OPNSenseAPIClient) {}
 
@@ -60,6 +70,29 @@ export class KeaDhcpResource {
       description: r.description ?? '',
     }));
     return subnet ? all.filter(r => r.subnetUuid === subnet || r.subnet === subnet) : all;
+  }
+
+  /** Current DHCPv4 leases from Kea (OPNsense 24.1+). */
+  async listLeases(opts: { search?: string; interface?: string } = {}): Promise<KeaLease[]> {
+    const res: any = await this.client.post('/kea/leases4/search', {
+      current: 1, rowCount: -1, searchPhrase: opts.search ?? '',
+    });
+    const states: Record<string, string> = { '0': 'active', '1': 'declined', '2': 'expired-reclaimed' };
+    let leases: KeaLease[] = (res?.rows ?? []).map((r: any) => ({
+      address: String(r.address ?? ''),
+      mac: String(r.hwaddr ?? ''),
+      hostname: String(r.hostname ?? ''),
+      interface: String(r.if_descr || r.if || ''),
+      expires: r.expire ? new Date(Number(r.expire) * 1000).toISOString() : null,
+      reserved: Array.isArray(r.is_reserved) ? r.is_reserved.length > 0 : Boolean(r.is_reserved),
+      state: states[String(r.state)] ?? String(r.state ?? ''),
+    }));
+    if (opts.interface) {
+      const want = opts.interface.toLowerCase();
+      leases = leases.filter(l => l.interface.toLowerCase() === want ||
+        (res?.rows ?? []).some((r: any) => r.address === l.address && String(r.if).toLowerCase() === want));
+    }
+    return leases;
   }
 
   /** Add a reservation and apply. Refuses an IP or MAC that is already reserved in the subnet. */

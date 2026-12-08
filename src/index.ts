@@ -76,6 +76,9 @@ import { MonitResource } from './resources/services/monitoring/monit.js';
 import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
 import { AcmeClientResource } from './resources/services/acme/client.js';
 import { KeaDhcpResource } from './resources/services/dhcp/kea.js';
+import { StatusResource } from './resources/diagnostics/status.js';
+import { RuleOrderResource } from './resources/firewall/rule-order.js';
+import { WireGuardResource } from './resources/services/vpn/wireguard.js';
 
 // Import IaC components
 import { resourceRegistry } from './resources/registry.js';
@@ -153,7 +156,8 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'iac_apply_deployment', 'iac_destroy_deployment',
   'nat_set_mode', 'nat_create_outbound_rule', 'nat_delete_outbound_rule',
   'nat_create_port_forward', 'nat_delete_port_forward',
-  'nat_apply_changes'
+  'nat_apply_changes',
+  'clear_firewall_states'
 ]);
 
 class OPNSenseMCPServer {
@@ -169,6 +173,9 @@ class OPNSenseMCPServer {
   private firewallRuleResource: FirewallRuleResource | null = null;
   private natResource: NATResource | null = null;
   private keaDhcpResource: KeaDhcpResource | null = null;
+  private statusResource: StatusResource | null = null;
+  private ruleOrderResource: RuleOrderResource | null = null;
+  private wireGuardResource: WireGuardResource | null = null;
   private backupManager: BackupManager | null = null;
   private cacheManager: MCPCacheManager | null = null;
   private dhcpResource: DhcpLeaseResource | null = null;
@@ -300,6 +307,9 @@ class OPNSenseMCPServer {
       this.firewallRuleResource = new FirewallRuleResource(this.client);
       this.natResource = new NATResource(this.client);
       this.keaDhcpResource = new KeaDhcpResource(this.client);
+      this.statusResource = new StatusResource(this.client);
+      this.ruleOrderResource = new RuleOrderResource(this.client);
+      this.wireGuardResource = new WireGuardResource(this.client);
       this.dhcpResource = new DhcpLeaseResource(this.client);
       this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
       this.interfaceGroupResource = new InterfaceGroupResource(this.client);
@@ -762,6 +772,83 @@ class OPNSenseMCPServer {
               search: { type: 'string', description: 'Filter by text' }
             }
           }
+        },
+        {
+          name: 'list_kea_leases',
+          description: 'List current DHCPv4 leases from Kea: address, MAC, hostname, interface, expiry, whether reserved',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              search: { type: 'string', description: 'Match address, MAC or hostname' },
+              interface: { type: 'string', description: 'Only leases on this interface (identifier such as opt3, or its description)' }
+            }
+          }
+        },
+        {
+          name: 'get_gateway_status',
+          description: 'Status of every gateway as dpinger sees it: online/offline, packet loss, latency, monitor address',
+          inputSchema: { type: 'object', properties: {} }
+        },
+        {
+          name: 'get_firmware_status',
+          description: 'Installed OPNsense version and the updates found by the last update check (does not start a new check)',
+          inputSchema: { type: 'object', properties: {} }
+        },
+        {
+          name: 'ping_host',
+          description: 'Ping a host from the firewall for a few seconds and return sent/received/loss and round-trip times. Changes nothing on the firewall.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              host: { type: 'string', description: 'Hostname or address' },
+              seconds: { type: 'number', description: 'How long to ping, 1-30 (default 4, one packet per second)' },
+              family: { type: 'string', enum: ['ip', 'ip6'], description: 'IPv4 (ip, default) or IPv6 (ip6)' },
+              sourceAddress: { type: 'string', description: 'Send from this firewall address, e.g. an interface address to test from that VLAN' }
+            },
+            required: ['host']
+          }
+        },
+        {
+          name: 'traceroute_host',
+          description: 'Traceroute from the firewall to a host. Changes nothing on the firewall; can take up to a minute.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              host: { type: 'string', description: 'Hostname or address' },
+              ipproto: { type: 'string', enum: ['inet', 'inet6'], description: 'IPv4 (default) or IPv6' },
+              protocol: { type: 'string', enum: ['icmp', 'udp'], description: 'Probe protocol (default icmp)' },
+              sourceAddress: { type: 'string', description: 'Send from this firewall address' }
+            },
+            required: ['host']
+          }
+        },
+        {
+          name: 'clear_firewall_states',
+          description: 'Drop existing firewall states (connections) matching an address/network or created by one rule, so they are re-evaluated against the current rules. Needs a filter or ruleId; never drops everything.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              filter: { type: 'string', description: 'Address or network whose states to drop' },
+              ruleId: { type: 'string', description: 'pf rule id (as get_firewall_log reports it) whose states to drop' }
+            }
+          }
+        },
+        {
+          name: 'list_firewall_rule_order',
+          description: 'Filter rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface), sequence and pf packet counters. The tier outranks the sequence number, so a rule on an interface group beats a rule on a member interface. Use unusedOnly to find enabled rules with no hits since the ruleset was last loaded.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              interface: { type: 'string', description: 'Only rules that can apply to this interface (its own, floating and group rules)' },
+              unusedOnly: { type: 'boolean', description: 'Only enabled rules with 0 packets' },
+              includeAutomatic: { type: 'boolean', description: 'Include automatic/system rules (default false)' }
+            }
+          }
+        },
+        {
+          name: 'get_wireguard_status',
+          description: 'WireGuard instances, peers and live handshake status (private keys are never returned)',
+          inputSchema: { type: 'object', properties: {} }
         },
         {
           name: 'list_kea_reservations',
@@ -2724,6 +2811,9 @@ class OPNSenseMCPServer {
               this.firewallRuleResource = new FirewallRuleResource(this.client);
               this.natResource = new NATResource(this.client);
               this.keaDhcpResource = new KeaDhcpResource(this.client);
+              this.statusResource = new StatusResource(this.client);
+              this.ruleOrderResource = new RuleOrderResource(this.client);
+              this.wireGuardResource = new WireGuardResource(this.client);
               this.dhcpResource = new DhcpLeaseResource(this.client);
               this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
               this.interfaceGroupResource = new InterfaceGroupResource(this.client);
@@ -3448,6 +3538,73 @@ class OPNSenseMCPServer {
               text: JSON.stringify(subnets, null, 2)
             }]
           };
+        }
+
+        case 'list_kea_leases': {
+          await this.ensureInitialized();
+          const leases = await this.keaDhcpResource!.listLeases({
+            search: args?.search as string | undefined,
+            interface: args?.interface as string | undefined,
+          });
+          return { content: [{ type: 'text', text: JSON.stringify(leases, null, 2) }] };
+        }
+
+        case 'get_gateway_status':
+        case 'get_firmware_status':
+        case 'get_wireguard_status':
+        case 'list_firewall_rule_order': {
+          await this.ensureInitialized();
+          try {
+            const result =
+              name === 'get_gateway_status' ? await this.statusResource!.gateways() :
+              name === 'get_firmware_status' ? await this.statusResource!.firmware() :
+              name === 'get_wireguard_status' ? await this.wireGuardResource!.overview() :
+              await this.ruleOrderResource!.list({
+                interface: args?.interface as string | undefined,
+                unusedOnly: Boolean(args?.unusedOnly),
+                includeAutomatic: Boolean(args?.includeAutomatic),
+              });
+            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
+          }
+        }
+
+        case 'ping_host':
+        case 'traceroute_host': {
+          await this.ensureInitialized();
+          if (!args?.host) throw new McpError(ErrorCode.InvalidRequest, 'host parameter is required');
+          try {
+            const result = name === 'ping_host'
+              ? await this.statusResource!.ping(args.host as string, {
+                  seconds: args.seconds as number | undefined,
+                  family: args.family as 'ip' | 'ip6' | undefined,
+                  sourceAddress: args.sourceAddress as string | undefined,
+                })
+              : await this.statusResource!.traceroute(args.host as string, {
+                  ipproto: args.ipproto as 'inet' | 'inet6' | undefined,
+                  protocol: args.protocol as 'udp' | 'icmp' | undefined,
+                  sourceAddress: args.sourceAddress as string | undefined,
+                });
+            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
+          }
+        }
+
+        case 'clear_firewall_states': {
+          await this.ensureInitialized();
+          try {
+            const res = await this.statusResource!.killStates({
+              filter: args?.filter as string | undefined,
+              ruleId: args?.ruleId as string | undefined,
+            });
+            return { content: [{ type: 'text', text: res.dryRun
+              ? this.writeDone('Dropped the matching firewall states')
+              : `Dropped ${res.dropped ?? 'the matching'} firewall state(s).` }] };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InternalError, `clear_firewall_states failed: ${error.message}`);
+          }
         }
 
         case 'list_kea_reservations': {

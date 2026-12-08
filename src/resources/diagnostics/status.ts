@@ -1,0 +1,126 @@
+// Read-mostly status and diagnostics over the OPNsense API:
+// gateways, firmware, ping, traceroute and firewall state clearing.
+import { OPNSenseAPIClient } from '../../api/client.js';
+
+export interface GatewayStatus {
+  name: string;
+  status: string;      // Online, Offline, Latency, Packetloss ...
+  loss: string;
+  delay: string;
+  stddev: string;
+  monitor: string;
+}
+
+export interface PingResult {
+  host: string;
+  sent: number | null;
+  received: number | null;
+  loss: string | null;
+  min: number | null;
+  avg: number | null;
+  max: number | null;
+  error?: string;
+}
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+export class StatusResource {
+  constructor(private client: OPNSenseAPIClient) {}
+
+  /** dpinger status of every gateway (OPNsense 20.7.4+). */
+  async gateways(): Promise<GatewayStatus[]> {
+    const res: any = await this.client.get('/routes/gateway/status');
+    return (res?.items ?? []).map((g: any) => ({
+      name: String(g.name ?? ''),
+      status: String(g.status_translated ?? g.status ?? ''),
+      loss: String(g.loss ?? ''),
+      delay: String(g.delay ?? ''),
+      stddev: String(g.stddev ?? ''),
+      monitor: String(g.monitor ?? ''),
+    }));
+  }
+
+  /**
+   * Installed version and what the last update check found. This does not
+   * start a new check; the firewall checks on its own schedule.
+   */
+  async firmware(): Promise<Record<string, unknown>> {
+    const r: any = await this.client.get('/core/firmware/status');
+    const names = (list: any) => (Array.isArray(list) ? list.map((p: any) => p?.name ?? p).filter(Boolean) : []);
+    return {
+      version: r?.product_version ?? r?.product?.product_version ?? null,
+      os: r?.os_version ?? null,
+      lastCheck: r?.last_check ?? null,
+      updatesAvailable: Boolean(r?.upgrade_packages?.length || r?.new_packages?.length || r?.reinstall_packages?.length),
+      upgradePackages: names(r?.upgrade_packages),
+      newPackages: names(r?.new_packages),
+      downloadSize: r?.download_size ?? null,
+      needsReboot: String(r?.needs_reboot ?? '0') === '1',
+      majorUpgrade: r?.upgrade_major_version || null,
+      connection: r?.connection ?? null,
+    };
+  }
+
+  /**
+   * Ping from the firewall for `seconds` (one packet a second), then stop and
+   * clean up the job. OPNsense 23.1.6+.
+   */
+  async ping(host: string, opts: { seconds?: number; family?: 'ip' | 'ip6'; sourceAddress?: string } = {}): Promise<PingResult> {
+    const seconds = Math.min(Math.max(opts.seconds ?? 4, 1), 30);
+    const settings: Record<string, string> = { hostname: host, fam: opts.family ?? 'ip', interval: '1' };
+    if (opts.sourceAddress) settings.source_address = opts.sourceAddress;
+    const set: any = await this.client.post('/diagnostics/ping/set', { ping: { settings } });
+    if (set?.result !== 'ok' || !set?.uuid) {
+      throw new Error(`OPNsense refused the ping: ${JSON.stringify(set?.validations ?? set)}`);
+    }
+    const job = String(set.uuid);
+    try {
+      const started: any = await this.client.post(`/diagnostics/ping/start/${job}`, {});
+      if (started?.status && started.status !== 'ok') throw new Error(`Ping did not start: ${JSON.stringify(started)}`);
+      await sleep(seconds * 1000 + 500);
+      const jobs: any = await this.client.post('/diagnostics/ping/search_jobs', { current: 1, rowCount: -1 });
+      const row = (jobs?.rows ?? []).find((r: any) => r.id === job) ?? {};
+      return {
+        host,
+        sent: row.send ?? null,
+        received: row.received ?? null,
+        loss: row.loss ?? null,
+        min: row.min ?? null,
+        avg: row.avg ?? null,
+        max: row.max ?? null,
+        ...(row.last_error ? { error: String(row.last_error) } : {}),
+      };
+    } finally {
+      await this.client.post(`/diagnostics/ping/stop/${job}`, {}).catch(() => undefined);
+      await this.client.post(`/diagnostics/ping/remove/${job}`, {}).catch(() => undefined);
+    }
+  }
+
+  /** Traceroute from the firewall (OPNsense 23.1.7+). Can take up to a minute. */
+  async traceroute(host: string, opts: { ipproto?: 'inet' | 'inet6'; protocol?: 'udp' | 'icmp'; sourceAddress?: string } = {}): Promise<any> {
+    const settings: Record<string, string> = {
+      hostname: host, ipproto: opts.ipproto ?? 'inet', protocol: opts.protocol ?? 'icmp',
+    };
+    if (opts.sourceAddress) settings.source_address = opts.sourceAddress;
+    const res: any = await this.client.post('/diagnostics/traceroute/set', { traceroute: { settings } });
+    if (res?.result !== 'ok') throw new Error(`OPNsense refused the traceroute: ${JSON.stringify(res?.validations ?? res)}`);
+    return res.response;
+  }
+
+  /**
+   * Drop the firewall states that match `filter` (an address or network) or
+   * were created by one rule (pf rule id, as get_firewall_log reports it).
+   * Use after a rule change so existing connections are re-evaluated.
+   * OPNsense 21.7+.
+   */
+  async killStates(opts: { filter?: string; ruleId?: string }): Promise<{ dropped: number | null; dryRun: boolean }> {
+    if (!opts.filter && !opts.ruleId) throw new Error('Give a filter (address/network) or a ruleId; refusing to drop every state.');
+    const body: Record<string, string> = {};
+    if (opts.filter) body.filter = opts.filter;
+    if (opts.ruleId) body.ruleid = opts.ruleId;
+    const res: any = await this.client.post('/diagnostics/firewall/kill_states', body);
+    if (res?.dryRun) return { dropped: null, dryRun: true };
+    if (res?.result !== 'ok') throw new Error(`Dropping states failed: ${JSON.stringify(res)}`);
+    return { dropped: typeof res.dropped_states === 'number' ? res.dropped_states : null, dryRun: false };
+  }
+}

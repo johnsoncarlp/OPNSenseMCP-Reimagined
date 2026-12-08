@@ -178,6 +178,9 @@ describe('OPNSenseAPIClient.isReadOnlyPost', () => {
     '/kea/leases4/search',
     'api/kea/dhcpv4/searchReservation',
     '/unbound/settings/searchHostOverride?x=1',
+    '/diagnostics/ping/set',
+    '/diagnostics/ping/start/0b1c',
+    '/diagnostics/traceroute/set',
   ])('treats %s as a read', (path) => {
     expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(true);
   });
@@ -187,6 +190,7 @@ describe('OPNSenseAPIClient.isReadOnlyPost', () => {
     '/firewall/filter/apply',
     '/firewall/filter/setRule/searchRule',
     '/diagnostics/firewall/kill_states',
+    '/diagnostics/packet_capture/start',
     '/core/service/restart',
     '/kea/service/reconfigure',
     '/searchy',

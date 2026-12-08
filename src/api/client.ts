@@ -205,6 +205,9 @@ export class OPNSenseAPIClient {
     const segments = path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/');
     const action = segments[2];
     if (!action) return false;
+    // Ping and traceroute keep their settings in memory (<mount>:memory:)
+    // and change nothing on the firewall, so they stay usable read-only.
+    if (segments[0] === 'diagnostics' && (segments[1] === 'ping' || segments[1] === 'traceroute')) return true;
     return /^(search|query)([A-Z_]|$)/.test(action);
   }
 
