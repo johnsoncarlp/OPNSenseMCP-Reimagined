@@ -147,3 +147,20 @@ describe('OPNSenseAPIClient.detectVersion', () => {
     expect(await client.detectVersion(undefined)).toBeNull();
   });
 });
+
+describe('OPNSenseAPIClient.probeEndpoint', () => {
+  it.each([
+    [200, 'installed'],
+    [404, 'absent'],
+    [403, 'unknown'],
+    [500, 'unknown'],
+  ])('HTTP %i -> %s', async (status, state) => {
+    mockAxiosInstance.get.mockResolvedValueOnce({ status, statusText: '', data: status === 200 ? { haproxy: {} } : {} });
+    expect(await new OPNSenseAPIClient(baseConfig()).probeEndpoint('/haproxy/settings/get')).toBe(state);
+  });
+
+  it('treats a network error as unknown', async () => {
+    mockAxiosInstance.get.mockRejectedValueOnce(new Error('ECONNRESET'));
+    expect(await new OPNSenseAPIClient(baseConfig()).probeEndpoint('/haproxy/settings/get')).toBe('unknown');
+  });
+});

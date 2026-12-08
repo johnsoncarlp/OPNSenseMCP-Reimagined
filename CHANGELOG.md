@@ -22,6 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per-interface setting (see the `interface_*` tools); there is no system-wide one.
 - `routing_diagnostics` no longer runs a "system-level settings" check, which
   always failed for the same reason.
+### Changed (breaking)
+- Tools are now hidden from the tool list, and refused with a reason, when the
+  connected firewall cannot serve them:
+  - by **OPNsense release**: each tool's minimum is the first core release with
+    every endpoint it needs (`TOOL_MIN_VERSIONS` in `src/utils/opnsense-version.ts`),
+    e.g. VLAN tools 22.1.4, Unbound override tools 22.1.5, backups 23.7.6,
+    DNSBL subscriptions 25.7.8;
+  - by **plugin**: `haproxy_*` need os-haproxy, `acme_*` need os-acme-client
+    (`TOOL_PLUGINS`). A plugin counts as missing only when its endpoint answers
+    404. The firewall rule tools need core 24.1 or the older os-firewall plugin.
+  - If the version or a plugin cannot be determined (e.g. a least-privilege API
+    key), nothing is hidden.
 
 ### Added
 - **Safety modes**: `OPNSENSE_READ_ONLY` and `OPNSENSE_DRY_RUN` environment variables to prevent an agent from making unintended changes to a production router.

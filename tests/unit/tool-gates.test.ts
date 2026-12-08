@@ -1,0 +1,60 @@
+import { describe, it, expect, vi } from 'vitest';
+import fs from 'fs';
+import {
+  parseOpnsenseVersion as v,
+  toolBlocker,
+  filterTools,
+  pluginsToProbe,
+  TOOL_MIN_VERSIONS,
+  TOOL_PLUGINS,
+  PLUGIN_PROBES,
+} from '../../src/utils/opnsense-version.js';
+
+const tables = {
+  minVersions: { rules: '24.1', kea: '24.1' },
+  plugins: { rules: 'os-firewall', lb: 'os-haproxy' },
+};
+
+describe('toolBlocker with plugins', () => {
+  it('hides a plugin-only tool only when the plugin is known to be absent', () => {
+    expect(toolBlocker('lb', { version: v('26.7'), plugins: { 'os-haproxy': 'absent' } }, tables)).toMatch(/os-haproxy plugin/);
+    expect(toolBlocker('lb', { version: v('26.7'), plugins: { 'os-haproxy': 'installed' } }, tables)).toBeNull();
+    expect(toolBlocker('lb', { version: v('26.7'), plugins: { 'os-haproxy': 'unknown' } }, tables)).toBeNull();
+    expect(toolBlocker('lb', { version: v('26.7'), plugins: {} }, tables)).toBeNull();
+  });
+
+  it('accepts either a new enough core or the plugin when both are listed', () => {
+    expect(toolBlocker('rules', { version: v('24.1'), plugins: { 'os-firewall': 'absent' } }, tables)).toBeNull();
+    expect(toolBlocker('rules', { version: v('23.7.12'), plugins: { 'os-firewall': 'installed' } }, tables)).toBeNull();
+    expect(toolBlocker('rules', { version: v('23.7.12'), plugins: { 'os-firewall': 'absent' } }, tables))
+      .toMatch(/24\.1 or newer, or the os-firewall plugin/);
+    expect(toolBlocker('rules', { version: null, plugins: { 'os-firewall': 'absent' } }, tables)).toBeNull();
+  });
+
+  it('keeps plain version gating for tools without a plugin', () => {
+    expect(toolBlocker('kea', { version: v('23.7'), plugins: {} }, tables)).toMatch(/24\.1/);
+    expect(filterTools([{ name: 'kea' }, { name: 'lb' }, { name: 'other' }], { version: v('23.7'), plugins: { 'os-haproxy': 'absent' } }, tables)
+      .map(t => t.name)).toEqual(['other']);
+  });
+
+  it('probes only plugins that can change a decision', () => {
+    expect(pluginsToProbe(v('26.7'), tables)).toEqual(['os-haproxy']);
+    expect(pluginsToProbe(v('23.7'), tables)).toEqual(['os-firewall', 'os-haproxy']);
+    expect(pluginsToProbe(null, tables)).toEqual(['os-haproxy']);
+  });
+});
+
+describe('gate tables', () => {
+  const index = fs.readFileSync('src/index.ts', 'utf8');
+  const tools = new Set([...index.matchAll(/name: '(\w+)',\n\s+description/g)].map(m => m[1]));
+
+  it('only name tools that exist', () => {
+    const unknown = [...Object.keys(TOOL_MIN_VERSIONS), ...Object.keys(TOOL_PLUGINS)].filter(t => !tools.has(t));
+    expect(unknown).toEqual([]);
+  });
+
+  it('only use plugins that have a probe, and valid versions', () => {
+    for (const p of Object.values(TOOL_PLUGINS)) expect(PLUGIN_PROBES[p]).toBeDefined();
+    for (const m of Object.values(TOOL_MIN_VERSIONS)) expect(v(m)).not.toBeNull();
+  });
+});
