@@ -1,12 +1,12 @@
-# OPNsense MCP Server (fork)
+# OPNSenseMCP-Reimagined
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A Model Context Protocol (MCP) server for managing an OPNsense firewall. It lets
+An MCP (Model Context Protocol) server for managing an OPNsense firewall. It lets
 AI assistants such as Claude read and change firewall rules, aliases, interfaces,
 DHCP reservations, NAT and more through the OPNsense API.
 
-This is an independent fork of [vespo92/OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP) by VinSpo. It is not
+OPNSenseMCP-Reimagined is an independent fork of [vespo92/OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP) by VinSpo. It is not
 affiliated with or endorsed by the OPNsense project or Deciso B.V.
 
 ## Why this fork
@@ -98,13 +98,13 @@ license requires.
 
 ### Quick Start
 
-This fork is not published to npm: the `opnsense-mcp-server` package on npm is
+This fork is not published to npm. The `opnsense-mcp-server` package on npm is
 the original project. Install from source:
 
 1. Clone and build:
 ```bash
-git clone https://github.com/johnsoncarlp/OPNSenseMCP.git
-cd OPNSenseMCP
+git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
+cd OPNSenseMCP-Reimagined
 npm ci
 npm run build
 ```
@@ -175,8 +175,8 @@ curl -fsSL https://bun.sh/install | bash
 
 2. Clone and install:
 ```bash
-git clone https://github.com/johnsoncarlp/OPNSenseMCP.git
-cd OPNSenseMCP
+git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
+cd OPNSenseMCP-Reimagined
 bun install
 ```
 
@@ -198,7 +198,7 @@ bun run start:bun
   "mcpServers": {
     "opnsense": {
       "command": "bun",
-      "args": ["run", "/path/to/OPNSenseMCP/src/index.ts"],
+      "args": ["run", "/path/to/OPNSenseMCP-Reimagined/src/index.ts"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
@@ -219,7 +219,7 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "opnsense": {
       "command": "node",
-      "args": ["/path/to/OPNSenseMCP/dist/index.js"],
+      "args": ["/path/to/OPNSenseMCP-Reimagined/dist/index.js"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
@@ -311,8 +311,8 @@ build, tests). The published package is still plain Node — it is consumed as
 run it.
 
 ```bash
-git clone https://github.com/johnsoncarlp/OPNSenseMCP.git
-cd OPNSenseMCP
+git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
+cd OPNSenseMCP-Reimagined
 bun install
 bun run build
 bun run test
@@ -324,7 +324,7 @@ The lockfile is `bun.lock`; there is no `package-lock.json`. CI runs
 
 ### Project Structure
 ```
-OPNSenseMCP/
+OPNSenseMCP-Reimagined/
 ├── src/                 # Source code
 │   ├── api/            # API client
 │   ├── resources/      # Resource implementations
@@ -368,7 +368,7 @@ notice, must stay with any copy or substantial portion of this software.
 
 ## Support
 
-- **Issues with this fork**: [GitHub Issues](https://github.com/johnsoncarlp/OPNSenseMCP/issues)
+- **Issues with this fork**: [GitHub Issues](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues)
 - **The original project**: [vespo92/OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP)
 - **Documentation**: [Full Documentation](docs/)
 

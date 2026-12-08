@@ -210,7 +210,7 @@ class OPNSenseMCPServer {
   private createMcpServer(): Server {
     const server = new Server(
       {
-        name: 'opnsense-mcp',
+        name: 'opnsense-mcp-reimagined',
         version: '0.9.0',
       },
       {
