@@ -73,6 +73,7 @@ import RoutingDiagnosticsResource from './resources/diagnostics/routing.js';
 import CLIExecutorResource from './resources/cli/executor.js';
 import SSHExecutor from './resources/ssh/executor.js';
 import { MonitResource } from './resources/services/monitoring/monit.js';
+import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
 import { AcmeClientResource } from './resources/services/acme/client.js';
 
 // Import IaC components
@@ -170,6 +171,7 @@ class OPNSenseMCPServer {
   private cacheManager: MCPCacheManager | null = null;
   private dhcpResource: DhcpLeaseResource | null = null;
   private dnsBlocklistResource: DnsBlocklistResource | null = null;
+  private interfaceGroupResource: InterfaceGroupResource | null = null;
   private haproxyResource: HAProxyResource | null = null;
   private firewallAliasResource: FirewallAliasResource | null = null;
   private macroRecorder: MacroRecorder | null = null;
@@ -300,6 +302,7 @@ class OPNSenseMCPServer {
       this.natResource = new NATResource(this.client);
       this.dhcpResource = new DhcpLeaseResource(this.client);
       this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
+      this.interfaceGroupResource = new InterfaceGroupResource(this.client);
       this.haproxyResource = new HAProxyResource(this.client);
       this.firewallAliasResource = new FirewallAliasResource(this.client);
       this.arpResource = new ArpTableResource(this.client);
@@ -716,6 +719,16 @@ class OPNSenseMCPServer {
           inputSchema: {
             type: 'object',
             properties: {}
+          }
+        },
+        {
+          name: 'list_interface_groups',
+          description: 'List firewall interface groups and their member interfaces. A rule on one group is evaluated after floating rules and before rules on a member interface.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              search: { type: 'string', description: 'Filter by group name or description' }
+            }
           }
         },
         {
@@ -2934,6 +2947,7 @@ class OPNSenseMCPServer {
               this.natResource = new NATResource(this.client);
               this.dhcpResource = new DhcpLeaseResource(this.client);
               this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
+              this.interfaceGroupResource = new InterfaceGroupResource(this.client);
               this.haproxyResource = new HAProxyResource(this.client);
               this.firewallAliasResource = new FirewallAliasResource(this.client);
               this.arpResource = new ArpTableResource(this.client);
@@ -3131,6 +3145,17 @@ class OPNSenseMCPServer {
               error.message
             );
           }
+        }
+
+        case 'list_interface_groups': {
+          await this.ensureInitialized();
+          const groups = await this.interfaceGroupResource!.list((args?.search as string) || '');
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(groups, null, 2)
+            }]
+          };
         }
 
         case 'get_interfaces': {

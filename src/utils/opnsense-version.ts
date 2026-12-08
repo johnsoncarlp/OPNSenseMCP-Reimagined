@@ -47,6 +47,7 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   create_firewall_alias: '19.7',
   update_firewall_alias: '19.7',
   delete_firewall_alias: '19.7',
+  list_interface_groups: '23.7',
 };
 
 /**
