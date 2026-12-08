@@ -207,7 +207,9 @@ export class OPNSenseAPIClient {
     if (!action) return false;
     // Ping and traceroute keep their settings in memory (<mount>:memory:)
     // and change nothing on the firewall, so they stay usable read-only.
-    if (segments[0] === 'diagnostics' && (segments[1] === 'ping' || segments[1] === 'traceroute')) return true;
+    // Packet captures likewise: settings in memory, the capture file in /tmp,
+    // nothing in the firewall configuration.
+    if (segments[0] === 'diagnostics' && ['ping', 'traceroute', 'packet_capture', 'packetCapture'].includes(segments[1])) return true;
     return /^(search|query)([A-Z_]|$)/.test(action);
   }
 
@@ -580,6 +582,12 @@ export class OPNSenseAPIClient {
   /**
    * Download current configuration
    */
+  /** GET a binary response (e.g. a zip) as a Buffer. */
+  async getBinary(path: string): Promise<Buffer> {
+    const response = await this.axios.get(path, { responseType: 'arraybuffer', headers: { Accept: '*/*' } });
+    return Buffer.from(response.data);
+  }
+
   async downloadConfig(): Promise<any> {
     return this.get('/core/backup/download/this');
   }

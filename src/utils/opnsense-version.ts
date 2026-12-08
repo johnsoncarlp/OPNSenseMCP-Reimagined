@@ -117,6 +117,13 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   clear_firewall_states: '21.7',
   list_firewall_rule_order: '24.1',
   get_wireguard_status: '24.1',
+  capture_packets: '22.7.7',
+  start_packet_capture: '22.7.7',
+  list_packet_captures: '22.7.7',
+  get_packet_capture: '22.7.7',
+  stop_packet_capture: '22.7.7',
+  download_packet_capture: '22.7.7',
+  delete_packet_capture: '22.7.7',
 };
 
 /**

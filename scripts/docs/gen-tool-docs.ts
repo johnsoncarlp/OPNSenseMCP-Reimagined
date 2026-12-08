@@ -28,7 +28,7 @@ const groupOf = (n: string): string => {
     [/arp|device/, 'Devices (ARP)'],
     [/kea|dhcp/, 'DHCP (Kea)'],
     [/dns|domain|blocklist/, 'DNS blocklist'],
-    [/gateway|firmware|ping|traceroute|wireguard/, 'Status and diagnostics'],
+    [/gateway|firmware|ping|traceroute|wireguard|capture/, 'Status and diagnostics'],
     [/backup/, 'Backups'],
     [/^haproxy_/, 'HAProxy (os-haproxy plugin)'],
     [/^acme_/, 'ACME (os-acme-client plugin)'],

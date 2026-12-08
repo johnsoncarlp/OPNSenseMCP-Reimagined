@@ -181,6 +181,7 @@ describe('OPNSenseAPIClient.isReadOnlyPost', () => {
     '/diagnostics/ping/set',
     '/diagnostics/ping/start/0b1c',
     '/diagnostics/traceroute/set',
+    '/diagnostics/packet_capture/start/0b1c',
   ])('treats %s as a read', (path) => {
     expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(true);
   });
@@ -190,7 +191,6 @@ describe('OPNSenseAPIClient.isReadOnlyPost', () => {
     '/firewall/filter/apply',
     '/firewall/filter/setRule/searchRule',
     '/diagnostics/firewall/kill_states',
-    '/diagnostics/packet_capture/start',
     '/core/service/restart',
     '/kea/service/reconfigure',
     '/searchy',

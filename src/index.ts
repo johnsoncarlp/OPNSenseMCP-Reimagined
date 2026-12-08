@@ -80,6 +80,7 @@ import { InterfaceGroupResource } from './resources/firewall/interface-group.js'
 import { AcmeClientResource } from './resources/services/acme/client.js';
 import { KeaDhcpResource } from './resources/services/dhcp/kea.js';
 import { StatusResource } from './resources/diagnostics/status.js';
+import { PacketCaptureResource } from './resources/diagnostics/packet-capture.js';
 import { RuleOrderResource } from './resources/firewall/rule-order.js';
 import { WireGuardResource } from './resources/services/vpn/wireguard.js';
 
@@ -177,6 +178,7 @@ class OPNSenseMCPServer {
   private natResource: NATResource | null = null;
   private keaDhcpResource: KeaDhcpResource | null = null;
   private statusResource: StatusResource | null = null;
+  private packetCaptureResource: PacketCaptureResource | null = null;
   private ruleOrderResource: RuleOrderResource | null = null;
   private wireGuardResource: WireGuardResource | null = null;
   private backupManager: BackupManager | null = null;
@@ -312,6 +314,7 @@ class OPNSenseMCPServer {
       this.natResource = new NATResource(this.client);
       this.keaDhcpResource = new KeaDhcpResource(this.client);
       this.statusResource = new StatusResource(this.client);
+      this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
       this.ruleOrderResource = new RuleOrderResource(this.client);
       this.wireGuardResource = new WireGuardResource(this.client);
       this.dhcpResource = new DhcpLeaseResource(this.client);
@@ -853,6 +856,89 @@ class OPNSenseMCPServer {
           name: 'get_wireguard_status',
           description: 'WireGuard instances, peers and live handshake status (private keys are never returned)',
           inputSchema: { type: 'object', properties: {} }
+        },
+        {
+          name: 'capture_packets',
+          description: 'Capture packets on one or more interfaces for a few seconds (or until a packet count), then return them decoded (tcpdump -n -e) and delete the capture. For quick troubleshooting: is traffic arriving, from which MAC, is anything answering. Changes nothing in the firewall configuration.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              interfaces: { type: 'array', items: { type: 'string' }, description: 'Interfaces to capture on: identifiers (lan, opt3) or names (IoT)' },
+              host: { type: 'string', description: 'Host filter, tcpdump style: "192.0.2.5", "net 192.0.2.0/24", "192.0.2.5 and not 192.0.2.6"' },
+              port: { type: 'number', description: 'Only this port' },
+              portNot: { type: 'boolean', description: 'Everything except this port' },
+              protocol: { type: 'string', description: 'any (default), TCP, UDP, ICMP, IPV6-ICMP, ...' },
+              protocolNot: { type: 'boolean', description: 'Everything except this protocol' },
+              family: { type: 'string', enum: ['any', 'ip', 'ip6', 'arp'], description: 'Address family (default any)' },
+              seconds: { type: 'number', description: 'Capture time, 1-120 (default 10)' },
+              count: { type: 'number', description: 'Stop after this many packets (default 200)' },
+              detail: { type: 'string', enum: ['normal', 'medium', 'high'], description: 'Decode detail (default normal)' },
+              promiscuous: { type: 'boolean', description: 'Promiscuous mode (default off)' },
+              keep: { type: 'boolean', description: 'Keep the capture on the firewall to download it afterwards' }
+            },
+            required: ['interfaces']
+          }
+        },
+        {
+          name: 'start_packet_capture',
+          description: 'Start a packet capture that keeps running in the background (e.g. while waiting for an intermittent problem). Returns a job id for get_packet_capture, stop_packet_capture, download_packet_capture and delete_packet_capture.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              interfaces: { type: 'array', items: { type: 'string' }, description: 'Interfaces to capture on: identifiers (lan, opt3) or names (IoT)' },
+              host: { type: 'string', description: 'Host filter, tcpdump style' },
+              port: { type: 'number', description: 'Only this port' },
+              portNot: { type: 'boolean', description: 'Everything except this port' },
+              protocol: { type: 'string', description: 'any (default), TCP, UDP, ICMP, IPV6-ICMP, ...' },
+              protocolNot: { type: 'boolean', description: 'Everything except this protocol' },
+              family: { type: 'string', enum: ['any', 'ip', 'ip6', 'arp'], description: 'Address family (default any)' },
+              count: { type: 'number', description: 'Stop after this many packets; 0 runs until stopped (default 100)' },
+              snaplen: { type: 'number', description: 'Bytes captured per packet' },
+              promiscuous: { type: 'boolean', description: 'Promiscuous mode (default off)' },
+              description: { type: 'string', description: 'Label for the job' }
+            },
+            required: ['interfaces']
+          }
+        },
+        {
+          name: 'list_packet_captures',
+          description: 'List packet capture jobs on the firewall and whether each is running',
+          inputSchema: { type: 'object', properties: {} }
+        },
+        {
+          name: 'get_packet_capture',
+          description: 'Decoded packets of a capture job (running or stopped)',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              jobId: { type: 'string', description: 'Job id from start_packet_capture or list_packet_captures' },
+              detail: { type: 'string', enum: ['normal', 'medium', 'high'], description: 'Decode detail (default normal)' },
+              limit: { type: 'number', description: 'Most packets per interface (default 200; the firewall returns at most ~500)' }
+            },
+            required: ['jobId']
+          }
+        },
+        {
+          name: 'stop_packet_capture',
+          description: 'Stop a running packet capture; the captured packets stay available',
+          inputSchema: { type: 'object', properties: { jobId: { type: 'string', description: 'Job id' } }, required: ['jobId'] }
+        },
+        {
+          name: 'download_packet_capture',
+          description: 'Save a capture as a zip of .pcap files (one per interface) on the machine running this server, for Wireshark. Stop the capture first: a running capture can download empty.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              jobId: { type: 'string', description: 'Job id' },
+              path: { type: 'string', description: 'Where to save the zip (default: the system temp directory)' }
+            },
+            required: ['jobId']
+          }
+        },
+        {
+          name: 'delete_packet_capture',
+          description: 'Stop a packet capture if running and delete it from the firewall',
+          inputSchema: { type: 'object', properties: { jobId: { type: 'string', description: 'Job id' } }, required: ['jobId'] }
         },
         {
           name: 'list_kea_reservations',
@@ -2829,6 +2915,7 @@ class OPNSenseMCPServer {
               this.natResource = new NATResource(this.client);
               this.keaDhcpResource = new KeaDhcpResource(this.client);
               this.statusResource = new StatusResource(this.client);
+              this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
               this.ruleOrderResource = new RuleOrderResource(this.client);
               this.wireGuardResource = new WireGuardResource(this.client);
               this.dhcpResource = new DhcpLeaseResource(this.client);
@@ -3621,6 +3708,44 @@ class OPNSenseMCPServer {
               : `Dropped ${res.dropped ?? 'the matching'} firewall state(s).` }] };
           } catch (error: any) {
             throw new McpError(ErrorCode.InternalError, `clear_firewall_states failed: ${error.message}`);
+          }
+        }
+
+        case 'capture_packets':
+        case 'start_packet_capture':
+        case 'list_packet_captures':
+        case 'get_packet_capture':
+        case 'stop_packet_capture':
+        case 'download_packet_capture':
+        case 'delete_packet_capture': {
+          await this.ensureInitialized();
+          const pc = this.packetCaptureResource!;
+          const a: any = args ?? {};
+          const opts = {
+            interfaces: Array.isArray(a.interfaces) ? a.interfaces : (a.interfaces ? [String(a.interfaces)] : []),
+            host: a.host, port: a.port, portNot: a.portNot, protocol: a.protocol, protocolNot: a.protocolNot,
+            family: a.family, count: a.count, snaplen: a.snaplen, promiscuous: a.promiscuous, description: a.description,
+          };
+          const needJob = () => { if (!a.jobId) throw new McpError(ErrorCode.InvalidRequest, 'jobId is required'); return String(a.jobId); };
+          try {
+            let result: any;
+            switch (name) {
+              case 'capture_packets':
+                result = await pc.capture({ ...opts, seconds: a.seconds, detail: a.detail, keep: a.keep });
+                break;
+              case 'start_packet_capture':
+                result = { jobId: await pc.start(opts), note: 'Running. Use get_packet_capture to read it, stop_packet_capture to stop, delete_packet_capture when done.' };
+                break;
+              case 'list_packet_captures': result = await pc.list(); break;
+              case 'get_packet_capture': result = await pc.view(needJob(), a.detail, a.limit); break;
+              case 'stop_packet_capture': await pc.stop(needJob()); result = { stopped: a.jobId }; break;
+              case 'download_packet_capture': result = { savedTo: await pc.download(needJob(), a.path) }; break;
+              default: await pc.remove(needJob()); result = { deleted: a.jobId };
+            }
+            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+          } catch (error: any) {
+            if (error instanceof McpError) throw error;
+            throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
           }
         }
 

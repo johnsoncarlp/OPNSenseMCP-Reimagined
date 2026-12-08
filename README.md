@@ -74,7 +74,7 @@ license requires.
 ### 🩺 Status and diagnostics
 - Gateway status (online, loss, latency) for every WAN
 - Firmware version and pending updates
-- Ping and traceroute from the firewall, over the API
+- Ping, traceroute and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
 - WireGuard instances, peers and handshakes (private keys never returned)
 
 ### 🔍 Network
@@ -296,7 +296,7 @@ automatically. Main groups:
 - **Devices and DHCP:** `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
   `create_kea_reservation`
 - **Status and diagnostics:** `get_gateway_status`, `get_firmware_status`, `ping_host`,
-  `traceroute_host`, `get_wireguard_status`
+  `traceroute_host`, `capture_packets`, `start_packet_capture`, `get_wireguard_status`
 - **DNS blocklist:** `block_domain`, `unblock_domain`, `list_dns_blocklist`
 - **Backups:** `create_backup`, `list_backups`, `restore_backup`
 - **Shell (needs SSH):** `ssh_execute`, `ssh_show_routing`, `ssh_show_pf_rules`, `ssh_system_status`
