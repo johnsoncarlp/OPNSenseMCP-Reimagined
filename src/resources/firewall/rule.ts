@@ -14,8 +14,10 @@ export interface FirewallRule {
   ipprotocol: string;           // 'inet' (IPv4), 'inet6' (IPv6), or 'inet46' (both)
   protocol: string;             // 'any', 'tcp', 'udp', 'icmp', etc.
   source_net: string;           // Source address/network or alias
+  source_not?: string;          // '0' or '1' - invert the source match (NOT source_net)
   source_port?: string;         // Source port or port range
   destination_net: string;      // Destination address/network or alias  
+  destination_not?: string;     // '0' or '1' - invert the destination match (NOT destination_net)
   destination_port?: string;    // Destination port or port range
   gateway?: string;             // Optional gateway for policy routing
   log?: string;                 // '0' or '1' - log packets matching this rule
@@ -175,8 +177,10 @@ export class FirewallRuleResource {
               ipprotocol: this.extractSelectedValue(rule.ipprotocol) || 'inet',
               protocol: this.extractSelectedValue(rule.protocol) || 'any',
               source_net: rule.source_net || 'any',
+              source_not: rule.source_not || '0',
               source_port: rule.source_port || '',
               destination_net: rule.destination_net || 'any',
+              destination_not: rule.destination_not || '0',
               destination_port: rule.destination_port || '',
               gateway: this.extractSelectedValue(rule.gateway) || '',
               log: rule.log || '0',
@@ -305,8 +309,10 @@ export class FirewallRuleResource {
               ipprotocol: row.ipprotocol || 'inet',
               protocol: row.protocol || 'any',
               source_net: row.source_net || 'any',
+              source_not: row.source_not || '0',
               source_port: row.source_port || '',
               destination_net: row.destination_net || 'any',
+              destination_not: row.destination_not || '0',
               destination_port: row.destination_port || '',
               gateway: row.gateway || '',
               log: row.log || '0',
@@ -419,8 +425,10 @@ export class FirewallRuleResource {
       ipprotocol: mappedRule.ipprotocol || 'inet',
       protocol: mappedRule.protocol,
       source_net: mappedRule.source_net,
+      source_not: mappedRule.source_not || '0',
       source_port: mappedRule.source_port || '',
       destination_net: mappedRule.destination_net,
+      destination_not: mappedRule.destination_not || '0',
       destination_port: mappedRule.destination_port || '',
       gateway: mappedRule.gateway || '',
       log: mappedRule.log || '0',

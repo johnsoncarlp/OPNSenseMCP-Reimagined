@@ -464,7 +464,9 @@ class OPNSenseMCPServer {
               protocol: { type: 'string', description: 'Protocol (any/tcp/udp/icmp)' },
               source: { type: 'string', description: 'Source address/network or "any"' },
               sourcePort: { type: 'string', description: 'Source port (for TCP/UDP)' },
+              sourceNot: { type: 'boolean', description: 'Invert the source match: match anything that is NOT `source`', default: false },
               destination: { type: 'string', description: 'Destination address/network or "any"' },
+              destinationNot: { type: 'boolean', description: 'Invert the destination match: match anything that is NOT `destination`. E.g. destination=<alias of all local networks> + destinationNot=true means "to the Internet"', default: false },
               destinationPort: { type: 'string', description: 'Destination port (for TCP/UDP)' },
               description: { type: 'string', description: 'Rule description' },
               enabled: { type: 'boolean', description: 'Enable rule', default: true }
@@ -502,6 +504,8 @@ class OPNSenseMCPServer {
               description: { type: 'string', description: 'New description' },
               source: { type: 'string', description: 'New source' },
               destination: { type: 'string', description: 'New destination' },
+              sourceNot: { type: 'boolean', description: 'Invert the source match (NOT source)' },
+              destinationNot: { type: 'boolean', description: 'Invert the destination match (NOT destination)' },
               sourcePort: { type: 'string', description: 'New source port' },
               destinationPort: { type: 'string', description: 'New destination port' },
               log: { type: 'boolean', description: 'Enable/disable logging for packets matching this rule' }
@@ -3064,8 +3068,10 @@ class OPNSenseMCPServer {
               ipprotocol: 'inet',  // Default to IPv4
               protocol: args.protocol as string,
               source_net: args.source as string,
+              source_not: args.sourceNot ? '1' : '0',
               source_port: args.sourcePort as string || '',
               destination_net: args.destination as string,
+              destination_not: args.destinationNot ? '1' : '0',
               destination_port: args.destinationPort as string || '',
               description: args.description as string || ''
             });
@@ -3147,6 +3153,12 @@ class OPNSenseMCPServer {
             }
             if (args.destination !== undefined) {
               updates.destination_net = args.destination;
+            }
+            if (args.sourceNot !== undefined) {
+              updates.source_not = args.sourceNot ? '1' : '0';
+            }
+            if (args.destinationNot !== undefined) {
+              updates.destination_not = args.destinationNot ? '1' : '0';
             }
             if (args.sourcePort !== undefined) {
               updates.source_port = args.sourcePort;
