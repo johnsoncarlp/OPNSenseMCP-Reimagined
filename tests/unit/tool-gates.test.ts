@@ -58,3 +58,15 @@ describe('gate tables', () => {
     for (const m of Object.values(TOOL_MIN_VERSIONS)) expect(v(m)).not.toBeNull();
   });
 });
+
+import { flag } from '../../src/utils/flag.js';
+
+describe('flag(): yes/no arguments as OPNsense "1"/"0"', () => {
+  it.each([[true, '1'], [false, '0'], ['1', '1'], ['0', '0'], ['true', '1'], ['False', '0'], ['yes', '1'], [1, '1'], [0, '0']])(
+    '%p -> %p', (v, out) => expect(flag(v, '1')).toBe(out));
+  it('uses the default for missing or unknown values', () => {
+    expect(flag(undefined, '1')).toBe('1');
+    expect(flag('', '0')).toBe('0');
+    expect(flag('maybe', '1')).toBe('1');
+  });
+});

@@ -15,6 +15,8 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { listPrompts, getPrompt } from './prompts/index.js';
+
+import { flag } from './utils/flag.js';
 import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
@@ -2889,9 +2891,9 @@ class OPNSenseMCPServer {
               source_net: { type: 'string', description: 'Source network (e.g., 192.168.1.0/24)' },
               destination_net: { type: 'string', description: 'Destination network (e.g., any)' },
               target: { type: 'string', description: 'NAT target IP (empty for no NAT)' },
-              nonat: { type: 'string', description: 'Set to "1" for no NAT (exception rule)' },
+              nonat: { type: 'string', description: 'Set to "1" (or true) for no NAT (exception rule)' },
               description: { type: 'string', description: 'Rule description' },
-              enabled: { type: 'string', description: '1 to enable, 0 to disable', default: '1' }
+              enabled: { type: 'string', description: '1 (or true) to enable, 0 (or false) to disable', default: '1' }
             },
             required: ['interface', 'source_net', 'destination_net']
           }
@@ -2919,7 +2921,7 @@ class OPNSenseMCPServer {
               target: { type: 'string', description: 'Internal target IP' },
               local_port: { type: 'string', description: 'Internal port(s)' },
               description: { type: 'string', description: 'Rule description' },
-              enabled: { type: 'string', description: '1 to enable, 0 to disable', default: '1' }
+              enabled: { type: 'string', description: '1 (or true) to enable, 0 (or false) to disable', default: '1' }
             },
             required: ['interface', 'protocol', 'destination_port', 'target']
           }
@@ -6771,9 +6773,9 @@ class OPNSenseMCPServer {
               source_net: args.source_net as string,
               destination_net: args.destination_net as string,
               target: args.target as string,
-              nonat: args.nonat as string,
+              nonat: flag(args.nonat, '0'),
               description: args.description as string,
-              enabled: args.enabled as string || '1'
+              enabled: flag(args.enabled, '1')
             });
             
             return {
@@ -6836,7 +6838,7 @@ class OPNSenseMCPServer {
               target: args.target as string,
               local_port: args.local_port as string || args.destination_port as string,
               description: args.description as string,
-              enabled: args.enabled as string || '1'
+              enabled: flag(args.enabled, '1')
             });
             
             return {

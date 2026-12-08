@@ -509,19 +509,21 @@ export class FirewallRuleResource {
       throw new Error(`Firewall rule ${uuid} not found`);
     }
 
-    // getRule returns select/multi-select fields as option objects
-    // (e.g. { inet46: { value: 'IPv4+IPv6', selected: 1 }, ... }). setRule
-    // expects scalar values (the comma-joined list of selected keys), so
-    // flatten before re-posting, otherwise the API returns HTTP 500.
-    const flattened = FirewallRuleResource.flattenRule(existing);
+    // Send only the changed fields. setRule merges them into the stored
+    // rule, so the rest is untouched. Re-posting the whole rule from getRule
+    // breaks as OPNsense adds fields: since 26.x getRule returns `audit`,
+    // which setRule rejects with HTTP 500 ("Unexpected error").
+    const changes: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(updates)) {
+      if (k !== 'uuid' && v !== undefined) changes[k] = v;
+    }
+    if (!Object.keys(changes).length) return true;
 
-    const updatedRule = {
-      ...flattened,
-      ...updates,
-      uuid: undefined // Remove UUID from data
-    };
-
-    await this.client.post(`/firewall/filter/setRule/${uuid}`, { rule: updatedRule });
+    const res: any = await this.client.post(`/firewall/filter/setRule/${uuid}`, { rule: changes });
+    if (res?.dryRun) return true;
+    if (res?.result && res.result !== 'saved') {
+      throw new Error(`OPNsense refused the rule change: ${JSON.stringify(res.validations ?? res)}`);
+    }
     await this.applyChanges();
     return true;
   }

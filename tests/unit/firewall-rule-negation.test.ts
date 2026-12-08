@@ -61,20 +61,19 @@ describe('create(): source_not / destination_not', () => {
   });
 });
 
-describe('update(): negation flags survive the getRule -> setRule round trip', () => {
-  it('flips destination_not and keeps the other fields', async () => {
+describe('update(): sends only the changed fields', () => {
+  it('sends destination_not alone; setRule keeps the rest of the stored rule', async () => {
     const client = fakeClient({
       ...baseRule,
       protocol: { TCP: { value: 'TCP', selected: 1 }, UDP: { value: 'UDP', selected: 0 } },
       source_not: '0',
       destination_not: '0',
+      audit: '',   // returned by getRule since 26.x; setRule answers HTTP 500 if it is sent back
     });
     await new FirewallRuleResource(client as any).update('rule-uuid', { destination_not: '1' });
 
     const set = client.post.mock.calls.find(([p]) => p === '/firewall/filter/setRule/rule-uuid')!;
-    expect(set[1].rule.destination_not).toBe('1');
-    expect(set[1].rule.source_not).toBe('0');
-    expect(set[1].rule.protocol).toBe('TCP');
+    expect(set[1]).toEqual({ rule: { destination_not: '1' } });
   });
 });
 
