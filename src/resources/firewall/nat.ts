@@ -244,19 +244,28 @@ export class NATResource {
    * Get current outbound NAT mode (SSH implementation)
    */
   async getOutboundMode(): Promise<NATMode> {
-    if (!this.sshExecutor) {
-      logger.warn('[NATResource] SSH not configured, returning default mode');
-      return 'automatic';
+    // OPNsense 26.7+ keeps the mode in the MVC model, readable over the API.
+    try {
+      const res: any = await this.client.get('/firewall/source_nat/get');
+      const field = res?.filter?.general?.snat_mode;
+      const selected = field && typeof field === 'object'
+        ? Object.keys(field).find(k => Number(field[k]?.selected) === 1)
+        : field;
+      if (selected) return selected as NATMode;
+    } catch (error) {
+      logger.debug('[NATResource] source_nat/get unavailable, falling back to SSH', error);
     }
 
-    try {
-      const config = await this.getNATConfigViaSSH();
-      const mode = config.nat?.outbound?.mode || 'automatic';
-      return mode as NATMode;
-    } catch (error) {
-      logger.error('Failed to get outbound NAT mode:', error);
-      return 'automatic';
+    // Older releases: read config.xml over SSH. Never guess: a wrong
+    // "automatic" answer is worse than an error.
+    if (!this.sshExecutor) {
+      throw new Error('Cannot read the NAT mode: this firewall does not expose it over the API ' +
+        '(OPNsense 26.7+) and SSH is not configured.');
     }
+    const config = await this.getNATConfigViaSSH();
+    const mode = config.nat?.outbound?.mode;
+    if (!mode) throw new Error('NAT mode not found in config.xml');
+    return mode as NATMode;
   }
 
   /**

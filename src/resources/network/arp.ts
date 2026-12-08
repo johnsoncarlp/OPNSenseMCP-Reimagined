@@ -184,12 +184,24 @@ export class ArpTableResource {
    * Find devices on specific VLANs
    */
   async findOnVlan(vlanTag: string): Promise<ArpEntry[]> {
+    const devices = await this.vlanDevices(vlanTag);
+    if (!devices.length) throw new Error(`No VLAN with tag ${vlanTag} is configured`);
     const entries = await this.list();
-    const vlanInterfaces = [`vlan${vlanTag}`, `igc2_vlan${vlanTag}`, `igc3_vlan${vlanTag}`];
-    
-    return entries.filter(entry => 
-      vlanInterfaces.some(iface => entry.interface.includes(iface))
-    );
+    return entries.filter(entry => devices.includes(entry.interface));
+  }
+
+  /**
+   * Device names (vlan0.200, vlan01 ...) of the VLANs with this tag. The naming
+   * scheme depends on the release and on how the VLAN was created, so ask the
+   * firewall instead of guessing.
+   */
+  private async vlanDevices(vlanTag: string): Promise<string[]> {
+    const res: any = await this.client.post('/interfaces/vlan_settings/search_item', { current: 1, rowCount: -1 });
+    return (res?.rows ?? [])
+      .filter((r: any) => String(r.tag) === String(vlanTag))
+      // search rows decorate the device with its assignment: 'vlan0.200 [IoT]'
+      .map((r: any) => String(r.vlanif ?? '').split(' ')[0])
+      .filter(Boolean);
   }
 
   /**
