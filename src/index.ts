@@ -75,6 +75,7 @@ import SSHExecutor from './resources/ssh/executor.js';
 import { MonitResource } from './resources/services/monitoring/monit.js';
 import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
 import { AcmeClientResource } from './resources/services/acme/client.js';
+import { KeaDhcpResource } from './resources/services/dhcp/kea.js';
 
 // Import IaC components
 import { resourceRegistry } from './resources/registry.js';
@@ -135,6 +136,7 @@ const WRITE_TOOL_NAMES = new Set<string>([
   'apply_blocklist_category', 'toggle_blocklist_entry',
   'add_dnsbl_subscription', 'remove_dnsbl_subscription', 'update_dnsbl_subscription',
   'haproxy_service_control',
+  'create_kea_reservation', 'delete_kea_reservation',
   'monit_add_service', 'monit_update_service', 'monit_delete_service',
   'monit_add_test', 'monit_update_test', 'monit_delete_test',
   'monit_add_alert', 'monit_update_alert', 'monit_delete_alert',
@@ -167,6 +169,7 @@ class OPNSenseMCPServer {
   private vlanResource: VlanResource | null = null;
   private firewallRuleResource: FirewallRuleResource | null = null;
   private natResource: NATResource | null = null;
+  private keaDhcpResource: KeaDhcpResource | null = null;
   private backupManager: BackupManager | null = null;
   private cacheManager: MCPCacheManager | null = null;
   private dhcpResource: DhcpLeaseResource | null = null;
@@ -300,6 +303,7 @@ class OPNSenseMCPServer {
       this.vlanResource = new VlanResource(this.client);
       this.firewallRuleResource = new FirewallRuleResource(this.client);
       this.natResource = new NATResource(this.client);
+      this.keaDhcpResource = new KeaDhcpResource(this.client);
       this.dhcpResource = new DhcpLeaseResource(this.client);
       this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
       this.interfaceGroupResource = new InterfaceGroupResource(this.client);
@@ -741,6 +745,53 @@ class OPNSenseMCPServer {
         },
 
         // DHCP Lease Management Tools
+        {
+          name: 'list_kea_subnets',
+          description: 'List Kea DHCPv4 subnets (uuid, CIDR, pools, router, DNS)',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              search: { type: 'string', description: 'Filter by text' }
+            }
+          }
+        },
+        {
+          name: 'list_kea_reservations',
+          description: 'List Kea DHCPv4 host reservations (static IP per MAC)',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              search: { type: 'string', description: 'Filter by IP, MAC, hostname or description' },
+              subnet: { type: 'string', description: 'Only this subnet (uuid or CIDR)' }
+            }
+          }
+        },
+        {
+          name: 'create_kea_reservation',
+          description: 'Reserve an IPv4 address for a MAC in Kea DHCPv4 and apply. The subnet is the one containing the IP unless given. Refuses an IP or MAC already reserved in that subnet.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              ip: { type: 'string', description: 'IPv4 address to reserve' },
+              mac: { type: 'string', description: 'Client MAC address' },
+              hostname: { type: 'string', description: 'Hostname handed to the client' },
+              description: { type: 'string', description: 'Description' },
+              subnet: { type: 'string', description: 'Subnet uuid or CIDR (default: the subnet containing ip)' }
+            },
+            required: ['ip', 'mac']
+          }
+        },
+        {
+          name: 'delete_kea_reservation',
+          description: 'Delete a Kea DHCPv4 reservation by uuid, IP or MAC (must match exactly one) and apply',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              reservation: { type: 'string', description: 'Reservation uuid, reserved IP or MAC' }
+            },
+            required: ['reservation']
+          }
+        },
         {
           name: 'list_dhcp_leases',
           description: 'List all DHCP leases',
@@ -2945,6 +2996,7 @@ class OPNSenseMCPServer {
               this.vlanResource = new VlanResource(this.client);
               this.firewallRuleResource = new FirewallRuleResource(this.client);
               this.natResource = new NATResource(this.client);
+              this.keaDhcpResource = new KeaDhcpResource(this.client);
               this.dhcpResource = new DhcpLeaseResource(this.client);
               this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
               this.interfaceGroupResource = new InterfaceGroupResource(this.client);
@@ -3656,6 +3708,76 @@ class OPNSenseMCPServer {
         }
 
         // DHCP Lease Management
+        case 'list_kea_subnets': {
+          await this.ensureInitialized();
+          const subnets = await this.keaDhcpResource!.listSubnets((args?.search as string) || '');
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(subnets, null, 2)
+            }]
+          };
+        }
+
+        case 'list_kea_reservations': {
+          await this.ensureInitialized();
+          const reservations = await this.keaDhcpResource!.listReservations(
+            (args?.search as string) || '',
+            args?.subnet as string | undefined
+          );
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify(reservations, null, 2)
+            }]
+          };
+        }
+
+        case 'create_kea_reservation': {
+          await this.ensureInitialized();
+          if (!args || !args.ip || !args.mac) {
+            throw new McpError(ErrorCode.InvalidRequest, 'ip and mac are required');
+          }
+          try {
+            const result = await this.keaDhcpResource!.createReservation({
+              ip: args.ip as string,
+              mac: args.mac as string,
+              hostname: args.hostname as string | undefined,
+              description: args.description as string | undefined,
+              subnet: args.subnet as string | undefined
+            });
+            return {
+              content: [{
+                type: 'text',
+                text: result.dryRun
+                  ? `DRY RUN: would have reserved ${args.ip} for ${args.mac} in ${result.subnet}; nothing was sent`
+                  : `Reserved ${args.ip} for ${args.mac} in ${result.subnet} (uuid ${result.uuid}); Kea reconfigured`
+              }]
+            };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InvalidRequest, error.message);
+          }
+        }
+
+        case 'delete_kea_reservation': {
+          await this.ensureInitialized();
+          if (!args || !args.reservation) {
+            throw new McpError(ErrorCode.InvalidRequest, 'reservation is required');
+          }
+          try {
+            const { deleted, dryRun } = await this.keaDhcpResource!.deleteReservation(args.reservation as string);
+            return {
+              content: [{
+                type: 'text',
+                text: (dryRun ? 'DRY RUN: would have deleted' : 'Deleted') +
+                  ` reservation ${deleted.ip} / ${deleted.mac} (${deleted.hostname || deleted.description || deleted.uuid}) in ${deleted.subnet}`
+              }]
+            };
+          } catch (error: any) {
+            throw new McpError(ErrorCode.InvalidRequest, error.message);
+          }
+        }
+
         case 'list_dhcp_leases': {
           await this.ensureInitialized();
           

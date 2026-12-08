@@ -48,6 +48,10 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   update_firewall_alias: '19.7',
   delete_firewall_alias: '19.7',
   list_interface_groups: '23.7',
+  list_kea_subnets: '24.1',
+  list_kea_reservations: '24.1',
+  create_kea_reservation: '24.1',
+  delete_kea_reservation: '24.1',
 };
 
 /**
