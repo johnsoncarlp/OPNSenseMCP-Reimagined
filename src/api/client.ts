@@ -968,7 +968,7 @@ export class OPNSenseAPIClient {
    * Get network interfaces
    */
   async getInterfaces(): Promise<any> {
-    return this.get('/interfaces/overview/list');
+    return this.get('/interfaces/overview/interfaces_info');
   }
 
   /**

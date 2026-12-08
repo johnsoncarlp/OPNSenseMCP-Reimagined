@@ -29,6 +29,7 @@ export interface InterfaceConfig {
 export interface InterfaceOverview {
   name: string;
   device: string;
+  identifier?: string;   // lan, wan, opt3 ... (what rules and settings use)
   status: string;
   ipaddr?: string;
   subnet?: string;
@@ -65,29 +66,21 @@ export class InterfaceConfigResource {
       logger.debug('[InterfaceConfig] Getting interface overview');
     }
 
-    // Try primary endpoint first (works on older OPNsense versions)
+    // interfaces/overview/interfaces_info (core 24.1+): one row per
+    // assigned interface with its config, addresses and link state.
     try {
-      const response = await this.client.get('/interfaces/overview/list');
-
-      if (this.debugMode) {
-        logger.debug('[InterfaceConfig] Overview response:', {
-          isArray: Array.isArray(response),
-          hasRows: !!response?.rows,
-          keys: response ? Object.keys(response) : []
-        });
-      }
-
-      const result = this.parseInterfaceResponse(response);
-      if (result.length > 0) {
-        return result;
+      const response = await this.client.get('/interfaces/overview/interfaces_info');
+      const rows = Array.isArray(response?.rows) ? response.rows : [];
+      if (rows.length > 0) {
+        return rows.map((r: any) => InterfaceConfigResource.fromInterfacesInfo(r));
       }
     } catch (error) {
       if (this.debugMode) {
-        logger.debug('[InterfaceConfig] /interfaces/overview/list failed, trying fallback endpoints');
+        logger.debug('[InterfaceConfig] interfaces_info failed, trying diagnostics endpoints');
       }
     }
 
-    // Fallback: Use diagnostics endpoints (OPNsense 25.7+)
+    // Fallback for releases before 24.1: merge the diagnostics endpoints
     try {
       return await this.listOverviewFromDiagnostics();
     } catch (error) {
@@ -99,9 +92,29 @@ export class InterfaceConfigResource {
     return [];
   }
 
+  static fromInterfacesInfo(r: any): InterfaceOverview {
+    const cfg = r?.config ?? {};
+    // addr4/addr6 are the live addresses ("192.0.2.1/24"); config.ipaddr can be
+    // a mode such as "dhcp", so it is only the fallback.
+    const [a4, p4] = typeof r.addr4 === 'string' && r.addr4 ? r.addr4.split('/') : [undefined, undefined];
+    const [a6, p6] = typeof r.addr6 === 'string' && r.addr6 ? r.addr6.split('/') : [undefined, undefined];
+    return {
+      name: r.description || cfg.descr || r.identifier || r.device,
+      device: r.device,
+      identifier: r.identifier || cfg.identifier || undefined,
+      status: r.status || (r.enabled === false ? 'disabled' : 'unknown'),
+      ipaddr: a4 || cfg.ipaddr || undefined,
+      subnet: p4 || cfg.subnet || undefined,
+      gateway: Array.isArray(r.gateways) && r.gateways.length ? String(r.gateways[0]) : undefined,
+      ipaddr6: a6 || cfg.ipaddrv6 || undefined,
+      subnet6: p6 || cfg.subnetv6 || undefined,
+      media: r.media || undefined,
+    };
+  }
+
   /**
-   * Fallback interface discovery using diagnostics endpoints
-   * Compatible with OPNsense 25.7+ where /interfaces/overview/list is removed
+   * Fallback interface discovery using diagnostics endpoints, for releases
+   * without interfaces/overview/interfaces_info (before 24.1).
    */
   private async listOverviewFromDiagnostics(): Promise<InterfaceOverview[]> {
     if (this.debugMode) {
@@ -189,37 +202,7 @@ export class InterfaceConfigResource {
     return interfaces;
   }
 
-  /**
-   * Parse various interface response formats into a consistent array
-   */
-  private parseInterfaceResponse(response: any): InterfaceOverview[] {
-    if (!response) return [];
 
-    // Handle array format
-    if (Array.isArray(response)) {
-      return response;
-    }
-
-    // Handle rows format
-    if (response.rows && Array.isArray(response.rows)) {
-      return response.rows;
-    }
-
-    // Convert object format to array
-    if (typeof response === 'object') {
-      const entries = Object.entries(response);
-      // Check if this looks like an "Endpoint not found" error or empty response
-      if (entries.length === 0 || (entries.length === 1 && response.message)) {
-        return [];
-      }
-      return entries.map(([name, config]: [string, any]) => ({
-        name,
-        ...config
-      }));
-    }
-
-    return [];
-  }
 
   /**
    * Get detailed configuration for a specific interface
@@ -467,56 +450,6 @@ export class InterfaceConfigResource {
 
     // Add delay for changes to propagate
     await new Promise(resolve => setTimeout(resolve, 1000));
-  }
-
-  /**
-   * Debug method to discover interface endpoints
-   */
-  async debugDiscoverEndpoints(): Promise<void> {
-    logger.debug('[InterfaceConfig] Discovering interface endpoints...');
-
-    const testEndpoints = [
-      '/interfaces/overview/list',
-      '/interfaces/overview/status',
-      '/interfaces/settings/get',
-      '/interfaces/lan/get',
-      '/interfaces/wan/get',
-      '/interfaces/opt1/get',
-      '/interfaces/opt8/get',
-      '/interfaces/vlan_settings/get',
-      '/interfaces/vlan_settings/searchItem'
-    ];
-
-    for (const endpoint of testEndpoints) {
-      try {
-        const response = await this.client.get(endpoint);
-        logger.debug(`${endpoint}: Success - Response structure:`, {
-          isArray: Array.isArray(response),
-          keys: Object.keys(response || {}).slice(0, 10),
-          hasRows: !!response?.rows,
-          rowCount: response?.rows?.length
-        });
-
-        // Check for interface-specific settings
-        if (response && typeof response === 'object') {
-          const interfaces = Array.isArray(response) ? response :
-                            response.rows ? response.rows :
-                            [response];
-
-          for (const iface of interfaces.slice(0, 2)) {
-            if (iface.blockpriv !== undefined || iface.blockbogons !== undefined) {
-              logger.debug('  Found interface settings:', {
-                name: iface.name || iface.descr,
-                blockpriv: iface.blockpriv,
-                blockbogons: iface.blockbogons
-              });
-            }
-          }
-        }
-      } catch (error: any) {
-        logger.debug(`${endpoint}: Failed:`, error?.message || error);
-      }
-    }
   }
 
   /**
