@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: Docker image uses the lockfile
+- The Docker image installs exactly the dependency versions in `bun.lock`, for the build and in the image, instead of resolving the ranges fresh on each build. Dev dependencies are not in the image (#25).
+
 ### Fixed
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 
