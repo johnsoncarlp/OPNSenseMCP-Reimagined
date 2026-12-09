@@ -104,3 +104,39 @@ describe('MacroStorage', () => {
     expect(await storage.search({ tags: ['vlan', 'alias'] })).toEqual([]);
   });
 });
+
+describe('MacroStorage ids stay inside the storage directory', () => {
+  // The storage dir is <tmp>/store; a JSON file next to it must survive.
+  let store: string;
+  let outside: string;
+  beforeEach(async () => {
+    store = path.join(dir, 'store');
+    outside = path.join(dir, 'settings.json');
+    await fs.mkdir(store);
+    await fs.writeFile(outside, JSON.stringify({ secret: 'do-not-read' }));
+  });
+
+  const traversal = ['../settings', '../../settings', '/etc/passwd', 'a/../../settings', '..', '.hidden', 'index', ''];
+
+  it.each(traversal)('delete(%j) does not remove a file outside the directory', async (id) => {
+    await expect(new MacroStorage(store).delete(id)).rejects.toThrow(/Invalid macro id/);
+    await expect(fs.readFile(outside, 'utf8')).resolves.toContain('do-not-read');
+  });
+
+  it.each(traversal)('load(%j) does not read a file outside the directory', async (id) => {
+    expect(await new MacroStorage(store).load(id)).toBeNull();
+  });
+
+  it('save() refuses an id that would write outside the directory', async () => {
+    await expect(new MacroStorage(store).save(macro('../settings', 'x', '2026-02-01T00:00:00Z')))
+      .rejects.toThrow(/Invalid macro id/);
+    await expect(fs.readFile(outside, 'utf8')).resolves.toContain('do-not-read');
+  });
+
+  it('still deletes a macro by its UUID', async () => {
+    const storage = new MacroStorage(store);
+    await storage.save(macro(ID_A, 'x', '2026-02-01T00:00:00Z'));
+    await storage.delete(ID_A);
+    expect(await storage.load(ID_A)).toBeNull();
+  });
+});
