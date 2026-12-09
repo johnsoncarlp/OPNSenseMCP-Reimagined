@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-// Generates docs/TOOLS.md from the tool definitions in src/index.ts and the
-// gate tables in src/utils/opnsense-version.ts, so the reference cannot drift.
+// Generates docs/TOOLS.md from the tool definitions in src/index.ts, the
+// write declarations in src/tools/writes.ts and the gate tables in
+// src/utils/opnsense-version.ts, so the reference cannot drift.
 //   npm run docs:tools          rewrite docs/TOOLS.md
 //   npm run docs:tools -- --check   exit 1 if docs/TOOLS.md is out of date
 import fs from 'fs';
@@ -11,10 +12,10 @@ import {
   SUPPORTED_RELEASES, SUPPORTED_BUSINESS_RELEASES, TESTED_RELEASES, toolSupport,
 } from '../../src/utils/opnsense-version.js';
 import { listPrompts } from '../../src/prompts/index.js';
+import { FIREWALL_WRITE_TOOLS } from '../../src/tools/writes.js';
 
 const index = fs.readFileSync('src/index.ts', 'utf8');
-const writeSet = index.slice(index.indexOf('const WRITE_TOOL_NAMES'), index.indexOf(']);', index.indexOf('const WRITE_TOOL_NAMES')));
-const writes = new Set([...writeSet.matchAll(/'(\w+)'/g)].map(m => m[1]));
+const writes = FIREWALL_WRITE_TOOLS;
 
 const unquote = (s: string) => s.slice(1, -1).replace(/\\'/g, "'").replace(/\\"/g, '"');
 const tools = [...index.matchAll(/\n\s+name: '([a-z][a-z0-9_]*)',\n\s+description: ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`)/g)]
