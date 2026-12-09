@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
+- An SSH command or helper script that times out is now stopped on the firewall (KILL, then its channel is closed) instead of being left running while the next command starts, and the timeout message says it may still have completed (#18).
 
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 

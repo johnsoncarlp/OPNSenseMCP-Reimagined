@@ -132,6 +132,9 @@ const READ_ONLY_COMMAND_PATTERNS: RegExp[] = [
   /^(sudo\s+)?xmllint\s+--noout\b/,
 ];
 
+/** Appended to a timeout result: what was done, and what may still happen. */
+const TIMEOUT_NOTE = 'it was sent KILL and its channel closed, but it may have completed or still be finishing on the firewall';
+
 export class SSHExecutor extends EventEmitter {
   private config: SSHConfig;
   private client: Client | null = null;
@@ -371,14 +374,17 @@ export class SSHExecutor extends EventEmitter {
       let stdout = '';
       let stderr = '';
       let timedOut = false;
+      let channel: ClientChannel | null = null;
 
-      // Set up timeout
+      // Set up timeout. Stop the remote command too, so the next command
+      // (e.g. in executeBatch) does not start while it still runs.
       const timer = setTimeout(() => {
         timedOut = true;
+        if (channel) SSHExecutor.abandonChannel(channel);
         resolve({
           success: false,
           stdout,
-          stderr: stderr + '\nCommand timed out',
+          stderr: stderr + `\nCommand timed out; ${TIMEOUT_NOTE}`,
           exitCode: -1,
           signal: 'TIMEOUT',
           duration: Date.now() - startTime,
@@ -393,6 +399,11 @@ export class SSHExecutor extends EventEmitter {
             clearTimeout(timer);
             reject(err);
             return;
+          }
+          channel = stream;
+          if (timedOut) {
+            // Timed out before the channel opened: stop it now.
+            SSHExecutor.abandonChannel(stream);
           }
 
           // Handle stream errors to prevent uncaught exceptions
@@ -523,13 +534,17 @@ export class SSHExecutor extends EventEmitter {
       if (!this.client) { reject(new Error('SSH client not initialized')); return; }
       const start = Date.now();
       let stdout = ''; let stderr = ''; let done = false;
+      let channel: ClientChannel | null = null;
       const timer = setTimeout(() => {
         done = true;
-        resolve({ ...base, success: false, stdout, stderr: stderr + '\nScript timed out', exitCode: -1,
+        if (channel) SSHExecutor.abandonChannel(channel);
+        resolve({ ...base, success: false, stdout, stderr: stderr + `\nScript timed out; ${TIMEOUT_NOTE}`, exitCode: -1,
           signal: 'TIMEOUT', duration: Date.now() - start });
       }, opts.timeout || this.config.timeout || 30000);
       this.client.exec(interpreter, (err, stream) => {
         if (err) { clearTimeout(timer); reject(err); return; }
+        channel = stream;
+        if (done) { SSHExecutor.abandonChannel(stream); return; }
         stream.on('error', (e: Error) => { clearTimeout(timer); if (!done) reject(e); });
         stream.stderr?.on('error', (e: Error) => { clearTimeout(timer); if (!done) reject(e); });
         stream.on('data', (d: Buffer) => { stdout += d.toString(); });
@@ -543,6 +558,16 @@ export class SSHExecutor extends EventEmitter {
         stream.end(script);
       });
     });
+  }
+
+  /**
+   * Stop a timed-out command: ask the server to KILL it, then close the
+   * channel (sshd closes the command's pipes and hangs it up). Best effort:
+   * some servers ignore the signal request, and errors here are ignored.
+   */
+  private static abandonChannel(stream: ClientChannel): void {
+    try { stream.signal('KILL'); } catch { /* not supported or already closed */ }
+    try { stream.close(); } catch { /* already closed */ }
   }
 
   private isCommandSafe(command: string): boolean {
