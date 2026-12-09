@@ -1,122 +1,169 @@
 /**
- * Unit tests for the NAT XML normalizers.
+ * NAT on releases that keep it in config.xml (port forwards and GUI outbound
+ * rules before 26.1, the outbound mode before 26.1.11): parsing, the SSH helper
+ * and how NATResource picks between the API and config.xml.
  *
- * These read `/conf/config.xml` through xml2js (explicitArray: false,
- * ignoreAttrs: true), so every element value arrives as a string. OPNsense
- * writes the boolean flags with "0"/"1" text content, which is why testing
- * element *presence* — or plain truthiness, since "0" is a truthy string —
- * reported these fields as constants regardless of the real configuration.
+ * config.xml is read through xml2js (explicitArray: false, ignoreAttrs: true),
+ * so flags arrive as strings: "1", "0" or "" (an empty element, which OPNsense
+ * treats as set). Testing presence or truthiness got these wrong (issue #98).
  */
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import { NATResource } from '../../src/resources/firewall/nat.js';
 import { OPNSenseAPIError } from '../../src/api/client.js';
-
-// The normalizers are pure and private; go through the instance rather than
-// re-implementing them, so the test pins real behavior.
-// A firewall without the MVC NAT API (before 24.1): every NAT endpoint is a 404,
-// so NATResource has to fall back to SSH.
-function makeResource(): any {
-  const notFound = async () => { throw new OPNSenseAPIError('Endpoint not found', 404); };
-  return new NATResource({ get: notFound, post: notFound } as any);
-}
+import { LegacyNat, legacyNatFromConfig, legacyNatScript, legacyAddress } from '../../src/resources/firewall/nat-legacy.js';
 
 // The rule from the issue report: enabled, logging off, sync on.
-const ENABLED_RULE = {
-  sequence: '200',
-  disabled: '0',
-  nordr: '0',
-  interface: 'wan',
-  protocol: 'tcp',
-  destination: { network: 'wanip', port: '32400' },
-  target: '10.0.0.50',
-  'local-port': '32400',
-  log: '0',
-  descr: 'Plex Server Remote Access Redirect NAT',
-  nosync: '0',
-  pass: 'pass',
+const PF = {
+  sequence: '200', disabled: '0', nordr: '0', interface: 'wan', protocol: 'tcp',
+  destination: { network: 'wanip', port: '32400' }, target: '10.0.0.50', 'local-port': '32400',
+  log: '0', descr: 'Plex Server Remote Access Redirect NAT', nosync: '0', pass: 'pass',
 };
+const OUT = {
+  interface: 'wan', disabled: '0', source: { network: 'lan' }, target: '', nonat: '0', log: '0', descr: 'out',
+};
+const cfg = (pf: any[], out: any[], mode?: string) => ({ nat: { rule: pf, outbound: { ...(mode ? { mode } : {}), rule: out } } });
 
-describe('normalizePortForwardFromXML flags (issue #98)', () => {
-  let nat: any;
-  beforeEach(() => { nat = makeResource(); });
-
-  it('reports an enabled rule as enabled', () => {
-    const out = nat.normalizePortForwardFromXML(ENABLED_RULE, 'pf-0');
-    expect(out.enabled).toBe('1');
+describe('legacyNatFromConfig flags (issue #98)', () => {
+  it('reads the issue payload correctly: enabled, log off', () => {
+    const [r] = legacyNatFromConfig(cfg([PF], [])).portForwards;
+    expect(r).toMatchObject({ id: '#0', enabled: true, log: false, target: '10.0.0.50', local_port: '32400',
+      destination_net: 'wanip', destination_port: '32400', description: PF.descr });
   });
-
-  it('reports a disabled rule as disabled', () => {
-    const out = nat.normalizePortForwardFromXML({ ...ENABLED_RULE, disabled: '1' }, 'pf-0');
-    expect(out.enabled).toBe('0');
+  it('disabled "1" and an empty <disabled/> both mean disabled; absent means enabled', () => {
+    const { disabled, ...none } = PF;
+    const rules = legacyNatFromConfig(cfg([{ ...PF, disabled: '1' }, { ...PF, disabled: '' }, none], [])).portForwards;
+    expect(rules.map(r => r.enabled)).toEqual([false, false, true]);
   });
-
-  it('treats an absent disabled element as enabled', () => {
-    const { disabled, ...noDisabled } = ENABLED_RULE;
-    const out = nat.normalizePortForwardFromXML(noDisabled, 'pf-0');
-    expect(out.enabled).toBe('1');
+  it('reads outbound nonat and log by value', () => {
+    const [off, on] = legacyNatFromConfig(cfg([], [OUT, { ...OUT, nonat: '1', log: '1' }])).outbound;
+    expect([off.nonat, off.log, off.enabled]).toEqual([false, false, true]);
+    expect([on.nonat, on.log]).toEqual([true, true]);
   });
-
-  it('reads log and nosync by value, not by presence', () => {
-    const off = nat.normalizePortForwardFromXML(ENABLED_RULE, 'pf-0');
-    expect(off.log).toBe('0');
-    expect(off.nosync).toBe('0');
-
-    const on = nat.normalizePortForwardFromXML(
-      { ...ENABLED_RULE, log: '1', nosync: '1' }, 'pf-0');
-    expect(on.log).toBe('1');
-    expect(on.nosync).toBe('1');
+  it('accepts a single rule (xml2js gives an object, not an array) and no rules at all', () => {
+    expect(legacyNatFromConfig({ nat: { rule: PF } }).portForwards).toHaveLength(1);
+    expect(legacyNatFromConfig({}).portForwards).toEqual([]);
+    expect(legacyNatFromConfig({ nat: { outbound: { mode: 'hybrid' } } })).toMatchObject({ mode: 'hybrid', outbound: [] });
   });
-
-  it('reproduces the exact payload from the issue report', () => {
-    const out = nat.normalizePortForwardFromXML(ENABLED_RULE, 'pf-0');
-    // Previously reported as enabled "0", nosync "1", log "1" — all three wrong.
-    expect(out).toMatchObject({ enabled: '1', nosync: '0', log: '0' });
+  it('formats addresses, including negation', () => {
+    expect(legacyAddress({ any: '' })).toBe('any');
+    expect(legacyAddress({ not: '1', address: '10.0.0.0/8' })).toBe('!10.0.0.0/8');
+    expect(legacyAddress({ network: 'lan' })).toBe('lan');
+    expect(legacyAddress(undefined)).toBe('any');
   });
 });
 
-describe('normalizeOutboundRuleFromXML flags (issue #98)', () => {
-  let nat: any;
-  beforeEach(() => { nat = makeResource(); });
+describe('legacy NAT helper', () => {
+  it('embeds the request as base64 JSON in the PHP script', () => {
+    const php = legacyNatScript({ op: 'del_pf', id: '#3' });
+    expect(php).not.toContain('MCP_REQUEST');
+    const b64 = php.match(/base64_decode\('([^']+)'\)/)![1];
+    expect(JSON.parse(Buffer.from(b64, 'base64').toString())).toEqual({ op: 'del_pf', id: '#3' });
+    expect(php).toContain('write_config(');
+    expect(php).toContain('filter_configure()');
+  });
 
-  const OUTBOUND = {
-    sequence: '100', interface: 'wan', disabled: '0',
-    source: { network: 'lan' }, target: '', nonat: '0', log: '0', descr: 'out',
+  const ssh = (stdout: string, success = true) => ({
+    calls: [] as any[],
+    async runScript(interp: string, script: string, opts: any) { this.calls.push({ interp, script, opts }); return { success, stdout, stderr: '', exitCode: success ? 0 : 1 }; },
+  });
+
+  it('needs SSH to write, and says which release has it in the API', async () => {
+    const l = new LegacyNat({} as any, null);
+    await expect(l.write({ op: 'set_mode', mode: 'hybrid' }, 'Setting the NAT mode')).rejects.toThrow(/needs SSH.*26\.1\.11/);
+    await expect(l.write({ op: 'del_pf', id: 'x' }, 'Deleting')).rejects.toThrow(/needs SSH.*from 26\.1\)/);
+  });
+  it('runs php as a mutating script and returns its answer', async () => {
+    const s = ssh('{"ok":true,"id":"#2"}');
+    const l = new LegacyNat({} as any, s as any);
+    await expect(l.write({ op: 'del_out', id: 'x' }, 'Deleting')).resolves.toEqual({ ok: true, id: '#2' });
+    expect(s.calls[0]).toMatchObject({ interp: '/usr/local/bin/php', opts: { mutating: true } });
+  });
+  it('passes the firewall refusal on', async () => {
+    const l = new LegacyNat({} as any, ssh('{"ok":false,"error":"no rule described \'x\'"}') as any);
+    await expect(l.write({ op: 'del_pf', id: 'x' }, 'Deleting a port forward')).rejects.toThrow(/refused: no rule described 'x'/);
+  });
+  it('reports dry runs without parsing', async () => {
+    const l = new LegacyNat({} as any, ssh('DRY RUN: script was not executed') as any);
+    await expect(l.write({ op: 'del_pf', id: 'x' }, 'Deleting')).resolves.toEqual({ ok: true, dryRun: true });
+  });
+  it('reads config.xml from the backup API without SSH', async () => {
+    const xml = '<?xml version="1.0"?><opnsense><nat><outbound><mode>advanced</mode></outbound>' +
+      '<rule><interface>wan</interface><descr>a</descr><target>10.0.0.1</target></rule></nat></opnsense>';
+    const l = new LegacyNat({ getBinary: async (p: string) => { expect(p).toBe('/core/backup/download/this'); return Buffer.from(xml); } } as any, null);
+    const c = await l.read();
+    expect(c.mode).toBe('advanced');
+    expect(c.portForwards[0]).toMatchObject({ id: '#0', description: 'a', target: '10.0.0.1' });
+  });
+});
+
+// A release before 26.1: source_nat in the API, no d_nat, mode not in the API.
+function pre261(xml: string, extra: Record<string, any> = {}) {
+  const posts: any[] = [];
+  const client = {
+    async post(path: string, body: any) {
+      posts.push({ path, body });
+      if (path.startsWith('/firewall/d_nat/')) throw new OPNSenseAPIError('Endpoint not found', 404);
+      if (path === '/firewall/source_nat/search_rule') return { rows: [{ uuid: '11111111-2222-4333-8444-555555555555', interface: 'wan', description: 'api rule', enabled: '1' }] };
+      if (path.includes('/del_rule/')) return { result: 'deleted' };
+      return extra[path] ?? {};
+    },
+    async get(path: string) {
+      if (path.startsWith('/firewall/source_nat/get')) return { snatrules: {} };   // no mode setting before 26.1.11
+      throw new OPNSenseAPIError('Endpoint not found', 404);
+    },
+    async getBinary() { return Buffer.from(xml); },
   };
+  return { client, posts };
+}
+const XML = '<opnsense><nat><outbound><rule><interface>wan</interface><source><network>lan</network></source>' +
+  '<descr>gui rule</descr></rule></outbound><rule><interface>wan</interface><protocol>tcp</protocol>' +
+  '<destination><network>wanip</network><port>8443</port></destination><target>10.0.0.5</target>' +
+  '<local-port>443</local-port><descr>pf</descr></rule></nat></opnsense>';
 
-  it('reports an enabled outbound rule as enabled', () => {
-    // The old check was `rule.disabled ? '0' : '1'` — "0" is truthy in JS, so
-    // this reported every rule as disabled.
-    expect(nat.normalizeOutboundRuleFromXML(OUTBOUND).enabled).toBe('1');
+describe('NATResource before 26.1', () => {
+  beforeEach(() => { delete process.env.OPNSENSE_SSH_HOST; delete process.env.OPNSENSE_SSH_USERNAME; });
+
+  it('lists API and GUI outbound rules together', async () => {
+    const nat = new NATResource(pre261(XML).client as any);
+    const rules = await nat.listOutboundRules();
+    expect(rules.map(r => [r.description, r.uuid, r.legacy ?? false])).toEqual([
+      ['api rule', '11111111-2222-4333-8444-555555555555', false], ['gui rule', '#0', true]]);
   });
-
-  it('reports a disabled outbound rule as disabled', () => {
-    expect(nat.normalizeOutboundRuleFromXML({ ...OUTBOUND, disabled: '1' }).enabled).toBe('0');
+  it('lists port forwards from config.xml', async () => {
+    const nat = new NATResource(pre261(XML).client as any);
+    expect(await nat.listPortForwards()).toMatchObject([{ uuid: '#0', target: '10.0.0.5', local_port: '443', legacy: true }]);
   });
-
-  it('reads nonat and log by value', () => {
-    const off = nat.normalizeOutboundRuleFromXML(OUTBOUND);
-    expect(off.nonat).toBe('0');
-    expect(off.log).toBe('0');
-
-    const on = nat.normalizeOutboundRuleFromXML({ ...OUTBOUND, nonat: '1', log: '1' });
-    expect(on.nonat).toBe('1');
-    expect(on.log).toBe('1');
+  it('reads a missing mode element as automatic', async () => {
+    expect(await new NATResource(pre261(XML).client as any).getOutboundMode()).toBe('automatic');
   });
-});
-
-describe('NAT list methods without SSH (issue #98, secondary)', () => {
-  let nat: any;
-  beforeEach(() => {
-    delete process.env.OPNSENSE_SSH_HOST;
-    delete process.env.OPNSENSE_SSH_USERNAME;
-    nat = makeResource();
+  it('sends port forward and mode changes through the SSH helper, mapping manual to advanced', async () => {
+    const nat: any = new NATResource(pre261(XML).client as any);
+    const calls: any[] = [];
+    nat.legacy.write = async (req: any) => { calls.push(req); return { ok: true, id: '#1' }; };
+    await expect(nat.createPortForward({ interface: 'wan', protocol: 'tcp', destination_port: '80', target: '10.0.0.9', description: 'web' }))
+      .resolves.toEqual({ uuid: '#1', success: true });
+    await nat.setOutboundMode('manual');
+    await nat.deletePortForward('web');
+    expect(calls).toEqual([
+      expect.objectContaining({ op: 'add_pf', destination_port: '80', local_port: '80', descr: 'web' }),
+      { op: 'set_mode', mode: 'advanced' },
+      { op: 'del_pf', id: 'web' },
+    ]);
   });
-
-  it('fails loudly rather than reporting an empty port-forward list', async () => {
-    await expect(nat.listPortForwards()).rejects.toThrow(/SSH not configured/i);
+  it('deletes an API outbound rule through the API and a GUI one through SSH', async () => {
+    const { client, posts } = pre261(XML);
+    const nat: any = new NATResource(client as any);
+    const calls: any[] = [];
+    nat.legacy.write = async (req: any) => { calls.push(req); return { ok: true }; };
+    await nat.deleteOutboundRule('api rule');
+    await nat.deleteOutboundRule('gui rule');
+    expect(posts.some(p => p.path === '/firewall/source_nat/del_rule/11111111-2222-4333-8444-555555555555')).toBe(true);
+    expect(calls).toEqual([{ op: 'del_out', id: 'gui rule' }]);
   });
-
-  it('fails loudly rather than reporting an empty outbound list', async () => {
-    await expect(nat.listOutboundRules()).rejects.toThrow(/SSH not configured/i);
+  it('fails loudly, not with an empty list, when it cannot read config.xml', async () => {
+    const notFound = async () => { throw new OPNSenseAPIError('Endpoint not found', 404); };
+    const nat = new NATResource({ get: notFound, post: notFound, getBinary: notFound } as any);
+    await expect(nat.listPortForwards()).rejects.toThrow(/Cannot read the NAT configuration/);
+    await expect(nat.listOutboundRules()).rejects.toThrow(/Cannot read the NAT configuration/);
   });
 });

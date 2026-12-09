@@ -146,6 +146,93 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   find_aliases_for_ip: '19.7',
 };
 
+// ---------------------------------------------------------------------------
+// Supported releases (rolling)
+//
+// The four most recent community releases, about two years. When a new one
+// ships (January: YY.1, July: YY.7), add it and drop the oldest; then run
+// npm run docs:tools to regenerate the README matrix and docs/TOOLS.md.
+// Business Edition releases (YY.4, YY.10) are built on the community release
+// before them and gate the same way, because they sort between the two:
+// BE 26.4 is based on 26.1, BE 26.10 on 26.7. They cannot be tested here.
+// ---------------------------------------------------------------------------
+
+export const SUPPORTED_RELEASES: readonly string[] = ['25.1', '25.7', '26.1', '26.7'];
+export const SUPPORTED_BUSINESS_RELEASES: readonly string[] = ['25.4', '25.10', '26.4', '26.10'];
+/** Releases the integration suite ran on (lab VMs and production); 26.1 has no nano image to test with. */
+export const TESTED_RELEASES: readonly string[] = ['25.1', '25.7', '26.7'];
+
+/**
+ * Tools that change NAT kept in config.xml before the release given: on
+ * older releases they work over SSH (OPNSENSE_SSH_*), not the API.
+ */
+export const TOOL_SSH_BEFORE: Readonly<Record<string, string>> = {
+  nat_create_port_forward: '26.1',
+  nat_delete_port_forward: '26.1',
+  nat_set_mode: '26.1.11',
+};
+
+/**
+ * Tools that use the API but need SSH for part of their job before the
+ * release given: nat_delete_outbound_rule deletes Automation > Source NAT
+ * rules through the API, rules made under Firewall > NAT > Outbound over SSH.
+ */
+export const TOOL_PARTLY_SSH_BEFORE: Readonly<Record<string, string>> = {
+  nat_delete_outbound_rule: '26.1',
+};
+
+/**
+ * Tools that read NAT kept in config.xml before the release given: on older
+ * releases they read it through the config backup API (no SSH needed).
+ */
+export const TOOL_CONFIG_READ_BEFORE: Readonly<Record<string, string>> = {
+  nat_list_port_forwards: '26.1',
+  nat_list_outbound: '26.1',
+  nat_get_mode: '26.1.11',
+  nat_analyze_config: '26.1.11',
+};
+
+/** Tools that only ever work over SSH. */
+export const isSshOnlyTool = (tool: string): boolean => tool.startsWith('ssh_');
+
+/**
+ * How `tool` works on community release `release` (e.g. "26.1", meaning any
+ * 26.1.x), for the support matrix:
+ *   'API'      the REST API
+ *   'config'   reads config.xml through the config backup API (no SSH)
+ *   'SSH'      needs SSH credentials
+ *   'API+SSH'  the API, and SSH for part of the job (TOOL_PARTLY_SSH_BEFORE)
+ *   'plugin'   needs the plugin named in TOOL_PLUGINS
+ *   'X.Y.Z+'   only from that patch release of this series
+ *   '-'        not available
+ * Combined as "SSH < 26.1.11" when a patch release of the series changes it.
+ */
+export function toolSupport(tool: string, release: string): string {
+  const rel = parseOpnsenseVersion(release)!;
+  const series = (v: OpnsenseVersion) => rel.major === v.major && rel.minor === v.minor;
+  if (isSshOnlyTool(tool)) return 'SSH';
+  const minRaw = TOOL_MIN_VERSIONS[tool];
+  const plugin = TOOL_PLUGINS[tool];
+  if (minRaw) {
+    const min = parseOpnsenseVersion(minRaw)!;
+    if (compareOpnsenseVersions(min, { ...rel, patch: 0 }) > 0) {
+      if (series(min)) return `${minRaw}+`;
+      return plugin ? 'plugin' : '-';
+    }
+  } else if (plugin) {
+    return 'plugin';
+  }
+  const fallback = (table: Readonly<Record<string, string>>, label: string): string | null => {
+    const raw = table[tool];
+    if (!raw) return null;
+    const from = parseOpnsenseVersion(raw)!;
+    if (compareOpnsenseVersions(from, { ...rel, patch: 0 }) <= 0) return null;
+    return series(from) ? `${label} < ${raw}` : label;
+  };
+  return fallback(TOOL_SSH_BEFORE, 'SSH') ?? fallback(TOOL_PARTLY_SSH_BEFORE, 'API+SSH')
+    ?? fallback(TOOL_CONFIG_READ_BEFORE, 'config') ?? 'API';
+}
+
 /**
  * Why `tool` cannot run on `version`, or null if it can.
  *

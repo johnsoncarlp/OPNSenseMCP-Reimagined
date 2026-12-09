@@ -544,6 +544,50 @@ export class SSHExecutor extends EventEmitter {
   /**
    * Check if command is safe to execute
    */
+  /**
+   * Run a fixed interpreter (e.g. /usr/local/bin/php) with `script` on stdin.
+   *
+   * For the server's own helper scripts only, never for tool input, so it
+   * skips the command whitelist. A mutating script honours read-only mode
+   * (refused) and dry-run mode (not sent; stdout starts with "DRY RUN").
+   */
+  async runScript(interpreter: string, script: string, opts: { mutating: boolean; timeout?: number }): Promise<CommandResult> {
+    const base = { command: interpreter, timestamp: new Date().toISOString(), duration: 0 };
+    if (opts.mutating && this.readOnly) {
+      return { ...base, success: false, stdout: '', exitCode: 1,
+        stderr: 'Blocked: read-only mode (OPNSENSE_READ_ONLY=true); nothing was sent.' };
+    }
+    if (opts.mutating && this.dryRun) {
+      return { ...base, success: true, stdout: 'DRY RUN: script was not executed', stderr: '', exitCode: 0 };
+    }
+    this.lastActivity = Date.now();
+    if (!this.isConnected) await this.connect();
+    return new Promise((resolve, reject) => {
+      if (!this.client) { reject(new Error('SSH client not initialized')); return; }
+      const start = Date.now();
+      let stdout = ''; let stderr = ''; let done = false;
+      const timer = setTimeout(() => {
+        done = true;
+        resolve({ ...base, success: false, stdout, stderr: stderr + '\nScript timed out', exitCode: -1,
+          signal: 'TIMEOUT', duration: Date.now() - start });
+      }, opts.timeout || this.config.timeout || 30000);
+      this.client.exec(interpreter, (err, stream) => {
+        if (err) { clearTimeout(timer); reject(err); return; }
+        stream.on('error', (e: Error) => { clearTimeout(timer); if (!done) reject(e); });
+        stream.stderr?.on('error', (e: Error) => { clearTimeout(timer); if (!done) reject(e); });
+        stream.on('data', (d: Buffer) => { stdout += d.toString(); });
+        stream.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });
+        stream.on('close', (code: number, signal?: string) => {
+          clearTimeout(timer);
+          if (done) return;
+          resolve({ ...base, success: code === 0, stdout: stdout.trim(), stderr: stderr.trim(),
+            exitCode: code, signal, duration: Date.now() - start });
+        });
+        stream.end(script);
+      });
+    });
+  }
+
   private isCommandSafe(command: string): boolean {
     // Allow any command that starts with a whitelisted command
     return COMMAND_WHITELIST.some(safe =>

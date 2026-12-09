@@ -2834,7 +2834,7 @@ class OPNSenseMCPServer {
         // NAT Management Tools
         {
           name: 'nat_list_outbound',
-          description: 'List outbound (source) NAT rules, including the ones OPNsense generates automatically (automatic: true). Uses the API on OPNsense 24.1+, SSH before that.',
+          description: 'List outbound (source) NAT rules, including the ones OPNsense generates automatically (automatic: true). Before 26.1 this also lists the rules from Firewall > NAT > Outbound (legacy: true, uuid "#<n>"), read from the config backup API.',
           inputSchema: {
             type: 'object',
             properties: {}
@@ -2852,7 +2852,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_list_port_forwards',
-          description: 'List all port forward rules',
+          description: 'List all port forward rules. API from OPNsense 26.1; before that read from the config backup API (legacy: true, uuid "#<n>").',
           inputSchema: {
             type: 'object',
             properties: {}
@@ -2860,7 +2860,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_get_mode',
-          description: 'Get current NAT mode (automatic, hybrid, manual, disabled)',
+          description: 'Get current outbound NAT mode (automatic, hybrid, manual, disabled). API from 26.1.11, config backup API before.',
           inputSchema: {
             type: 'object',
             properties: {}
@@ -2868,7 +2868,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_set_mode',
-          description: 'Set NAT mode (automatic, hybrid, manual, disabled)',
+          description: 'Set outbound NAT mode (automatic, hybrid, manual, disabled). API from 26.1.11; SSH before.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -2900,7 +2900,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_delete_outbound_rule',
-          description: 'Delete a manual outbound NAT rule by uuid, or by its exact description if that is unique',
+          description: 'Delete a manual outbound NAT rule by uuid, "#<n>" for a legacy rule (before 26.1, needs SSH), or its exact description if that is unique',
           inputSchema: {
             type: 'object',
             properties: {
@@ -2911,7 +2911,7 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_create_port_forward',
-          description: 'Create a port forward rule',
+          description: 'Create a port forward rule. API from OPNsense 26.1; before that over SSH, where a unique description is required.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -2928,11 +2928,11 @@ class OPNSenseMCPServer {
         },
         {
           name: 'nat_delete_port_forward',
-          description: 'Delete a port forward rule',
+          description: 'Delete a port forward rule. API from OPNsense 26.1; SSH before.',
           inputSchema: {
             type: 'object',
             properties: {
-              uuid: { type: 'string', description: 'Port forward UUID to delete' }
+              uuid: { type: 'string', description: 'Port forward uuid, "#<n>" from nat_list_port_forwards before 26.1, or its exact unique description' }
             },
             required: ['uuid']
           }
