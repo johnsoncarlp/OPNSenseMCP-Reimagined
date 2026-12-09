@@ -8,6 +8,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { resourceRegistry } from '../resources/registry.js';
+import { isValidDeploymentName, DEPLOYMENT_NAME_RULE } from '../state/store.js';
 import type { ToolContext, ToolEntry } from './types.js';
 
 export const iacTools: ToolEntry[] = [
@@ -20,7 +21,7 @@ export const iacTools: ToolEntry[] = [
         properties: {
           name: { 
             type: 'string',
-            description: 'Deployment name'
+            description: 'Deployment name: 1-64 letters, digits, ".", "_" or "-"'
           },
           resources: { 
             type: 'array',
@@ -116,6 +117,13 @@ export async function handleIaCTool(ctx: ToolContext, name: string, args: any): 
       ErrorCode.InternalError,
       'IaC components not initialized'
     );
+  }
+
+  // Deployment names become state file names: refuse anything but a plain name.
+  // (iac_apply_deployment uses the name of a plan, checked when it was planned.)
+  const deployment = name === 'iac_destroy_deployment' ? args?.deploymentId : args?.name;
+  if ((name === 'iac_plan_deployment' || name === 'iac_destroy_deployment') && !isValidDeploymentName(deployment)) {
+    throw new McpError(ErrorCode.InvalidParams, `Invalid deployment name ${JSON.stringify(deployment)}. ${DEPLOYMENT_NAME_RULE}`);
   }
 
   switch (name) {

@@ -3438,7 +3438,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Deployment name"
+            "description": "Deployment name: 1-64 letters, digits, \".\", \"_\" or \"-\""
           },
           "resources": {
             "type": "array",
@@ -5911,13 +5911,13 @@
         "error": "MCP error -32600: MCP error -32600: id parameter is required"
       },
       "iac_plan_deployment": {
-        "error": "MCP error -32603: Cannot read properties of undefined (reading 'map')"
+        "error": "MCP error -32602: MCP error -32602: Invalid deployment name undefined. Deployment names are 1-64 letters, digits, \".\", \"_\" or \"-\", and do not start with a dot."
       },
       "iac_apply_deployment": {
         "error": "MCP error -32600: MCP error -32600: Plan not found: undefined"
       },
       "iac_destroy_deployment": {
-        "error": "MCP error -32600: MCP error -32600: Deployment not found: undefined"
+        "error": "MCP error -32602: MCP error -32602: Invalid deployment name undefined. Deployment names are 1-64 letters, digits, \".\", \"_\" or \"-\", and do not start with a dot."
       },
       "iac_list_resource_types": {
         "isError": false,
