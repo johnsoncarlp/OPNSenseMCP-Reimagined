@@ -20,8 +20,6 @@ updates:
       time: "09:00"
       timezone: "America/Chicago"
     open-pull-requests-limit: 10
-    reviewers:
-      - "vespo92"
     labels:
       - "dependencies"
       - "bun"
