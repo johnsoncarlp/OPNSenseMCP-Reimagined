@@ -47,6 +47,32 @@ const neg = (not: unknown, v: unknown) => `${String(not) === '1' ? '!' : ''}${v 
 export class RuleOrderResource {
   constructor(private client: OPNSenseAPIClient) {}
 
+  /**
+   * From 25.1.5 until 26.1.1, search_rule without an `interface` returns only
+   * floating and multi-interface rules. Find the stored rules it left out
+   * (filter/get has them all) and fetch their interfaces one by one.
+   */
+  private async completeRows(rows: any[]): Promise<any[]> {
+    const key = (r: any) => String(r.uuid ?? `${r.sort_order}|${r.description}`);
+    const have = new Set(rows.map(key));
+    let stored: Record<string, any> = {};
+    try { stored = (await this.client.get('/firewall/filter/get'))?.filter?.rules?.rule ?? {}; } catch { return rows; }
+    const missing = new Set<string>();
+    for (const [uuid, r] of Object.entries<any>(stored)) {
+      if (have.has(uuid)) continue;
+      const ifs = r?.interface && typeof r.interface === 'object'
+        ? Object.keys(r.interface).filter(k => Number(r.interface[k]?.selected) === 1)
+        : String(r?.interface ?? '').split(',').filter(Boolean);
+      if (ifs.length === 1) missing.add(ifs[0]);
+    }
+    const out = [...rows];
+    for (const iface of missing) {
+      const res: any = await this.client.post('/firewall/filter/search_rule', { current: 1, rowCount: -1, interface: iface });
+      for (const r of res?.rows ?? []) if (!have.has(key(r))) { have.add(key(r)); out.push(r); }
+    }
+    return out;
+  }
+
   async list(opts: { interface?: string; unusedOnly?: boolean; includeAutomatic?: boolean } = {}): Promise<{
     rules: OrderedRule[]; note: string;
   }> {
@@ -55,7 +81,8 @@ export class RuleOrderResource {
       this.client.get('/firewall/filter_util/rule_stats').catch(() => ({ stats: {} })),
     ]);
     const stats = statsRes?.stats ?? {};
-    const rows = [...(rulesRes?.rows ?? [])].sort((a, b) =>
+    const rows = await this.completeRows(rulesRes?.rows ?? []);
+    rows.sort((a, b) =>
       String(a.sort_order ?? '').localeCompare(String(b.sort_order ?? ''), 'en', { numeric: true }));
 
     let rules: OrderedRule[] = rows.map((r: any, i: number) => {

@@ -38,6 +38,23 @@ describe('RuleOrderResource', () => {
   });
 });
 
+describe('RuleOrderResource on 25.1.5 - 26.1.0', () => {
+  it('fetches the single-interface rules that search_rule without an interface leaves out', async () => {
+    const floating = { uuid: 'float', sort_order: '200000.0000001', enabled: '1', description: 'floating' };
+    const wanRule = { uuid: 'wan-rule', sort_order: '400000.0000001', enabled: '1', description: 'on wan' };
+    const post = jest.fn(async (_p: string, body: any) => ({ rows: body.interface === 'wan' ? [wanRule, floating] : [floating] }));
+    const get = jest.fn(async (p: string) => p === '/firewall/filter/get'
+      ? { filter: { rules: { rule: {
+          float: { interface: { wan: { selected: 1 }, lan: { selected: 1 } } },
+          'wan-rule': { interface: { wan: { value: 'WAN', selected: 1 }, lan: { value: 'LAN', selected: 0 } } },
+        } } } }
+      : { stats: {} });
+    const { rules } = await new RuleOrderResource({ post, get } as any).list();
+    expect(rules.map(r => r.uuid)).toEqual(['float', 'wan-rule']);
+    expect(post.mock.calls.filter(([, b]: any) => b.interface === 'wan')).toHaveLength(1);
+  });
+});
+
 describe('StatusResource', () => {
   it('pings, reads the job, then stops and removes it', async () => {
     const post = jest.fn(async (path: string) => {
