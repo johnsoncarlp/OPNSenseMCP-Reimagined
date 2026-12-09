@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Firewall aliases (Firewall: Aliases) via the MVC alias API.
 import { OPNSenseAPIClient } from '../../api/client.js';
 

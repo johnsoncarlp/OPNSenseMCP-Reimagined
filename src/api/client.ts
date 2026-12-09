@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 // Consolidated OPNsense API Client with enhanced error handling and full functionality
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import https from 'https';

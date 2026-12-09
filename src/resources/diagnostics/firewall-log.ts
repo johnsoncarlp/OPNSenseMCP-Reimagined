@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Firewall live log and pf state table (Firewall: Log Files: Live View,
 // Firewall: Diagnostics: States). Read-only.
 import { OPNSenseAPIClient } from '../../api/client.js';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 /**
  * The support policy and per-release matrix (README, docs/TOOLS.md) come from
  * the tables in src/utils/opnsense-version.ts; these pin how they read.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 /**
  * OPNsense version parsing and per-tool minimum-version gating.
  *

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+# Copyright (c) 2026 Carl Johnson
+
 name: Release
 
 # Push a tag vX.Y.Z to publish a GitHub release with the built package attached.

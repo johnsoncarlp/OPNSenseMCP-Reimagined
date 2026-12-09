@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 // OPNsense configuration backups.
 //
 // Two kinds, kept apart because only one of them can be restored over the API:

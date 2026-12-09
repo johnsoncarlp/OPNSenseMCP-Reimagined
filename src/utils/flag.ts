@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 /**
  * A yes/no tool argument as OPNsense's "1"/"0". Models send booleans as
  * often as the "1"/"0" strings the schemas ask for, so accept true/false,

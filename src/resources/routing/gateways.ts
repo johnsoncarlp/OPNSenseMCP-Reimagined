@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Gateways, gateway groups and the routing table over the OPNsense API.
 //   gateways (routing/settings)          24.1+
 //   gateway groups (routing/group_settings) 26.7+

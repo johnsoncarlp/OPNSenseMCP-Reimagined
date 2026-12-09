@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Firewall interface groups (Firewall: Groups). Read-only.
 //
 // Groups matter when reading rules: a rule on a single group is evaluated in

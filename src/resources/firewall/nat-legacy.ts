@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // NAT on releases whose NAT lives outside the MVC API (OPNsense before 26.1 for
 // port forwards and GUI outbound rules, before 26.1.11 for the outbound NAT mode).
 //

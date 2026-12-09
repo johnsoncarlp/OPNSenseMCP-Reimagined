@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // MCP prompts: general workflows that tell the agent which tools to combine.
 // They describe a method, not a particular network: every address and
 // interface comes from the arguments or from what the tools report.

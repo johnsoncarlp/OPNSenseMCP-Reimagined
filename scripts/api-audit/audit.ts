@@ -1,4 +1,6 @@
 #!/usr/bin/env -S npx tsx
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
 /**
  * OPNsense API audit: which endpoints does this server call, and which
  * OPNsense releases actually serve them?

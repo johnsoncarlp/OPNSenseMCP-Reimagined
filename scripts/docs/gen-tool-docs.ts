@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Generates docs/TOOLS.md from the tool definitions in src/index.ts and the
 // gate tables in src/utils/opnsense-version.ts, so the reference cannot drift.
 //   npm run docs:tools          rewrite docs/TOOLS.md

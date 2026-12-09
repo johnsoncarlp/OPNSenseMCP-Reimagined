@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Jest, ESM + TypeScript. Tests are transpiled by ts-jest (no type check;
 // `npm run build` type-checks src). Run through `npm test`, which sets
 // NODE_OPTIONS=--experimental-vm-modules for Jest's ESM support.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Read-mostly status and diagnostics over the OPNsense API:
 // gateways, firmware, ping, traceroute and firewall state clearing.
 import { OPNSenseAPIClient } from '../../api/client.js';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 import { describe, it, expect, jest } from '@jest/globals';
 import InterfaceConfigResource from '../../src/resources/network/interfaces.js';
 

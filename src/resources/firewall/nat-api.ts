@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // NAT over the OPNsense MVC API.
 //
 //   source_nat   outbound NAT (OPNsense 24.1+; mode readable/settable from 26.7)

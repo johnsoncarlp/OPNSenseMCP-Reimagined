@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Basic contract for every tool the server advertises, read from a real
 // server over MCP (no firewall needed: without credentials it still lists
 // every tool). Cheap, and catches what breaks silently in an MCP server:

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+
 import { OPNSenseAPIClient } from '../../../api/client.js';
 
 /**

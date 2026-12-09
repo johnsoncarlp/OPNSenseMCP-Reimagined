@@ -33,6 +33,9 @@ Pull requests for new tools are welcome. A good tool:
 
 ## Code Style
 
+- Start every new source file with the license header:
+  `// SPDX-License-Identifier: MIT` and a `// Copyright (c) <year> <you>` line.
+  When you change an existing file, add your copyright line under the others.
 - Use TypeScript for all new code
 - Follow the existing patterns in the codebase
 - Add JSDoc comments for public APIs

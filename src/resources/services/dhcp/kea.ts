@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Kea DHCPv4 subnets and host reservations (Services: Kea DHCP: Kea DHCPv4).
 //
 // OPNsense 25.x dropped ISC dhcpd; Kea is one of its replacements. Leases are

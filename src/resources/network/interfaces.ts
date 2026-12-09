@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 // Interface Configuration Resource Implementation
 // Manages OPNsense network interface settings including VLAN routing configuration
 import { OPNSenseAPIClient } from '../../api/client.js';

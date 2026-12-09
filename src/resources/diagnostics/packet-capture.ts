@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Packet capture over the OPNsense API (diagnostics/packet_capture, 22.7.7+).
 // Settings live in memory and the capture in /tmp on the firewall; nothing
 // in the firewall configuration changes.

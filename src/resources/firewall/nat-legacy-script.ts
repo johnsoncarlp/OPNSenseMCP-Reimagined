@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // PHP run on the firewall over SSH for NAT edits on releases without a NAT API
 // (port forwards before 26.1, legacy outbound rules and the NAT mode before 26.1.11).
 // Kept free of ${ and backticks so it can live in a String.raw template.

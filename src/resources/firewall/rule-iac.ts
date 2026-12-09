@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 /**
  * Firewall Rule IaC Resource
  * Declarative firewall rule management for Infrastructure as Code

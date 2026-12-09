@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // WireGuard (core since OPNsense 24.1; the os-wireguard plugin before that).
 // Read-only: instances ("servers"), peers ("clients") and live handshakes.
 import { OPNSenseAPIClient } from '../../../api/client.js';

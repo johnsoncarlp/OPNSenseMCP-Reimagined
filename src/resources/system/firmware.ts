@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Firmware updates and ZFS boot-environment snapshots over the API.
 //   core/firmware check/update 21.1.3+, upgradestatus 19.7+
 //   core/snapshots 24.7.3+ (ZFS installs only)

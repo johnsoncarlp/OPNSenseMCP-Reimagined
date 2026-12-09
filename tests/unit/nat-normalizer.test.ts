@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 /**
  * NAT on releases that keep it in config.xml (port forwards and GUI outbound
  * rules before 26.1, the outbound mode before 26.1.11): parsing, the SSH helper

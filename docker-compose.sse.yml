@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+# Copyright (c) 2026 Carl Johnson
+
 # Run the server over HTTP (SSE at /sse, Streamable HTTP at /mcp) in a container.
 #   OPNSENSE_HOST=... OPNSENSE_API_KEY=... OPNSENSE_API_SECRET=... docker compose -f docker-compose.sse.yml up
 # The HTTP transports have no authentication: the port is published on localhost only.

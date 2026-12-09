@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 // SSH Executor Resource for OPNsense
 // Provides direct SSH access to OPNsense for CLI command execution
 // This enables full automation of all OPNsense settings including those not available via API

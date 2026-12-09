@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // How "this endpoint does not exist" is recognised across OPNsense releases.
 import { describe, it, expect } from '@jest/globals';
 import { isMissingEndpoint } from '../../src/api/client.js';

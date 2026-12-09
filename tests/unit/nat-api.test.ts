@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 import { describe, it, expect, jest } from '@jest/globals';
 import { NatApiResource } from '../../src/resources/firewall/nat-api.js';
 import { NATResource } from '../../src/resources/firewall/nat.js';

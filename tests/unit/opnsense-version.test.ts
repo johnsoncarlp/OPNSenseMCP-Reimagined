@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 import { describe, it, expect } from '@jest/globals';
 import {
   parseOpnsenseVersion,

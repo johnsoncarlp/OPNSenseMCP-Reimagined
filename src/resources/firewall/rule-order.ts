@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // The order OPNsense evaluates filter rules in, with pf hit counters.
 //
 // pf runs rules top to bottom and the first "quick" match wins. OPNsense

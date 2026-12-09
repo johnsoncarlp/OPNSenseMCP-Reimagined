@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
 // Unbound DNSBL policies and their allowlists (unbound/settings/*_dnsbl,
 // 25.7.8+), and reloading the blocklists (unbound/service/dnsbl).
 import { OPNSenseAPIClient } from '../../../api/client.js';

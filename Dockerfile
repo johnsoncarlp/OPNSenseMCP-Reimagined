@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+# Copyright (c) 2026 Carl Johnson
+
 # OPNsense MCP server over HTTP (SSE at /sse, Streamable HTTP at /mcp).
 # Builds the same package a GitHub release ships, then installs it on a clean image.
 

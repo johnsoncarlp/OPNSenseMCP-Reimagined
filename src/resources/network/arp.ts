@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 // ARP Table Management Resource
 import { OPNSenseAPIClient } from '../../api/client.js';
 import { logger } from '../../utils/logger.js';

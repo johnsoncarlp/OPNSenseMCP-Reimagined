@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '../utils/logger.js';
 import { JSONPath } from 'jsonpath-plus';

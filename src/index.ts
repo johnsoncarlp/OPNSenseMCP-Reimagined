@@ -1,6 +1,9 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
 
-// OPNsense MCP Server - Phase 3 Implementation with Dual Transport Support
+// OPNsense MCP server: tool definitions and handlers, over stdio, SSE or Streamable HTTP.
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
