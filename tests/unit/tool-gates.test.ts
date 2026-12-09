@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-import { describe, it, expect, jest } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 import fs from 'fs';
 import {
   parseOpnsenseVersion as v,
@@ -12,6 +12,8 @@ import {
   TOOL_PLUGINS,
   PLUGIN_PROBES,
 } from '../../src/utils/opnsense-version.js';
+
+import { sshConfigured } from '../../src/resources/ssh/executor.js';
 
 const tables = {
   minVersions: { rules: '24.1', kea: '24.1' },
@@ -71,5 +73,26 @@ describe('flag(): yes/no arguments as OPNsense "1"/"0"', () => {
     expect(flag(undefined, '1')).toBe('1');
     expect(flag('', '0')).toBe('0');
     expect(flag('maybe', '1')).toBe('1');
+  });
+});
+
+describe('SSH gate', () => {
+  it('hides ssh_* tools only when SSH is known to be unconfigured', () => {
+    const ctx = { version: v('26.7'), plugins: {} };
+    expect(toolBlocker('ssh_execute', { ...ctx, ssh: false }, tables)).toMatch(/OPNSENSE_SSH_HOST/);
+    expect(toolBlocker('ssh_execute', { ...ctx, ssh: true }, tables)).toBeNull();
+    expect(toolBlocker('ssh_execute', ctx, tables)).toBeNull();
+    expect(toolBlocker('list_vlans', { ...ctx, ssh: false }, tables)).toBeNull();
+    expect(filterTools([{ name: 'ssh_execute' }, { name: 'list_vlans' }], { ...ctx, ssh: false }, tables).map(t => t.name))
+      .toEqual(['list_vlans']);
+  });
+
+  it('needs OPNSENSE_SSH_HOST and a key or password; OPNSENSE_HOST alone is not enough', () => {
+    expect(sshConfigured({})).toBe(false);
+    expect(sshConfigured({ OPNSENSE_HOST: 'https://192.0.2.1' })).toBe(false);
+    expect(sshConfigured({ OPNSENSE_SSH_HOST: '192.0.2.1' })).toBe(false);
+    expect(sshConfigured({ OPNSENSE_SSH_KEY_PATH: '/keys/fw' })).toBe(false);
+    expect(sshConfigured({ OPNSENSE_SSH_HOST: '192.0.2.1', OPNSENSE_SSH_KEY_PATH: '/keys/fw' })).toBe(true);
+    expect(sshConfigured({ OPNSENSE_SSH_HOST: '192.0.2.1', OPNSENSE_SSH_PASSWORD: 'x' })).toBe(true);
   });
 });
