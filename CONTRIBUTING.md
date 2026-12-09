@@ -49,6 +49,14 @@ A pull request does one thing and resolves one issue.
 - The PR title follows the same format, because it becomes the commit message
   on `main`.
 
+### Dependencies
+
+New package releases are a common way in for supply-chain attacks, and most bad releases are found and pulled within days. So:
+
+- **Wait 7 days.** `bunfig.toml` makes `bun install` and `bun add` refuse versions published less than 7 days ago, and Dependabot waits as long before proposing one. For an urgent security fix, override once with `bun install --minimum-release-age=0` and say why in the PR.
+- **Check an update before merging it:** the lockfile adds no unexpected packages, the new versions have npm provenance (`npm audit signatures`) and no install scripts, and nothing surprising was added to the published files.
+- **Prefer Node's built-in modules** to adding a package.
+
 ### Releases
 
 - [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Breaking
