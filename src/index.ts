@@ -5419,9 +5419,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Firewall reloaded successfully via SSH` :
-                  `❌ Failed to reload firewall: ${result.stderr}`
+                text: result.dryRun
+                  ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
+                  : result.success
+                    ? `✅ Firewall reloaded successfully via SSH`
+                    : `❌ Failed to reload firewall: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -5489,9 +5491,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Configuration backed up successfully:\n${result.stdout}` :
-                  `❌ Backup failed: ${result.stderr}`
+                text: result.dryRun
+                  ? result.stdout
+                  : result.success
+                    ? `✅ Configuration backed up successfully:\n${result.stdout}`
+                    : `❌ Backup failed: ${result.stderr}`
               }]
             };
           } catch (error: any) {

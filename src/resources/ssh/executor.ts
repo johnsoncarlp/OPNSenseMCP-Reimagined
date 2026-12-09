@@ -36,6 +36,8 @@ export interface CommandResult {
   duration: number;
   command: string;
   timestamp: string;
+  /** Set when dry-run mode simulated the command instead of sending it. */
+  dryRun?: boolean;
 }
 
 export interface BatchCommandResult {
@@ -328,7 +330,8 @@ export class SSHExecutor extends EventEmitter {
         exitCode: 0,
         duration: 0,
         command: fullCommand,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        dryRun: true
       };
     }
 
@@ -496,7 +499,7 @@ export class SSHExecutor extends EventEmitter {
         stderr: 'Blocked: read-only mode (OPNSENSE_READ_ONLY=true); nothing was sent.' };
     }
     if (opts.mutating && this.dryRun) {
-      return { ...base, success: true, stdout: 'DRY RUN: script was not executed', stderr: '', exitCode: 0 };
+      return { ...base, success: true, stdout: 'DRY RUN: script was not executed', stderr: '', exitCode: 0, dryRun: true };
     }
     this.lastActivity = Date.now();
     if (!this.isConnected) await this.connect();
@@ -606,7 +609,22 @@ export class SSHExecutor extends EventEmitter {
   async backupConfig(backupName?: string): Promise<CommandResult> {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = backupName || `config-backup-${timestamp}.xml`;
-    
+
+    // Dry run: the copy is not made, so do not report (or list) a backup.
+    if (this.dryRun && !this.readOnly) {
+      logger.warn(`[SSH Dry Run] Would back up /conf/config.xml to /conf/backup/${filename}`);
+      return {
+        success: true,
+        stdout: `DRY RUN: no backup was made. Would have copied /conf/config.xml to /conf/backup/${filename}`,
+        stderr: '',
+        exitCode: 0,
+        duration: 0,
+        command: 'backup_config',
+        timestamp: new Date().toISOString(),
+        dryRun: true
+      };
+    }
+
     const commands = [
       `cp /conf/config.xml /conf/backup/${filename}`,
       `ls -la /conf/backup/${filename}`
