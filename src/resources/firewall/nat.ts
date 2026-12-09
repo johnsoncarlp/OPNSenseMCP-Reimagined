@@ -161,7 +161,7 @@ export class NATResource {
    * from the config backup.
    */
   private async hiddenOutbound(): Promise<ModelOutbound[]> {
-    let mode: string | null = null;
+    let mode: string | null;
     try { mode = await this.api.getMode(); } catch { return []; }
     if (mode !== 'automatic' && mode !== 'disabled') return [];
     try {

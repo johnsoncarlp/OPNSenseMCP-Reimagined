@@ -227,7 +227,9 @@ export class MacroAnalyzer {
       const parsed = JSON.parse(value);
       if (Array.isArray(parsed)) return 'array';
       if (typeof parsed === 'object') return 'object';
-    } catch {}
+    } catch {
+      // not JSON: a plain string
+    }
     return 'string';
   }
   

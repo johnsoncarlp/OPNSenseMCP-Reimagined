@@ -223,14 +223,16 @@ import { OPNSenseAPIClient } from './api/client.js';`;
       case 'GET':
         code += `this.client.get('${pathWithParams}')`;
         break;
-      case 'POST':
+      case 'POST': {
         const payload = this.generatePayload(call.payload, parameters);
         code += `this.client.post('${pathWithParams}', ${payload})`;
         break;
-      case 'PUT':
+      }
+      case 'PUT': {
         const putPayload = this.generatePayload(call.payload, parameters);
         code += `this.client.put('${pathWithParams}', ${putPayload})`;
         break;
+      }
       case 'DELETE':
         code += `this.client.delete('${pathWithParams}')`;
         break;
