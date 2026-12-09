@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: Firewall log and states.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolEntry } from './types.js';
+
+export const firewallLogTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'get_firewall_log',
+      description: 'Read the live firewall (filter) log, newest first, to see what was passed or blocked and by which rule. ' +
+        'The log is a small ring buffer (often only minutes on a busy firewall). Filters are applied after reading `limit` lines.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          limit: { type: 'number', description: 'Log lines to scan, newest first (default 500, max 5000)' },
+          action: { type: 'string', enum: ['pass', 'block', 'reject'], description: 'Only this action' },
+          interface: { type: 'string', description: 'Interface device (vlan0.200) or description (IoT), case-insensitive' },
+          host: { type: 'string', description: 'IP that is either source or destination' },
+          src: { type: 'string', description: 'Exact source IP' },
+          dst: { type: 'string', description: 'Exact destination IP' },
+          port: { type: 'string', description: 'Source or destination port' },
+          rule: { type: 'string', description: 'Substring of the matching rule description, e.g. "Default deny"' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const result = await ctx.firewallLogResource!.getLog((args || {}) as any);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(result, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'list_firewall_states',
+      description: 'List live pf states (active connections) tracked by the firewall, optionally filtered by text or by the rule that created them',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Free-text filter: address, port or protocol' },
+          ruleId: { type: 'string', description: 'Only states created by this rule (its uuid)' },
+          limit: { type: 'number', description: 'Max rows (default 100)' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const result = await ctx.firewallLogResource!.queryStates((args || {}) as any);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(result, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'clear_firewall_states',
+      description: 'Drop existing firewall states (connections) matching an address/network or created by one rule, so they are re-evaluated against the current rules. Needs a filter or ruleId; never drops everything.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          filter: { type: 'string', description: 'Address or network whose states to drop' },
+          ruleId: { type: 'string', description: 'pf rule id (as get_firewall_log reports it) whose states to drop' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      try {
+        const res = await ctx.statusResource!.killStates({
+          filter: args?.filter as string | undefined,
+          ruleId: args?.ruleId as string | undefined,
+        });
+        return { content: [{ type: 'text', text: res.dryRun
+          ? ctx.writeDone('Dropped the matching firewall states')
+          : `Dropped ${res.dropped ?? 'the matching'} firewall state(s).` }] };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InternalError, `clear_firewall_states failed: ${error.message}`);
+      }
+    },
+  },
+];

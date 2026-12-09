@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Carl Johnson
 
 import { describe, it, expect } from '@jest/globals';
-import fs from 'fs';
 import {
   parseOpnsenseVersion as v,
   toolBlocker,
@@ -14,6 +13,7 @@ import {
 } from '../../src/utils/opnsense-version.js';
 
 import { sshConfigured } from '../../src/resources/ssh/executor.js';
+import { TOOLS } from '../../src/tools/index.js';
 
 const tables = {
   minVersions: { rules: '24.1', kea: '24.1' },
@@ -50,8 +50,7 @@ describe('toolBlocker with plugins', () => {
 });
 
 describe('gate tables', () => {
-  const index = fs.readFileSync('src/index.ts', 'utf8');
-  const tools = new Set([...index.matchAll(/name: '(\w+)',\n\s+description/g)].map(m => m[1]));
+  const tools = new Set(TOOLS.map(t => t.definition.name));
 
   it('only name tools that exist', () => {
     const unknown = [...Object.keys(TOOL_MIN_VERSIONS), ...Object.keys(TOOL_PLUGINS)].filter(t => !tools.has(t));

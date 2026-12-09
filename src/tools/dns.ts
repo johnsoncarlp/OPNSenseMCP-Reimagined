@@ -1,0 +1,571 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: DNS blocklist (Unbound) and DNSBL subscriptions and allowlist.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { resourceToolsHandler } from './shared.js';
+import type { ToolEntry } from './types.js';
+
+export const dnsTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'list_dnsbl_policies',
+      description: "Unbound DNS blocklist policies with their allowlist, blocklist and source networks",
+      inputSchema: {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    handler: resourceToolsHandler,
+  },
+  {
+    definition: {
+      name: 'update_dnsbl_allowlist',
+      description: "Add or remove allowlist entries on a DNS blocklist policy, then reload the blocklists (takes ~30 s). Domains cover the domain and its subdomains.",
+      inputSchema: {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "description": "Policy description or uuid (optional when there is only one)"
+          },
+          "addDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains to allow, e.g. example.com"
+          },
+          "removeDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains to stop allowing"
+          },
+          "addPatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Raw regular expressions to add"
+          },
+          "removePatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Raw regular expressions to remove"
+          }
+        }
+      }
+    },
+    handler: resourceToolsHandler,
+  },
+  {
+    definition: {
+      name: 'list_dns_blocklist',
+      description: 'List all DNS blocklist entries',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const blocklist = await ctx.dnsBlocklistResource!.list();
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(blocklist, null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to list DNS blocklist: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'block_domain',
+      description: 'Add a domain to the DNS blocklist',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          domain: { 
+            type: 'string', 
+            description: 'Domain to block (e.g., pornhub.com)' 
+          },
+          description: {
+            type: 'string',
+            description: 'Optional description for the block'
+          }
+        },
+        required: ['domain']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.domain) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'domain parameter is required'
+        );
+      }
+
+      try {
+        const result = await ctx.dnsBlocklistResource!.blockDomain(
+          args.domain as string,
+          args.description as string
+        );
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully blocked domain ${args.domain} with UUID: ${result.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'unblock_domain',
+      description: 'Remove a domain from the DNS blocklist',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          domain: { 
+            type: 'string', 
+            description: 'Domain to unblock' 
+          }
+        },
+        required: ['domain']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.domain) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'domain parameter is required'
+        );
+      }
+
+      try {
+        await ctx.dnsBlocklistResource!.unblockDomain(args.domain as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully unblocked domain ${args.domain}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'block_multiple_domains',
+      description: 'Block multiple domains at once',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          domains: { 
+            type: 'array',
+            items: { type: 'string' },
+            description: 'List of domains to block' 
+          },
+          description: {
+            type: 'string',
+            description: 'Optional description for the blocks'
+          }
+        },
+        required: ['domains']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.domains || !Array.isArray(args.domains)) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'domains array parameter is required'
+        );
+      }
+
+      try {
+        const result = await ctx.dnsBlocklistResource!.blockMultipleDomains(
+          args.domains as string[],
+          args.description as string
+        );
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Blocked ${result.blocked.length} domains successfully.\n` +
+                  (result.failed.length > 0 ? `Failed to block: ${result.failed.join(', ')}` : '')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'apply_blocklist_category',
+      description: 'Apply a predefined category of domain blocks',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          category: { 
+            type: 'string',
+            enum: ['adult', 'malware', 'ads', 'social'],
+            description: 'Category of domains to block' 
+          }
+        },
+        required: ['category']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.category) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'category parameter is required'
+        );
+      }
+
+      try {
+        const result = await ctx.dnsBlocklistResource!.applyBlocklistCategory(
+          args.category as 'adult' | 'malware' | 'ads' | 'social'
+        );
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Applied ${args.category} blocklist category.\n` +
+                  `Blocked ${result.blocked.length} domains successfully.\n` +
+                  (result.failed.length > 0 ? `Failed to block: ${result.failed.join(', ')}` : '')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'search_dns_blocklist',
+      description: 'Search DNS blocklist entries',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pattern: { 
+            type: 'string', 
+            description: 'Pattern to search for in domains or descriptions' 
+          }
+        },
+        required: ['pattern']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.pattern) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'pattern parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.dnsBlocklistResource!.searchBlocklist(args.pattern as string);
+        const totalResults = results.subscriptions.length + results.manualBlocks.length;
+
+        if (totalResults === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No blocklist entries found matching pattern "${args.pattern}"`
+            }]
+          };
+        }
+
+        const lines: string[] = [];
+        if (results.subscriptions.length > 0) {
+          lines.push('DNSBL Subscriptions:');
+          for (const sub of results.subscriptions) {
+            lines.push(`• ${sub.selectedLists.join(', ')} ${sub.enabled ? '(enabled)' : '(disabled)'}` +
+              (sub.description ? ` - ${sub.description}` : ''));
+          }
+        }
+        if (results.manualBlocks.length > 0) {
+          if (lines.length > 0) lines.push('');
+          lines.push('Manual Blocks:');
+          for (const entry of results.manualBlocks) {
+            lines.push(`• ${entry.host} ${entry.enabled ? '(enabled)' : '(disabled)'}` +
+              (entry.description ? ` - ${entry.description}` : ''));
+          }
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${totalResults} blocklist entries:\n\n${lines.join('\n')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search blocklist: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'toggle_blocklist_entry',
+      description: 'Enable/disable a DNS blocklist entry',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { 
+            type: 'string', 
+            description: 'UUID of the blocklist entry' 
+          }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.uuid) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'uuid parameter is required'
+        );
+      }
+
+      try {
+        await ctx.dnsBlocklistResource!.toggleBlocklistEntry(args.uuid as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully toggled blocklist entry ${args.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'list_available_dnsbl',
+      description: 'List all available DNSBL subscription lists (e.g. OISD, Hagezi, Abuse.ch)',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args, name) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const available = await ctx.dnsBlocklistResource!.getAvailableDnsblLists();
+        const lines = Object.entries(available)
+          .map(([key, name]) => `  ${key}: ${name}`);
+        return {
+          content: [{
+            type: 'text',
+            text: `Available DNSBL lists (${lines.length}):\n\n${lines.join('\n')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to list available DNSBL lists: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'add_dnsbl_subscription',
+      description: 'Add a DNSBL subscription list (e.g. OISD, Hagezi, Abuse.ch ThreatFox)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          list_key: {
+            type: 'string',
+            description: 'The list key to add (e.g. "atf", "oisd1", "hgz003"). Use list_available_dnsbl to see valid keys.'
+          },
+          target_uuid: {
+            type: 'string',
+            description: 'Optional UUID of existing DNSBL entry to add the list to. If omitted, creates a new entry.'
+          }
+        },
+        required: ['list_key']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args?.list_key) {
+        throw new McpError(ErrorCode.InvalidRequest, 'list_key parameter is required');
+      }
+
+      try {
+        const result = await ctx.dnsBlocklistResource!.addDnsblSubscription(
+          args.list_key as string,
+          args.target_uuid as string | undefined
+        );
+        return {
+          content: [{
+            type: 'text',
+            text: `Added DNSBL subscription to entry ${result.uuid}.\nActive lists: ${result.selectedLists.join(', ')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'remove_dnsbl_subscription',
+      description: 'Remove a DNSBL subscription list. Deletes the entry if no lists remain.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          list_key: {
+            type: 'string',
+            description: 'The list key to remove (e.g. "atf", "oisd1")'
+          },
+          target_uuid: {
+            type: 'string',
+            description: 'UUID of the DNSBL entry to remove the list from'
+          }
+        },
+        required: ['list_key', 'target_uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args?.list_key || !args?.target_uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'list_key and target_uuid parameters are required');
+      }
+
+      try {
+        const result = await ctx.dnsBlocklistResource!.removeDnsblSubscription(
+          args.list_key as string,
+          args.target_uuid as string
+        );
+        if (result.deleted) {
+          return {
+            content: [{
+              type: 'text',
+              text: `Removed last list from entry — DNSBL entry deleted.`
+            }]
+          };
+        }
+        return {
+          content: [{
+            type: 'text',
+            text: `Removed list from entry. Remaining: ${result.remainingLists.join(', ')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'update_dnsbl_subscription',
+      description: 'Update a DNSBL subscription entry (change lists, enable/disable, update description)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          target_uuid: {
+            type: 'string',
+            description: 'UUID of the DNSBL entry to update'
+          },
+          list_keys: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Replace all selected lists with these keys'
+          },
+          enabled: {
+            type: 'boolean',
+            description: 'Enable or disable the DNSBL entry'
+          },
+          description: {
+            type: 'string',
+            description: 'Update the description'
+          }
+        },
+        required: ['target_uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args?.target_uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'target_uuid parameter is required');
+      }
+
+      try {
+        const result = await ctx.dnsBlocklistResource!.updateDnsblSubscription(
+          args.target_uuid as string,
+          {
+            listKeys: args.list_keys as string[] | undefined,
+            enabled: args.enabled as boolean | undefined,
+            description: args.description as string | undefined,
+          }
+        );
+        return {
+          content: [{
+            type: 'text',
+            text: `Updated DNSBL entry ${result.uuid}.\nActive lists: ${result.selectedLists.join(', ')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+];

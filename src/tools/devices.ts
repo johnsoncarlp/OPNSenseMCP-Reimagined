@@ -1,0 +1,492 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: Devices: the ARP table and lookups by name, MAC, interface and VLAN.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolEntry } from './types.js';
+
+export const devicesTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'find_device_by_name',
+      description: 'Find devices by hostname pattern in the DHCP leases (ISC, Kea or dnsmasq)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pattern: { 
+            type: 'string', 
+            description: 'Hostname pattern to search (case-insensitive)' 
+          }
+        },
+        required: ['pattern']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.pattern) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'pattern parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.dhcpResource!.findByHostname(args.pattern as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No devices found matching pattern "${args.pattern}"`
+            }]
+          };
+        }
+
+        const formatted = results.map(lease => 
+          ctx.dhcpResource!.formatLease(lease)
+        );
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${results.length} device(s):\n\n${formatted.join('\n')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search devices: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_device_by_mac',
+      description: 'Find device by MAC address',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          mac: { 
+            type: 'string', 
+            description: 'MAC address (with or without colons)' 
+          }
+        },
+        required: ['mac']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.mac) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'mac parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.dhcpResource!.findByMac(args.mac as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No device found with MAC address "${args.mac}"`
+            }]
+          };
+        }
+
+        const formatted = results.map(lease => 
+          ctx.dhcpResource!.formatLease(lease)
+        );
+
+        return {
+          content: [{
+            type: 'text',
+            text: formatted.join('\n')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search by MAC: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'get_devices_by_interface',
+      description: 'Group DHCP-leased devices by network interface',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const byInterface = await ctx.dhcpResource!.getLeasesByInterface();
+
+        let output = 'Devices by Interface:\n\n';
+
+        for (const [iface, devices] of byInterface) {
+          output += `${iface}: ${devices.length} device(s)\n`;
+
+          // Show first few devices per interface
+          const preview = devices.slice(0, 3);
+          for (const device of preview) {
+            const hostname = device.hostname || 'Unknown';
+            output += `  • ${hostname} (${device.address})\n`;
+          }
+
+          if (devices.length > 3) {
+            output += `  ... and ${devices.length - 3} more\n`;
+          }
+
+          output += '\n';
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: output
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to group devices: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'list_arp_entries',
+      description: 'List all ARP table entries',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const entries = await ctx.arpResource!.list();
+
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(entries, null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to list ARP entries: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_arp_by_ip',
+      description: 'Find ARP entries by IP address or subnet',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ipPattern: {
+            type: 'string',
+            description: 'IP address, prefix, or subnet (e.g., "192.168.1", "192.168.1.0/24")'
+          }
+        },
+        required: ['ipPattern']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.ipPattern) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'ipPattern parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.arpResource!.findByIp(args.ipPattern as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No ARP entries found for IP pattern "${args.ipPattern}"`
+            }]
+          };
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${results.length} ARP entries:\n\n` +
+                  results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search ARP by IP: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_arp_by_mac',
+      description: 'Find ARP entries by MAC address',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          macPattern: {
+            type: 'string',
+            description: 'MAC address or partial MAC (with or without colons)'
+          }
+        },
+        required: ['macPattern']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.macPattern) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'macPattern parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.arpResource!.findByMac(args.macPattern as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No ARP entries found for MAC pattern "${args.macPattern}"`
+            }]
+          };
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${results.length} ARP entries:\n\n` +
+                  results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search ARP by MAC: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_arp_by_interface',
+      description: 'Find ARP entries on specific interface',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          interface: {
+            type: 'string',
+            description: 'Interface name (e.g., "igc3_vlan6", "lan")'
+          }
+        },
+        required: ['interface']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.interface) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'interface parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.arpResource!.findByInterface(args.interface as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No ARP entries found on interface "${args.interface}"`
+            }]
+          };
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${results.length} ARP entries on ${args.interface}:\n\n` +
+                  results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search ARP by interface: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_arp_by_hostname',
+      description: 'Find ARP entries by hostname pattern',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          pattern: {
+            type: 'string',
+            description: 'Hostname pattern to search'
+          }
+        },
+        required: ['pattern']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.pattern) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'pattern parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.arpResource!.findByHostname(args.pattern as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No ARP entries found with hostname pattern "${args.pattern}"`
+            }]
+          };
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${results.length} ARP entries:\n\n` +
+                  results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to search ARP by hostname: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'get_arp_stats',
+      description: 'Get ARP table statistics',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const stats = await ctx.arpResource!.getStats();
+
+        return {
+          content: [{
+            type: 'text',
+            text: `ARP Table Statistics:\n\n` +
+                  `Total entries: ${stats.totalEntries}\n` +
+                  `Dynamic entries: ${stats.dynamicEntries}\n` +
+                  `Static entries: ${stats.staticEntries}\n` +
+                  `Interfaces: ${stats.interfaces.join(', ')}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to get ARP stats: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_devices_on_vlan',
+      description: 'Find devices on specific VLAN',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          vlanTag: {
+            type: 'string',
+            description: 'VLAN tag number (e.g., "6" for DMZ)'
+          }
+        },
+        required: ['vlanTag']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.vlanTag) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'vlanTag parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.arpResource!.findOnVlan(args.vlanTag as string);
+
+        if (results.length === 0) {
+          return {
+            content: [{
+              type: 'text',
+              text: `No devices found on VLAN ${args.vlanTag}`
+            }]
+          };
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Found ${results.length} devices on VLAN ${args.vlanTag}:\n\n` +
+                  results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to find devices on VLAN: ${error.message}`
+        );
+      }
+    },
+  },
+];
