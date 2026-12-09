@@ -236,53 +236,62 @@ export class MacroRecorder implements IMacroRecorder {
   }
   
   // Helper methods
+
+  /**
+   * Fill `{{name}}` and `{{$.jsonpath}}` templates in a call. Templates are
+   * replaced inside string values only, so the result is always a valid
+   * call: a string that is exactly one template takes the parameter's own
+   * value (number, boolean, object), and a template inside a longer string
+   * is replaced by the value's text. Keys are never touched, and a template
+   * with no value is left as it is.
+   */
   private substituteParameters(
     call: APICall, 
     parameters: MacroParameter[], 
     values: Record<string, any>
   ): APICall {
-    // Deep clone the call object
-    const substitutedCall = JSON.parse(JSON.stringify(call));
-    
-    // Create a context object that includes all values plus any response data
-    const context = {
-      ...values,
-      $: values  // Allow $ as root context for JSONPath expressions
-    };
-    
-    // Convert call to string for pattern matching
-    const callStr = JSON.stringify(substitutedCall);
-    
-    // Find all template expressions in the call
-    const templateRegex = /\{\{([^}]+)\}\}/g;
-    let modifiedStr = callStr;
-    let match;
-    
-    while ((match = templateRegex.exec(callStr)) !== null) {
-      const expression = match[1].trim();
-      let value;
-      
+    // Allow $ as root context for JSONPath expressions
+    const context = { ...values, $: values };
+    const NOT_FOUND = Symbol('not found');
+
+    const resolve = (expression: string): unknown => {
       if (expression.startsWith('$')) {
-        // JSONPath expression
         try {
           const results = JSONPath({ path: expression, json: context });
-          value = results.length > 0 ? results[0] : match[0]; // Keep original if no match
+          return results.length > 0 ? results[0] : NOT_FOUND;
         } catch (error) {
           logger.warn(`Invalid JSONPath expression: ${expression}`, error);
-          value = match[0]; // Keep original on error
+          return NOT_FOUND;
         }
-      } else {
-        // Simple variable substitution
-        const param = parameters.find(p => p.name === expression);
-        value = values[expression] ?? param?.defaultValue;
       }
-      
-      if (value !== undefined && value !== match[0]) {
-        // Replace the template with the value
-        modifiedStr = modifiedStr.replace(match[0], JSON.stringify(value));
+      const param = parameters.find(p => p.name === expression);
+      const value = values[expression] ?? param?.defaultValue;
+      return value === undefined ? NOT_FOUND : value;
+    };
+
+    const substituteString = (str: string): unknown => {
+      const whole = /^\{\{([^}]+)\}\}$/.exec(str);
+      if (whole) {
+        const value = resolve(whole[1].trim());
+        return value === NOT_FOUND ? str : value;
       }
-    }
-    
-    return JSON.parse(modifiedStr);
+      return str.replace(/\{\{([^}]+)\}\}/g, (template, expression: string) => {
+        const value = resolve(expression.trim());
+        if (value === NOT_FOUND) return template;
+        return typeof value === 'string' ? value : JSON.stringify(value);
+      });
+    };
+
+    const walk = (node: unknown): unknown => {
+      if (typeof node === 'string') return substituteString(node);
+      if (Array.isArray(node)) return node.map(walk);
+      if (node && typeof node === 'object') {
+        return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]));
+      }
+      return node;
+    };
+
+    // Deep clone, then substitute in string leaves.
+    return walk(JSON.parse(JSON.stringify(call))) as APICall;
   }
 }
