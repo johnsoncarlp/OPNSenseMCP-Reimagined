@@ -6875,7 +6875,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       const port = transportOptions.port || 3000;
       logger.info(`OPNsense MCP server running on ${transportType} (port: ${port})`);
       if (transportType === 'streamable-http') {
-        logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '0.0.0.0'}:${port}/mcp`);
+        logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '127.0.0.1'}:${port}/mcp`);
       }
       logger.info('Waiting for client connections...');
     }
