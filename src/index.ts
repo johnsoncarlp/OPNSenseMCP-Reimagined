@@ -83,7 +83,7 @@ import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
 import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
 import InterfaceConfigResource from './resources/network/interfaces.js';
-import SSHExecutor from './resources/ssh/executor.js';
+import SSHExecutor, { sshConfigured } from './resources/ssh/executor.js';
 import { MonitResource } from './resources/services/monitoring/monit.js';
 import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
 import { AcmeClientResource } from './resources/services/acme/client.js';
@@ -324,7 +324,8 @@ class OPNSenseMCPServer {
 
     // SSH settings come from the OPNSENSE_SSH_* environment only and
     // `configure` does not change them, so one executor serves every client.
-    this.sshExecutor ??= new SSHExecutor();
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)
@@ -2944,8 +2945,9 @@ class OPNSenseMCPServer {
         ? allTools.filter(t => !WRITE_TOOL_NAMES.has(t.name))
         : allTools;
 
-      // Hide tools whose API the connected firewall's release doesn't have.
-      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates });
+      // Hide tools whose API the connected firewall's release doesn't have,
+      // and the ssh_* tools when SSH is not configured.
+      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() });
 
       return { tools };
     });
@@ -3262,7 +3264,7 @@ class OPNSenseMCPServer {
       }
 
       // Same check at call time, for clients holding a stale tool list.
-      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates });
+      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() });
       if (versionBlocker) {
         throw new McpError(ErrorCode.InvalidRequest, versionBlocker);
       }

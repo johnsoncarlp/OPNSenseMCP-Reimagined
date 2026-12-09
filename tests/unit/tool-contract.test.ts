@@ -28,6 +28,7 @@ const WRITE_NAME = /^(create|update|delete|set|toggle|add|remove|apply|enable|di
 type Tool = { name: string; description?: string; inputSchema: any };
 let tools: Tool[] = [];
 let readOnlyTools: string[] = [];
+let noSshTools: string[] = [];
 
 async function listTools(env: Record<string, string>): Promise<Tool[]> {
   const base = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => !k.startsWith('OPNSENSE') && v !== undefined)) as Record<string, string>;
@@ -45,8 +46,11 @@ async function listTools(env: Record<string, string>): Promise<Tool[]> {
 }
 
 beforeAll(async () => {
-  tools = await listTools({});
-  readOnlyTools = (await listTools({ OPNSENSE_READ_ONLY: 'true' })).map(t => t.name);
+  // SSH settings only make the ssh_* tools listed; nothing connects.
+  const ssh = { OPNSENSE_SSH_HOST: '192.0.2.1', OPNSENSE_SSH_PASSWORD: 'unused' };
+  tools = await listTools(ssh);
+  readOnlyTools = (await listTools({ ...ssh, OPNSENSE_READ_ONLY: 'true' })).map(t => t.name);
+  noSshTools = (await listTools({})).map(t => t.name);
 }, 60000);
 
 describe('tool contract', () => {
@@ -97,5 +101,11 @@ describe('tool contract', () => {
     const all = tools.map(t => t.name);
     expect(readOnlyTools.filter(n => writes.has(n))).toEqual([]);
     expect(all.filter(n => !writes.has(n) && !readOnlyTools.includes(n))).toEqual([]);
+  });
+
+  it('hides the ssh_* tools, and only those, when SSH is not configured', () => {
+    const all = tools.map(t => t.name);
+    expect(all.filter(n => n.startsWith('ssh_')).length).toBeGreaterThan(0);
+    expect(all.filter(n => !noSshTools.includes(n))).toEqual(all.filter(n => n.startsWith('ssh_')));
   });
 });
