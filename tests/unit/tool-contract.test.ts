@@ -7,7 +7,7 @@
 // a tool with no handler, a write tool that read-only mode would not hide,
 // a gate for a tool that no longer exists, a required argument the schema
 // does not declare.
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

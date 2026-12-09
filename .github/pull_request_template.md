@@ -13,7 +13,7 @@ Fixes #
 
 - [ ] Linked to one issue, and nothing unrelated is in this PR
 - [ ] Title follows Conventional Commits; breaking changes marked with `!`
-- [ ] `npm test` and `npx tsc --noEmit` pass
+- [ ] `npm test`, `npx tsc --noEmit` and `npm run lint` pass
 - [ ] `npm run docs:tools -- --check` passes (run `npm run docs:tools` if tools changed)
 - [ ] `npm run audit:api -- --check` passes, if a new endpoint is called
 - [ ] CHANGELOG entry under `## [Unreleased]`, if users would notice

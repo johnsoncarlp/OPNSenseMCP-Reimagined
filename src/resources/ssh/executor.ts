@@ -186,6 +186,8 @@ export class SSHExecutor extends EventEmitter {
   }
 
   private async _connect(): Promise<void> {
+    // The body awaits the key file and catches its own errors (reject).
+    // eslint-disable-next-line no-async-promise-executor
     return new Promise(async (resolve, reject) => {
       try {
         this.client = new Client();
