@@ -436,10 +436,13 @@ What differs between releases is in the matrix under [Supported OPNsense release
 
 ### Building from Source
 
-This repo uses [Bun](https://bun.sh) as its development toolchain (install,
-build, tests). The published package is still plain Node — it is consumed as
-`node dist/index.js` — so Bun is only needed to work *on* the project, not to
-run it.
+The lockfile is `bun.lock`, and CI installs and builds with
+[Bun](https://bun.sh). The package scripts run under Node, so the `npm`/`npx`
+commands in [CONTRIBUTING.md](CONTRIBUTING.md) (`npm test`,
+`npx tsc --noEmit`, `npm run docs:tools`) work the same as their `bun run`
+forms. Install with Bun, though: `npm install` ignores `bun.lock` and resolves
+the ranges in `package.json` afresh. The published package is plain Node
+(`node dist/index.js`), so Bun is only needed to work *on* the project.
 
 ```bash
 git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
@@ -449,9 +452,8 @@ bun run build
 bun run test
 ```
 
-The lockfile is `bun.lock`; there is no `package-lock.json`. CI runs
-`bun install --frozen-lockfile`, so commit `bun.lock` alongside any
-`package.json` change.
+There is no `package-lock.json`. CI runs `bun install --frozen-lockfile`, so
+commit `bun.lock` alongside any `package.json` change.
 
 ### Project Structure
 ```
