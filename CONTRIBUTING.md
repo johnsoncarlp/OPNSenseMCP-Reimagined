@@ -117,7 +117,7 @@ npm run test:coverage
 ```
 
 Before a pull request, these must pass too: `npx tsc --noEmit` (unused locals
-are an error) and `npm run docs:tools -- --check`, which CI also runs, and
+are an error), `npm run lint` (ESLint) and `npm run docs:tools -- --check`, which CI also runs, and
 `npm run audit:api -- --check` if you call a new endpoint (it clones about
 1 GB of OPNsense source, so CI does not run it).
 

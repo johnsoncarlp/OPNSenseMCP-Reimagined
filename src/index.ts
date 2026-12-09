@@ -5377,9 +5377,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Firewall reloaded successfully via SSH` :
-                  `❌ Failed to reload firewall: ${result.stderr}`
+                text: result.dryRun
+                  ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
+                  : result.success
+                    ? `✅ Firewall reloaded successfully via SSH`
+                    : `❌ Failed to reload firewall: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -5447,9 +5449,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Configuration backed up successfully:\n${result.stdout}` :
-                  `❌ Backup failed: ${result.stderr}`
+                text: result.dryRun
+                  ? result.stdout
+                  : result.success
+                    ? `✅ Configuration backed up successfully:\n${result.stdout}`
+                    : `❌ Backup failed: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -7048,7 +7052,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       force: args.force
     });
 
-    // Clean up state if successful
+    // Clean up state if successful; on failure keep it, so destroy can be retried.
     if (result.success) {
       await this.stateStore!.deleteDeployment(args.deploymentId);
     }
@@ -7056,7 +7060,9 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
     return {
       content: [{
         type: 'text',
-        text: `Deployment ${args.deploymentId} destroyed successfully`
+        text: result.success
+          ? `Deployment ${args.deploymentId} destroyed.\n\n${this.formatExecutionResult(result)}`
+          : `Deployment ${args.deploymentId} was NOT fully destroyed; its state is kept.\n\n${this.formatExecutionResult(result)}`
       }]
     };
   }
@@ -7127,8 +7133,11 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       });
     }
     
-    if (result.rollbackPerformed) {
-      output += `\n[WARNING] Rollback was performed due to failures\n`;
+    if (result.leftInPlace?.length > 0) {
+      output += `\n[WARNING] Not rolled back. These changes were made before the failure and stay on the firewall:\n`;
+      result.leftInPlace.forEach((change: any) => {
+        output += `  ${change.type} ${change.resourceId}\n`;
+      });
     }
     
     return output;
