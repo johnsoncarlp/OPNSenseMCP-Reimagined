@@ -24,7 +24,7 @@ const PACKAGE_VERSION: string = JSON.parse(
 ).version;
 import { listPrompts, getPrompt } from './prompts/index.js';
 
-import { flag } from './utils/flag.js';
+import { flag, strictFlag } from './utils/flag.js';
 import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
@@ -2569,33 +2569,6 @@ class OPNSenseMCPServer {
             required: ['id']
           }
         },
-        {
-          name: 'macro_export',
-          description: 'Export all macros to a file',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              path: { type: 'string', description: 'Export file path' }
-            },
-            required: ['path']
-          }
-        },
-        {
-          name: 'macro_import',
-          description: 'Import macros from a file',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              path: { type: 'string', description: 'Import file path' },
-              overwrite: { 
-                type: 'boolean', 
-                description: 'Overwrite existing macros',
-                default: false
-              }
-            },
-            required: ['path']
-          }
-        },
         
         // IaC Tools (only if enabled)
         ...(this.iacEnabled ? [
@@ -3544,17 +3517,19 @@ class OPNSenseMCPServer {
           
           try {
             const result = await this.firewallRuleResource!.create({
-              enabled: args.enabled !== false ? '1' : '0',
+              // Booleans arrive as "false"/"0" as often as false; truthiness
+              // would turn "false" into negation on.
+              enabled: args.enabled === undefined ? '1' : strictFlag(args.enabled, 'enabled'),
               action: args.action as string,
               interface: args.interface as string,
               direction: args.direction as string,
               ipprotocol: 'inet',  // Default to IPv4
               protocol: args.protocol as string,
               source_net: args.source as string,
-              source_not: args.sourceNot ? '1' : '0',
+              source_not: args.sourceNot === undefined ? '0' : strictFlag(args.sourceNot, 'sourceNot'),
               source_port: args.sourcePort as string || '',
               destination_net: args.destination as string,
-              destination_not: args.destinationNot ? '1' : '0',
+              destination_not: args.destinationNot === undefined ? '0' : strictFlag(args.destinationNot, 'destinationNot'),
               destination_port: args.destinationPort as string || '',
               description: args.description as string || ''
             });
@@ -3626,7 +3601,7 @@ class OPNSenseMCPServer {
             const updates: any = {};
             
             if (args.enabled !== undefined) {
-              updates.enabled = args.enabled ? '1' : '0';
+              updates.enabled = strictFlag(args.enabled, 'enabled');
             }
             if (args.description !== undefined) {
               updates.description = args.description;
@@ -3638,10 +3613,10 @@ class OPNSenseMCPServer {
               updates.destination_net = args.destination;
             }
             if (args.sourceNot !== undefined) {
-              updates.source_not = args.sourceNot ? '1' : '0';
+              updates.source_not = strictFlag(args.sourceNot, 'sourceNot');
             }
             if (args.destinationNot !== undefined) {
-              updates.destination_not = args.destinationNot ? '1' : '0';
+              updates.destination_not = strictFlag(args.destinationNot, 'destinationNot');
             }
             if (args.sourcePort !== undefined) {
               updates.source_port = args.sourcePort;
@@ -3650,7 +3625,7 @@ class OPNSenseMCPServer {
               updates.destination_port = args.destinationPort;
             }
             if (args.log !== undefined) {
-              updates.log = args.log ? '1' : '0';
+              updates.log = strictFlag(args.log, 'log');
             }
 
             await this.firewallRuleResource!.update(args.uuid as string, updates);
@@ -3733,6 +3708,7 @@ class OPNSenseMCPServer {
 
           try {
             if (args.enable !== undefined) {
+              args.enable = strictFlag(args.enable, 'enable') === '1';
               await this.firewallRuleResource!.setLog(args.uuid as string, args.enable as boolean);
               return {
                 content: [{
@@ -6497,65 +6473,6 @@ class OPNSenseMCPServer {
           }
         }
 
-        case 'macro_export': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.path) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'path parameter is required'
-            );
-          }
-          
-          try {
-            const storage = (this.macroRecorder as any).storage;
-            await storage.exportAll(args.path as string);
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Successfully exported macros to: ${args.path}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              error.message
-            );
-          }
-        }
-
-        case 'macro_import': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.path) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'path parameter is required'
-            );
-          }
-          
-          try {
-            const storage = (this.macroRecorder as any).storage;
-            const imported = await storage.importAll(
-              args.path as string,
-              args.overwrite as boolean
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Successfully imported ${imported} macro(s) from: ${args.path}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              error.message
-            );
-          }
-        }
-
         // NAT Management Handlers
         case 'nat_list_outbound': {
           await this.ensureInitialized();
@@ -6875,7 +6792,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       const port = transportOptions.port || 3000;
       logger.info(`OPNsense MCP server running on ${transportType} (port: ${port})`);
       if (transportType === 'streamable-http') {
-        logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '0.0.0.0'}:${port}/mcp`);
+        logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '127.0.0.1'}:${port}/mcp`);
       }
       logger.info('Waiting for client connections...');
     }
@@ -7052,7 +6969,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       force: args.force
     });
 
-    // Clean up state if successful
+    // Clean up state if successful; on failure keep it, so destroy can be retried.
     if (result.success) {
       await this.stateStore!.deleteDeployment(args.deploymentId);
     }
@@ -7060,7 +6977,9 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
     return {
       content: [{
         type: 'text',
-        text: `Deployment ${args.deploymentId} destroyed successfully`
+        text: result.success
+          ? `Deployment ${args.deploymentId} destroyed.\n\n${this.formatExecutionResult(result)}`
+          : `Deployment ${args.deploymentId} was NOT fully destroyed; its state is kept.\n\n${this.formatExecutionResult(result)}`
       }]
     };
   }
@@ -7131,8 +7050,11 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       });
     }
     
-    if (result.rollbackPerformed) {
-      output += `\n[WARNING] Rollback was performed due to failures\n`;
+    if (result.leftInPlace?.length > 0) {
+      output += `\n[WARNING] Not rolled back. These changes were made before the failure and stay on the firewall:\n`;
+      result.leftInPlace.forEach((change: any) => {
+        output += `  ${change.type} ${change.resourceId}\n`;
+      });
     }
     
     return output;

@@ -65,7 +65,9 @@ export class FirewallRuleResource {
         if (this.debugMode) {
           logger.debug('[FirewallRuleResource] No automation rules found, trying legacy pf rules');
         }
-        const legacyRules = await this.getLegacyRules();
+        // filter/get answered and has no rules, so a failing legacy
+        // endpoint changes nothing: the answer is still "no rules".
+        const legacyRules = await this.getLegacyRules().catch(() => [] as FirewallRule[]);
         if (legacyRules.length > 0) {
           if (this.debugMode) {
             logger.debug(`[FirewallRuleResource] Found ${legacyRules.length} legacy pf rules`);
@@ -90,28 +92,18 @@ export class FirewallRuleResource {
 
       return allRules;
     } catch (error) {
-      logger.error('Error listing firewall rules:', error);
-
-      // Try legacy rules as fallback
+      // The primary endpoint failed (no privilege, timeout, or a release
+      // without it). Try the legacy endpoints; if they fail too, report the
+      // original error. Never answer with an empty list or a stale cache:
+      // "no rules" is a statement about the firewall.
+      logger.warn('Listing firewall rules via filter/get failed; trying the legacy endpoints:', error);
       try {
-        const legacyRules = await this.getLegacyRules();
-        if (legacyRules.length > 0) {
-          return legacyRules;
-        }
+        return await this.getLegacyRules();
       } catch (legacyError) {
-        if (this.debugMode) {
-          logger.debug('[FirewallRuleResource] Legacy rules fallback also failed:', legacyError);
-        }
-      }
-
-      // Return cached rules as last resort
-      if (this.rulesCache.size > 0) {
-        logger.info('Returning cached rules due to API error');
-        return Array.from(this.rulesCache.values());
+        logger.debug('[FirewallRuleResource] Legacy rules fallback also failed:', legacyError);
+        throw error;
       }
     }
-
-    return [];
   }
 
   /**
@@ -122,16 +114,13 @@ export class FirewallRuleResource {
       logger.debug(`[FirewallRuleResource] Getting rule ${uuid}`);
     }
     
-    try {
-      const response = await this.client.get(`/firewall/filter/getRule/${uuid}`);
-      if (response?.rule) {
-        if (this.debugMode) {
-          logger.debug(`[FirewallRuleResource] Rule ${uuid} found:`, response.rule);
-        }
-        return { uuid, ...response.rule };
+    // Errors (no privilege, timeout) propagate: they are not "not found".
+    const response = await this.client.get(`/firewall/filter/getRule/${uuid}`);
+    if (response?.rule) {
+      if (this.debugMode) {
+        logger.debug(`[FirewallRuleResource] Rule ${uuid} found:`, response.rule);
       }
-    } catch (error) {
-      logger.warn(`Could not get rule ${uuid}:`, error);
+      return { uuid, ...response.rule };
     }
     
     if (this.debugMode) {
@@ -149,94 +138,91 @@ export class FirewallRuleResource {
       logger.debug('[FirewallRuleResource] Fetching all rules via /firewall/filter/get');
     }
     
-    try {
-      const response = await this.client.get('/firewall/filter/get');
-      
-      if (this.debugMode) {
-        logger.debug('[FirewallRuleResource] /firewall/filter/get response structure:', {
-          hasFilter: !!response?.filter,
-          hasRules: !!response?.filter?.rules,
-          hasRulesRule: !!response?.filter?.rules?.rule,
-          rulesType: typeof response?.filter?.rules,
-          rulesRuleType: typeof response?.filter?.rules?.rule
-        });
-      }
-      
-      // The rules are stored at filter.rules.rule as an object with UUID keys
-      if (response?.filter?.rules?.rule) {
-        const rulesObj = response.filter.rules.rule;
-        
-        // Convert object with UUIDs as keys to array
-        if (typeof rulesObj === 'object' && !Array.isArray(rulesObj)) {
-          const rulesArray = Object.entries(rulesObj).map(([uuid, rule]: [string, any]) => {
-            // Extract simplified rule data from the complex structure
-            return {
-              uuid,
-              enabled: rule.enabled || '0',
-              sequence: rule.sequence,
-              action: this.extractSelectedValue(rule.action) || 'block',
-              quick: rule.quick || '1',
-              interface: this.extractSelectedValue(rule.interface) || '',
-              direction: this.extractSelectedValue(rule.direction) || 'in',
-              ipprotocol: this.extractSelectedValue(rule.ipprotocol) || 'inet',
-              protocol: this.extractSelectedValue(rule.protocol) || 'any',
-              source_net: rule.source_net || 'any',
-              source_not: rule.source_not || '0',
-              source_port: rule.source_port || '',
-              destination_net: rule.destination_net || 'any',
-              destination_not: rule.destination_not || '0',
-              destination_port: rule.destination_port || '',
-              gateway: this.extractSelectedValue(rule.gateway) || '',
-              log: rule.log || '0',
-              description: rule.description || '',
-              category: this.extractSelectedValue(rule.categories) || ''
-            };
-          });
-          
-          if (this.debugMode) {
-            logger.debug(`[FirewallRuleResource] Converted ${rulesArray.length} rules from filter.rules.rule`);
-          }
-          
-          return rulesArray;
-        }
-        
-        // If already an array (unlikely), return it
-        if (Array.isArray(rulesObj)) {
-          if (this.debugMode) {
-            logger.debug(`[FirewallRuleResource] Rules already in array format: ${rulesObj.length} rules`);
-          }
-          return rulesObj;
-        }
-      }
-      
-      // Fallback: check if rules are at filter.rules directly
-      if (response?.filter?.rules && typeof response.filter.rules === 'object') {
-        const rules = response.filter.rules;
-        
-        // Skip if it only contains 'rule' key (already handled above)
-        if (Object.keys(rules).length === 1 && rules.rule) {
-          return [];
-        }
-        
-        // Convert object with UUIDs as keys to array
-        const rulesArray = Object.entries(rules)
-          .filter(([key]) => key.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i))
-          .map(([uuid, rule]: [string, any]) => ({
-            uuid,
-            ...rule
-          }));
-        
-        if (rulesArray.length > 0) {
-          if (this.debugMode) {
-            logger.debug(`[FirewallRuleResource] Found ${rulesArray.length} rules at filter.rules`);
-          }
-          return rulesArray;
-        }
-      }
-    } catch (error) {
-      logger.warn('Could not fetch all rules via get endpoint:', error);
+    // Errors propagate; list() decides what to do with them.
+    const response = await this.client.get('/firewall/filter/get');
+    
+    if (this.debugMode) {
+      logger.debug('[FirewallRuleResource] /firewall/filter/get response structure:', {
+        hasFilter: !!response?.filter,
+        hasRules: !!response?.filter?.rules,
+        hasRulesRule: !!response?.filter?.rules?.rule,
+        rulesType: typeof response?.filter?.rules,
+        rulesRuleType: typeof response?.filter?.rules?.rule
+      });
     }
     
+    // The rules are stored at filter.rules.rule as an object with UUID keys
+    if (response?.filter?.rules?.rule) {
+      const rulesObj = response.filter.rules.rule;
+      
+      // Convert object with UUIDs as keys to array
+      if (typeof rulesObj === 'object' && !Array.isArray(rulesObj)) {
+        const rulesArray = Object.entries(rulesObj).map(([uuid, rule]: [string, any]) => {
+          // Extract simplified rule data from the complex structure
+          return {
+            uuid,
+            enabled: rule.enabled || '0',
+            sequence: rule.sequence,
+            action: this.extractSelectedValue(rule.action) || 'block',
+            quick: rule.quick || '1',
+            interface: this.extractSelectedValue(rule.interface) || '',
+            direction: this.extractSelectedValue(rule.direction) || 'in',
+            ipprotocol: this.extractSelectedValue(rule.ipprotocol) || 'inet',
+            protocol: this.extractSelectedValue(rule.protocol) || 'any',
+            source_net: rule.source_net || 'any',
+            source_not: rule.source_not || '0',
+            source_port: rule.source_port || '',
+            destination_net: rule.destination_net || 'any',
+            destination_not: rule.destination_not || '0',
+            destination_port: rule.destination_port || '',
+            gateway: this.extractSelectedValue(rule.gateway) || '',
+            log: rule.log || '0',
+            description: rule.description || '',
+            category: this.extractSelectedValue(rule.categories) || ''
+          };
+        });
+        
+        if (this.debugMode) {
+          logger.debug(`[FirewallRuleResource] Converted ${rulesArray.length} rules from filter.rules.rule`);
+        }
+        
+        return rulesArray;
+      }
+      
+      // If already an array (unlikely), return it
+      if (Array.isArray(rulesObj)) {
+        if (this.debugMode) {
+          logger.debug(`[FirewallRuleResource] Rules already in array format: ${rulesObj.length} rules`);
+        }
+        return rulesObj;
+      }
+    }
+    
+    // Fallback: check if rules are at filter.rules directly
+    if (response?.filter?.rules && typeof response.filter.rules === 'object') {
+      const rules = response.filter.rules;
+      
+      // Skip if it only contains 'rule' key (already handled above)
+      if (Object.keys(rules).length === 1 && rules.rule) {
+        return [];
+      }
+      
+      // Convert object with UUIDs as keys to array
+      const rulesArray = Object.entries(rules)
+        .filter(([key]) => key.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i))
+        .map(([uuid, rule]: [string, any]) => ({
+          uuid,
+          ...rule
+        }));
+      
+      if (rulesArray.length > 0) {
+        if (this.debugMode) {
+          logger.debug(`[FirewallRuleResource] Found ${rulesArray.length} rules at filter.rules`);
+        }
+        return rulesArray;
+      }
+    }
+
     return [];
   }
 
@@ -251,6 +237,9 @@ export class FirewallRuleResource {
     }
 
     const rules: FirewallRule[] = [];
+    // Both endpoints failing is an error, not "no rules".
+    let statsError: unknown;
+    let searchError: unknown;
 
     // Try /firewall/filter_util/ruleStats for active pf rule statistics
     try {
@@ -285,6 +274,7 @@ export class FirewallRuleResource {
         }
       }
     } catch (error) {
+      statsError = error;
       if (this.debugMode) {
         logger.debug('[FirewallRuleResource] filter_util/ruleStats failed:', error);
       }
@@ -326,10 +316,15 @@ export class FirewallRuleResource {
           }
         }
       } catch (error) {
+        searchError = error;
         if (this.debugMode) {
           logger.debug('[FirewallRuleResource] searchRule fallback also failed:', error);
         }
       }
+    }
+
+    if (statsError !== undefined && searchError !== undefined) {
+      throw searchError;
     }
 
     if (this.debugMode) {
@@ -477,15 +472,16 @@ export class FirewallRuleResource {
       }
       
       // Verify the rule was created successfully
-      const verifyRule = await this.get(response.uuid);
+      // A failed read-back must not turn a created rule into a failed create.
+      const verifyRule = await this.get(response.uuid).catch(() => null);
       if (verifyRule) {
         // Update cache with verified rule
         this.rulesCache.set(response.uuid, verifyRule);
         logger.info(`Rule ${response.uuid} created and verified successfully`);
         
         // Double-check it appears in the list
-        const allRules = await this.list();
-        const inList = allRules.some(r => r.uuid === response.uuid);
+        const allRules = await this.list().catch(() => null);
+        const inList = allRules === null || allRules.some(r => r.uuid === response.uuid);
         
         if (!inList) {
           logger.warn(`Rule ${response.uuid} exists individually but not in list!`);
