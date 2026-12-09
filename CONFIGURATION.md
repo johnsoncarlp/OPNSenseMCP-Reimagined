@@ -32,7 +32,7 @@ Give the API user only the privileges you need. Reading NAT before 26.1 needs
 | Variable | Default | Effect |
 |---|---|---|
 | `OPNSENSE_READ_ONLY` | `false` | `true`: every mutating API call and SSH command is refused, and write tools are hidden |
-| `OPNSENSE_DRY_RUN` | `false` | `true`: write tools run, but each request is logged and not sent |
+| `OPNSENSE_DRY_RUN` | `false` | `true`: write tools run, but each request is logged (method, path and payload keys; the payload, with secrets redacted, at `LOG_LEVEL=debug`) and not sent |
 
 Only the operator can set these; no tool call can change them. If both are
 set, read-only wins. Start a new setup with `OPNSENSE_READ_ONLY=true`, move to
@@ -110,7 +110,7 @@ localhost, or put something in front that authenticates.
 | Variable | Default | Description |
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | `ERROR`, `WARN`, `INFO` or `DEBUG` |
-| `LOG_FILE` | | Also log to this file (logs always go to stderr) |
+| `LOG_FILE` | | Also log to this file (logs always go to stderr). A new file is created readable by its owner only |
 | `LOG_MAX_SIZE` | 10 MB | Rotate the log file at this size (bytes) |
 | `LOG_MAX_FILES` | `5` | Rotated files to keep |
 | `MCP_DEBUG` | `false` | Debug output from every resource. `DEBUG_SSH`, `DEBUG_NAT`, `DEBUG_FIREWALL` and `DEBUG_INTERFACES` turn it on for one area |

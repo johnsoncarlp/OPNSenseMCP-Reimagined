@@ -185,8 +185,6 @@ export const TOOL_WRITES: Record<string, ToolWrites> = {
   macro_delete: 'local',
   macro_analyze: 'none',
   macro_generate_tool: 'local',
-  macro_export: 'local',
-  macro_import: 'local',
 };
 
 /** Tools that change the firewall: hidden in read-only mode, simulated in dry-run. */
