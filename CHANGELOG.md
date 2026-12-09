@@ -7,12 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: Docker image uses the lockfile
+- The Docker image installs exactly the dependency versions in `bun.lock`, for the build and in the image, instead of resolving the ranges fresh on each build. Dev dependencies are not in the image (#25).
+
+### Removed: `uuid` dependency
+- Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
+
 ### Fixed
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
+- `macro_play` with parameters works: string values were inserted with an extra pair of quotes, which made every call with a parameter fail with invalid JSON. Templates are now filled inside string values only; a value that fills a whole string keeps its type (#11).
+- HTTP transport (`/mcp`): request bodies over 1 MiB get 413, invalid JSON gets 400 instead of 500, and a request that is not `initialize` and has no session gets 400 (404 for an unknown session id) instead of creating a server instance that was never closed (#19).
+
+- `list_firewall_rules` also reports the error when `filter/get` is denied and the legacy fallbacks are denied too or answer with no rules, instead of an empty list (#96).
+
+- `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).
+
 - The SSH idle-disconnect check no longer keeps the process alive (for example after a startup error), and the server builds one SSH executor shared with the NAT tools instead of one per resource (#17).
 
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
+
+- Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
+
+- `create_firewall_rule`, `update_firewall_rule` and `toggle_firewall_rule_log` read yes/no arguments sent as strings correctly. Before, `"false"` or `"0"` counted as true, so `destinationNot: "false"` created a rule matching everything except the destination, and `enabled: "false"` created the rule enabled. A value that is neither yes nor no is now rejected (#12).
+
+- `list_firewall_rules` and the tools built on it report API errors (missing privilege, timeout) instead of answering with an empty list or rules cached earlier, and `get_firewall_rule` no longer turns such errors into "not found" (#13).
 
 ### Changed: SSH only when configured
 - SSH is on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set; otherwise the `ssh_*` tools are hidden and refused with a message saying what to set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa`. If you relied on that, set `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` (#16).
@@ -25,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed: dry-run and read-only logs
 - Dry-run and read-only mode log the method, path and payload keys of a blocked or simulated write at WARN, not the payload. The payload, with secret-looking values redacted, is logged at DEBUG (#21).
 - `LOG_FILE` is created with mode 0600. An existing file keeps its mode.
+
+- `iac_apply_deployment` calls the right endpoints: VLAN changes went to `/api/api/...` and always failed with "Endpoint not found", and firewall rules were "not implemented". Each change is now applied (VLAN reconfigure, filter apply), and updates and deletes address the OPNsense uuid recorded at create time instead of the IaC id (#7).
 
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).

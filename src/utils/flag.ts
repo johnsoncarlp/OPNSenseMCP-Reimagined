@@ -14,3 +14,18 @@ export function flag(value: unknown, fallback: '0' | '1'): '0' | '1' {
   if (['0', 'false', 'no', 'off'].includes(v)) return '0';
   return fallback;
 }
+
+/**
+ * Like flag(), but for arguments where guessing is unsafe (negation,
+ * enabling a rule): a value that is not clearly yes or no is an error
+ * rather than a fallback.
+ */
+export function strictFlag(value: unknown, name: string): '0' | '1' {
+  // flag() falls back only for values it does not recognise, so two
+  // different fallbacks give two different answers exactly then.
+  const parsed = flag(value, '1');
+  if (parsed !== flag(value, '0')) {
+    throw new Error(`${name} must be true or false, got ${JSON.stringify(value)}`);
+  }
+  return parsed;
+}
