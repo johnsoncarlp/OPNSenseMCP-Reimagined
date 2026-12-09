@@ -2,7 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
 
-import { OPNSenseAPIClient, OPNSenseAPIError } from '../../../api/client.js';
+import { OPNSenseAPIClient, OPNSenseAPIError, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
 
 // ==================== Custom Error Types ====================
 
@@ -420,7 +420,7 @@ export class HAProxyResource {
   async controlService(action: 'start' | 'stop' | 'restart' | 'reload'): Promise<boolean> {
     try {
       const response = await this.client.post(`/haproxy/service/${action}`);
-      return response.result === 'ok';
+      return response.result === 'ok' || isDryRunResponse(response);
     } catch (error) {
       throw new Error(`Failed to ${action} HAProxy service: ${error}`);
     }
@@ -429,7 +429,7 @@ export class HAProxyResource {
   async reconfigure(): Promise<boolean> {
     try {
       const response = await this.client.post('/haproxy/service/reconfigure');
-      return response.result === 'ok';
+      return response.result === 'ok' || isDryRunResponse(response);
     } catch (error) {
       throw new Error(`Failed to reconfigure HAProxy: ${error}`);
     }
@@ -467,6 +467,7 @@ export class HAProxyResource {
       const payload = this.buildBackendPayload(backend);
       const response = await this.client.post('/haproxy/settings/addBackend', payload);
       
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
       if (!response.uuid) {
         throw new Error('No UUID returned from create backend');
       }
@@ -492,7 +493,7 @@ export class HAProxyResource {
       const payload = this.buildBackendPayload(updates as HAProxyBackend);
       const response = await this.client.post(`/haproxy/settings/setBackend/${uuid}`, payload);
       
-      if (response.result !== 'saved') {
+      if (response.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error('Failed to save backend updates');
       }
 
@@ -506,7 +507,7 @@ export class HAProxyResource {
   async deleteBackend(uuid: string): Promise<boolean> {
     try {
       const response = await this.client.post(`/haproxy/settings/delBackend/${uuid}`);
-      if (response.result !== 'deleted') {
+      if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new Error('Failed to delete backend');
       }
       
@@ -563,6 +564,7 @@ export class HAProxyResource {
       payload.server.backend = backendUuid;
 
       const response = await this.client.post('/haproxy/settings/addServer', payload);
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
       if (!response.uuid) {
         throw new HAProxyError(
           'No UUID returned from add server',
@@ -595,7 +597,7 @@ export class HAProxyResource {
       const payload = this.buildServerPayload(updates as HAProxyServer);
       const response = await this.client.post(`/haproxy/settings/setServer/${uuid}`, payload);
       
-      if (response.result !== 'saved') {
+      if (response.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error('Failed to save server updates');
       }
       
@@ -609,7 +611,7 @@ export class HAProxyResource {
   async deleteServer(uuid: string): Promise<boolean> {
     try {
       const response = await this.client.post(`/haproxy/settings/delServer/${uuid}`);
-      if (response.result !== 'deleted') {
+      if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new Error('Failed to delete server');
       }
       
@@ -658,6 +660,7 @@ export class HAProxyResource {
       const payload = this.buildFrontendPayload(frontend);
       const response = await this.client.post('/haproxy/settings/addFrontend', payload);
       
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
       if (!response.uuid) {
         throw new Error('No UUID returned from create frontend');
       }
@@ -688,7 +691,7 @@ export class HAProxyResource {
       const payload = this.buildFrontendPayload(updates as HAProxyFrontend);
       const response = await this.client.post(`/haproxy/settings/setFrontend/${uuid}`, payload);
       
-      if (response.result !== 'saved') {
+      if (response.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error('Failed to save frontend updates');
       }
 
@@ -702,7 +705,7 @@ export class HAProxyResource {
   async deleteFrontend(uuid: string): Promise<boolean> {
     try {
       const response = await this.client.post(`/haproxy/settings/delFrontend/${uuid}`);
-      if (response.result !== 'deleted') {
+      if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new Error('Failed to delete frontend');
       }
       
@@ -758,6 +761,7 @@ export class HAProxyResource {
       const payload = this.buildACLPayload(acl, frontendUuid);
 
       const response = await this.client.post('/haproxy/settings/addAcl', payload);
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
       if (!response.uuid) {
         throw new HAProxyError(
           'No UUID returned from add ACL',
@@ -807,7 +811,7 @@ export class HAProxyResource {
       };
 
       const response = await this.client.post(`/haproxy/settings/setAcl/${uuid}`, payload);
-      if (response.result !== 'saved') {
+      if (response.result !== 'saved' && !isDryRunResponse(response)) {
         throw new HAProxyError(
           'Failed to save ACL updates',
           HAProxyErrorCode.API_ERROR,
@@ -838,7 +842,7 @@ export class HAProxyResource {
   async deleteACL(uuid: string): Promise<boolean> {
     try {
       const response = await this.client.post(`/haproxy/settings/delAcl/${uuid}`);
-      if (response.result !== 'deleted') {
+      if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new HAProxyError(
           'Failed to delete ACL',
           HAProxyErrorCode.API_ERROR,
@@ -913,6 +917,7 @@ export class HAProxyResource {
       const payload = this.buildActionPayload(action, frontendUuid);
 
       const response = await this.client.post('/haproxy/settings/addAction', payload);
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
       if (!response.uuid) {
         throw new HAProxyError(
           'No UUID returned from add action',
@@ -964,7 +969,7 @@ export class HAProxyResource {
       };
 
       const response = await this.client.post(`/haproxy/settings/setAction/${uuid}`, payload);
-      if (response.result !== 'saved') {
+      if (response.result !== 'saved' && !isDryRunResponse(response)) {
         throw new HAProxyError(
           'Failed to save action updates',
           HAProxyErrorCode.API_ERROR,
@@ -995,7 +1000,7 @@ export class HAProxyResource {
   async deleteAction(uuid: string): Promise<boolean> {
     try {
       const response = await this.client.post(`/haproxy/settings/delAction/${uuid}`);
-      if (response.result !== 'deleted') {
+      if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new HAProxyError(
           'Failed to delete action',
           HAProxyErrorCode.API_ERROR,

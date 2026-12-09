@@ -35,6 +35,18 @@ export class OPNSenseAPIError extends Error {
   }
 }
 
+/** Placeholder uuid a create returns in dry-run mode, where nothing was created. */
+export const DRY_RUN_UUID = '(dry run: nothing created)';
+
+/**
+ * Whether a write's response is the simulated one dry-run mode returns
+ * instead of sending the request. Resources check it before treating a
+ * missing `uuid` or `result: 'saved'` as a failure.
+ */
+export function isDryRunResponse(res: unknown): boolean {
+  return !!res && typeof res === 'object' && (res as { dryRun?: unknown }).dryRun === true;
+}
+
 /**
  * OPNsense API Client with comprehensive functionality and error handling
  */
@@ -101,6 +113,9 @@ export class OPNSenseAPIClient {
       },
       httpsAgent: new https.Agent(httpsAgentOptions),
       timeout: this.config.timeout || 30000,
+      // The OPNsense API never redirects. Following one would resend the
+      // Basic-auth key and secret to wherever the redirect points.
+      maxRedirects: 0,
       // Don't set default headers - we'll add them per request type
       validateStatus: () => true // Handle all status codes
     });

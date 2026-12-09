@@ -2,7 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
 
-import { OPNSenseAPIClient } from '../../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
 import { logger } from '../../../utils/logger.js';
 
 /**
@@ -221,6 +221,7 @@ export class DnsBlocklistResource {
       };
 
       const response = await this.client.addUnboundHost(hostData);
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
 
       if (response?.uuid) {
         await this.applyChanges();
@@ -408,7 +409,7 @@ export class DnsBlocklistResource {
         type: currentTypes.join(','),
       });
 
-      if (response?.result !== 'saved') {
+      if (response?.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error('API returned unexpected result: ' + JSON.stringify(response));
       }
 
@@ -423,6 +424,7 @@ export class DnsBlocklistResource {
         type: listKey,
       });
 
+      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID, selectedLists: [available[listKey]] };
       if (!response?.uuid) {
         throw new Error('Failed to create DNSBL entry: ' + JSON.stringify(response));
       }
@@ -458,7 +460,7 @@ export class DnsBlocklistResource {
 
     if (remaining.length === 0) {
       const response = await this.client.delDnsbl(targetUuid);
-      if (response?.result !== 'deleted') {
+      if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new Error('Failed to delete DNSBL entry: ' + JSON.stringify(response));
       }
       await this.applyChanges();
@@ -468,7 +470,7 @@ export class DnsBlocklistResource {
         enabled: current.blocklist.enabled || '1',
         type: remaining.join(','),
       });
-      if (response?.result !== 'saved') {
+      if (response?.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error('Failed to update DNSBL entry: ' + JSON.stringify(response));
       }
       await this.applyChanges();
@@ -519,7 +521,7 @@ export class DnsBlocklistResource {
     }
 
     const response = await this.client.setDnsbl(targetUuid, update);
-    if (response?.result !== 'saved') {
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update DNSBL entry: ' + JSON.stringify(response));
     }
 

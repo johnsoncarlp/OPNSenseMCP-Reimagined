@@ -269,12 +269,6 @@ class OPNSenseMCPServer {
       this.lastInitError = null;
       await this.detectFirmwareVersion(client, connectionTest.version);
 
-      // Initialize macro recorder
-      this.macroRecorder = new MacroRecorder(this.client, process.env.MACRO_STORAGE_PATH);
-
-      // Set up recording in the API client
-      this.client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
-
       if (probeDenied) {
         logger.warn(
           'Connectivity probe GET /core/firmware/info was denied (403). This API key ' +
@@ -287,51 +281,59 @@ class OPNSenseMCPServer {
         logger.info(`Connected to OPNsense ${connectionTest.version}`);
       }
 
-      // Initialize resources
-      this.vlanResource = new VlanResource(this.client);
-      this.firewallRuleResource = new FirewallRuleResource(this.client);
-      this.natResource = new NATResource(this.client);
-      this.keaDhcpResource = new KeaDhcpResource(this.client);
-      this.statusResource = new StatusResource(this.client);
-      this.gatewayResource = new GatewayResource(this.client);
-      this.firmwareResource = new FirmwareResource(this.client);
-      this.dnsblAllowlistResource = new DnsblAllowlistResource(this.client);
-      this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
-      this.ruleOrderResource = new RuleOrderResource(this.client);
-      this.wireGuardResource = new WireGuardResource(this.client);
-      this.dhcpResource = new DhcpLeaseResource(this.client);
-      this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
-      this.interfaceGroupResource = new InterfaceGroupResource(this.client);
-      this.haproxyResource = new HAProxyResource(this.client);
-      this.firewallAliasResource = new FirewallAliasResource(this.client);
-      this.arpResource = new ArpTableResource(this.client);
-      this.firewallLogResource = new FirewallLogResource(this.client);
-      this.interfaceConfigResource = new InterfaceConfigResource(this.client);
-      this.monitResource = new MonitResource(this.client);
-      this.acmeResource = new AcmeClientResource(this.client);
-
-      // Initialize SSH executor for direct CLI access
-      this.sshExecutor = new SSHExecutor();
-      
-      // Initialize backup manager
-      if (process.env.BACKUP_ENABLED !== 'false') {
-        this.backupManager = new BackupManager(this.client, process.env.BACKUP_PATH);
-      }
-
-      // Initialize IaC components if enabled
-      if (this.iacEnabled) {
-        logger.info('Initializing IaC components...');
-        this.stateStore = new ResourceStateStore();
-        this.planner = new DeploymentPlanner();
-        this.engine = new ExecutionEngine(this.client);
-        logger.info('IaC components initialized');
-      }
+      this.buildResources(client);
 
       return true;
     } catch (error) {
       this.lastInitError = error instanceof Error ? error.message : 'Unknown error';
       logger.error('Failed to initialize OPNsense MCP server:', this.lastInitError);
       return false;
+    }
+  }
+
+  /**
+   * Build every client-bound resource for `client`. The env start-up path and
+   * the `configure` tool both call this, so no tool is left null or still
+   * bound to a previously configured firewall.
+   */
+  private buildResources(client: OPNSenseAPIClient): void {
+    this.macroRecorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
+    client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
+
+    this.vlanResource = new VlanResource(client);
+    this.firewallRuleResource = new FirewallRuleResource(client);
+    this.natResource = new NATResource(client);
+    this.keaDhcpResource = new KeaDhcpResource(client);
+    this.statusResource = new StatusResource(client);
+    this.gatewayResource = new GatewayResource(client);
+    this.firmwareResource = new FirmwareResource(client);
+    this.dnsblAllowlistResource = new DnsblAllowlistResource(client);
+    this.packetCaptureResource = new PacketCaptureResource(client, async (n) => (await new InterfaceConfigResource(client).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
+    this.ruleOrderResource = new RuleOrderResource(client);
+    this.wireGuardResource = new WireGuardResource(client);
+    this.dhcpResource = new DhcpLeaseResource(client);
+    this.dnsBlocklistResource = new DnsBlocklistResource(client);
+    this.interfaceGroupResource = new InterfaceGroupResource(client);
+    this.haproxyResource = new HAProxyResource(client);
+    this.firewallAliasResource = new FirewallAliasResource(client);
+    this.arpResource = new ArpTableResource(client);
+    this.firewallLogResource = new FirewallLogResource(client);
+    this.interfaceConfigResource = new InterfaceConfigResource(client);
+    this.monitResource = new MonitResource(client);
+    this.acmeResource = new AcmeClientResource(client);
+
+    // SSH settings come from the OPNSENSE_SSH_* environment only and
+    // `configure` does not change them, so one executor serves every client.
+    this.sshExecutor ??= new SSHExecutor();
+
+    this.backupManager = process.env.BACKUP_ENABLED !== 'false'
+      ? new BackupManager(client, process.env.BACKUP_PATH)
+      : null;
+
+    if (this.iacEnabled) {
+      this.stateStore = new ResourceStateStore();
+      this.planner = new DeploymentPlanner();
+      this.engine = new ExecutionEngine(client);
     }
   }
 
@@ -3307,40 +3309,7 @@ class OPNSenseMCPServer {
               this.client = client;
               this.lastInitError = null;
               await this.detectFirmwareVersion(client, test.version);
-              this.vlanResource = new VlanResource(this.client);
-              this.firewallRuleResource = new FirewallRuleResource(this.client);
-              this.natResource = new NATResource(this.client);
-              this.keaDhcpResource = new KeaDhcpResource(this.client);
-              this.statusResource = new StatusResource(this.client);
-              this.gatewayResource = new GatewayResource(this.client);
-              this.firmwareResource = new FirmwareResource(this.client);
-              this.dnsblAllowlistResource = new DnsblAllowlistResource(this.client);
-              this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
-              this.ruleOrderResource = new RuleOrderResource(this.client);
-              this.wireGuardResource = new WireGuardResource(this.client);
-              this.dhcpResource = new DhcpLeaseResource(this.client);
-              this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
-              this.interfaceGroupResource = new InterfaceGroupResource(this.client);
-              this.haproxyResource = new HAProxyResource(this.client);
-              this.firewallAliasResource = new FirewallAliasResource(this.client);
-              this.arpResource = new ArpTableResource(this.client);
-              this.firewallLogResource = new FirewallLogResource(this.client);
-              
-              // Initialize macro recorder
-              this.macroRecorder = new MacroRecorder(this.client, process.env.MACRO_STORAGE_PATH);
-              this.client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
-              
-              // Optional backup manager
-              if (process.env.BACKUP_ENABLED !== 'false') {
-                this.backupManager = new BackupManager(this.client, process.env.BACKUP_PATH);
-              }
-
-              // Re-initialize IaC components if enabled
-              if (this.iacEnabled) {
-                this.stateStore = new ResourceStateStore();
-                this.planner = new DeploymentPlanner();
-                this.engine = new ExecutionEngine(this.client);
-              }
+              this.buildResources(client);
               
               return {
                 content: [{
