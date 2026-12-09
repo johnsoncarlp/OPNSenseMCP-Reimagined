@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ssh_reload_firewall` runs `configctl filter reload` only and reports its output. It no longer also runs `pfctl -f /tmp/rules.debug`, which could load a stale ruleset (#26).
 
+- IaC deployments keep their state. An apply records the resources it changed with their OPNsense uuid, also after a partial failure (before, the state file always held `resources: {}`). Planning diffs against that state: an unchanged resource is left alone, a changed one is updated in place, one no longer listed is deleted, so applying again no longer creates duplicates. A plan can be applied once. A dry-run apply writes no state. `iac_destroy_deployment` deletes by the recorded uuid, treats "not found" as already gone, continues past a failed delete and keeps only the entries still to delete, so it can be retried. Each IaC result carries only the logs of its own run (#9, #95).
+
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 
 - Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).

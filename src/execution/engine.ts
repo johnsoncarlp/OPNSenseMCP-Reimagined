@@ -110,6 +110,8 @@ export class ExecutionEngine {
     const startTime = Date.now();
     const executedChanges: ExecutedChange[] = [];
     const failedChanges: FailedChange[] = [];
+    // Each result carries the logs of its own run only.
+    this.logs = [];
     let aborted = false;
 
     this.log('info', `Starting execution of plan: ${plan.id}`);
@@ -333,6 +335,12 @@ export class ExecutionEngine {
     const uuid = ExecutionEngine.opnsenseUuid(resource);
     if (!uuid) throw new Error(`No OPNsense uuid recorded for ${resource.type} "${resource.id}"; cannot delete it`);
     const response = await this.client.post(`${api.base}/${api.del}/${uuid}`, {});
+    // "not found": already gone (deleted by hand, or by an earlier destroy
+    // that failed later), which is what a delete wants.
+    if (response?.result === 'not found') {
+      this.log('warn', `${resource.type} "${resource.id}" (${uuid}) was already gone from OPNsense`);
+      return;
+    }
     if (!isDryRunResponse(response) && response?.result !== 'deleted') {
       throw new Error(`OPNsense did not delete ${resource.type} "${resource.id}" (${uuid}): ${JSON.stringify(response)}`);
     }
