@@ -3,8 +3,10 @@
 # Copyright (c) 2026 Carl Johnson
 
 # Run the server over HTTP (SSE at /sse, Streamable HTTP at /mcp) in a container.
-#   OPNSENSE_HOST=... OPNSENSE_API_KEY=... OPNSENSE_API_SECRET=... docker compose -f docker-compose.sse.yml up
-# The HTTP transports have no authentication: the port is published on localhost only.
+#   MCP_AUTH_TOKEN=$(openssl rand -hex 32) OPNSENSE_HOST=... OPNSENSE_API_KEY=... OPNSENSE_API_SECRET=... \
+#     docker compose -f docker-compose.sse.yml up
+# The container listens on 0.0.0.0, so it needs MCP_AUTH_TOKEN; clients send
+# "Authorization: Bearer <token>". The port is published on localhost only.
 
 services:
   opnsense-mcp:
@@ -19,7 +21,8 @@ services:
       - OPNSENSE_CA_PATH=${OPNSENSE_CA_PATH:-}
       - OPNSENSE_VERIFY_SSL=${OPNSENSE_VERIFY_SSL:-true}
       - OPNSENSE_READ_ONLY=${OPNSENSE_READ_ONLY:-true}
-      - MCP_CORS_ORIGIN=${MCP_CORS_ORIGIN:-http://localhost}
+      - MCP_AUTH_TOKEN=${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN to a long random string (see CONFIGURATION.md)}
+      - MCP_CORS_ORIGIN=${MCP_CORS_ORIGIN:-}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

@@ -131,11 +131,25 @@ identifiers, as JSON, e.g. `{"dmz":"opt3","iot":"opt4"}`.
 | `MCP_TRANSPORT` | `stdio` | `stdio`, `sse` or `streamable-http` (or `--transport`) |
 | `MCP_SSE_PORT` | `3000` | Listen port for the HTTP transports (or `--port`) |
 | `MCP_SSE_HOST` | `127.0.0.1` | Listen address (or `--host`) |
-| `MCP_CORS_ORIGIN` | `*` | Allowed CORS origin for the HTTP transports |
+| `MCP_AUTH_TOKEN` | | Bearer token for the HTTP transports. Clients send `Authorization: Bearer <token>` on every request (`/health` excepted). Required when listening on anything but loopback |
+| `MCP_CORS_ORIGIN` | | Browser origins allowed to call the HTTP transports, comma-separated (e.g. `http://localhost:6274` for the MCP Inspector). None by default. `*` is accepted only together with `MCP_AUTH_TOKEN` |
+| `MCP_ALLOWED_HOSTS` | | Extra `Host` header values to accept without a token, comma-separated `name:port` |
 
-The HTTP transports have no authentication of their own. Keep them on
-localhost, or put something in front that authenticates.
-`docker-compose.sse.yml` runs them in a container, published on localhost.
+The HTTP transports refuse:
+
+- a request from a browser page whose origin is not in `MCP_CORS_ORIGIN`
+  (CORS headers are sent only to listed origins);
+- without `MCP_AUTH_TOKEN`, a request whose `Host` header is not
+  `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (or in
+  `MCP_ALLOWED_HOSTS`), which stops DNS-rebinding pages;
+- with `MCP_AUTH_TOKEN`, a request without the token.
+
+Without `MCP_AUTH_TOKEN` the server only starts on a loopback address, and
+any local process or user on this machine can call it; on a shared host, set
+a token. Generate
+a token with e.g. `openssl rand -hex 32`. `docker-compose.sse.yml` runs the
+server in a container, which listens on 0.0.0.0, so it needs the token; the
+port is published on localhost.
 
 ## Logging
 
