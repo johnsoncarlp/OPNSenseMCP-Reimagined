@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: ACME certificates (os-acme-client plugin).
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolEntry } from './types.js';
+
+export const acmeTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'acme_get_settings',
+      description: 'Get full ACME/Let\'s Encrypt configuration — certificates, accounts, validations, automation actions',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      try {
+        const overview = await ctx.acmeResource!.getOverview();
+        return {
+          content: [{ type: 'text', text: JSON.stringify(overview, null, 2) }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InternalError, `Failed to get ACME settings: ${error.message}`);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'acme_update_certificate',
+      description: 'Update certificate settings (renewal interval, restart actions, enable/disable, description)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'UUID of the certificate to update' },
+          renew_interval: { type: 'string', description: 'Renewal interval in days (e.g. "30")' },
+          restart_actions: { type: 'array', items: { type: 'string' }, description: 'UUIDs of automation actions to run after renewal' },
+          auto_renewal: { type: 'boolean', description: 'Enable or disable auto-renewal' },
+          enabled: { type: 'boolean', description: 'Enable or disable the certificate' },
+          description: { type: 'string', description: 'Certificate description' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args?.uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
+      }
+      try {
+        await ctx.acmeResource!.updateCertificate(args.uuid as string, {
+          renewInterval: args.renew_interval as string | undefined,
+          restartActions: args.restart_actions as string[] | undefined,
+          autoRenewal: args.auto_renewal as boolean | undefined,
+          enabled: args.enabled as boolean | undefined,
+          description: args.description as string | undefined,
+        });
+        return {
+          content: [{ type: 'text', text: `Certificate ${args.uuid} updated` }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'acme_renew_certificate',
+      description: 'Trigger manual renewal of a specific certificate',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'UUID of the certificate to renew' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args?.uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
+      }
+      try {
+        const result = await ctx.acmeResource!.renewCertificate(args.uuid as string);
+        return {
+          content: [{ type: 'text', text: `Certificate renewal triggered. Status: ${result.status}` }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'acme_sign_certificate',
+      description: 'Issue/sign a certificate (initial creation or re-issue)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'UUID of the certificate to sign' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args?.uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
+      }
+      try {
+        const result = await ctx.acmeResource!.signCertificate(args.uuid as string);
+        return {
+          content: [{ type: 'text', text: `Certificate signing triggered. Status: ${result.status}` }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'acme_revoke_certificate',
+      description: 'Revoke a certificate',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'UUID of the certificate to revoke' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args?.uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
+      }
+      try {
+        const result = await ctx.acmeResource!.revokeCertificate(args.uuid as string);
+        return {
+          content: [{ type: 'text', text: `Certificate revocation triggered. Status: ${result.status}` }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'acme_add_action',
+      description: 'Create a new ACME automation action (restart HAProxy, restart web UI, SFTP upload, SSH command, etc.)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Action name' },
+          type: {
+            type: 'string',
+            description: 'Action type (e.g. configd_restart_haproxy, configd_restart_gui, configd_restart_nginx, configd_reload_caddy, configd_upload_sftp, configd_remote_ssh, configd_generic)'
+          },
+          enabled: { type: 'boolean', description: 'Enable the action (default: true)', default: true },
+          description: { type: 'string', description: 'Action description' }
+        },
+        required: ['name', 'type']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args?.name || !args?.type) {
+        throw new McpError(ErrorCode.InvalidRequest, 'name and type are required');
+      }
+      try {
+        const result = await ctx.acmeResource!.addAction({
+          name: args.name as string,
+          type: args.type as string,
+          enabled: args.enabled as boolean | undefined,
+          description: args.description as string | undefined,
+        });
+        return {
+          content: [{ type: 'text', text: `ACME action created: ${result.uuid}` }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'acme_delete_action',
+      description: 'Delete an ACME automation action',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'UUID of the action to delete' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args?.uuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
+      }
+      try {
+        await ctx.acmeResource!.deleteAction(args.uuid as string);
+        return {
+          content: [{ type: 'text', text: `ACME action ${args.uuid} deleted` }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+];

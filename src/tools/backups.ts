@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: Configuration backups.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolEntry } from './types.js';
+
+export const backupsTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'create_backup',
+      description: 'Download the current OPNsense config.xml and keep a copy on this machine (BACKUP_PATH, default ~/.opnsense-mcp/backups). The file contains secrets.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          description: { type: 'string', description: 'Backup description' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!ctx.backupManager) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          'Backup manager not enabled.'
+        );
+      }
+
+      try {
+        const backup = await ctx.backupManager.createBackup({
+          description: args?.description as string || 'Manual backup from Claude'
+        });
+        return {
+          content: [{
+            type: 'text',
+            text: `Saved the current configuration to ${backup.path} (${backup.size} bytes, ${backup.time}).`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'list_backups',
+      description: 'List the firewall config history (one revision per config change; restorable with restore_backup) and the local copies made by create_backup',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!ctx.backupManager) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          'Backup manager not enabled.'
+        );
+      }
+
+      const backups = {
+        firewallHistory: await ctx.backupManager.listRevisions(),
+        local: ctx.backupManager.listLocal()
+      };
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(backups, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'restore_backup',
+      description: 'Revert the firewall configuration to a config history revision from list_backups. Rewrites config.xml only: services keep running with their current settings until reconfigured or the firewall reboots. Local copies cannot be restored over the API.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          backupId: { type: 'string', description: 'Config history id from list_backups, e.g. config-1796493216.16.xml' }
+        },
+        required: ['backupId']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!ctx.backupManager) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          'Backup manager not enabled.'
+        );
+      }
+
+      if (!args || !args.backupId) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'backupId parameter is required'
+        );
+      }
+
+      try {
+        const { reverted, dryRun } = await ctx.backupManager.revertToRevision(args.backupId as string);
+        return {
+          content: [{
+            type: 'text',
+            text: dryRun
+              ? `DRY RUN: would have reverted the configuration to ${reverted.id} (${reverted.time}); nothing was sent`
+              : `Reverted the configuration to ${reverted.id} (${reverted.time}: ${reverted.description}). ` +
+                'Only config.xml changed: apply the affected sections (or reboot) for running services to pick it up.'
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+];
