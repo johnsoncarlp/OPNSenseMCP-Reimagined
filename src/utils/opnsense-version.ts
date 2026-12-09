@@ -338,6 +338,8 @@ export const TOOL_PLUGINS: Readonly<Record<string, string>> = {
 export interface GateContext {
   version: OpnsenseVersion | null;
   plugins: Readonly<Record<string, PluginState>>;
+  /** false: SSH is not configured, so the ssh_* tools are unavailable. Omitted: not checked. */
+  ssh?: boolean;
 }
 
 export interface GateTables {
@@ -349,6 +351,9 @@ const DEFAULT_TABLES: GateTables = { minVersions: TOOL_MIN_VERSIONS, plugins: TO
 
 /** Why `tool` is unavailable on this firewall, or null if it may run. */
 export function toolBlocker(tool: string, ctx: GateContext, tables: GateTables = DEFAULT_TABLES): string | null {
+  if (ctx.ssh === false && isSshOnlyTool(tool)) {
+    return `Tool '${tool}' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD).`;
+  }
   const plugin = tables.plugins[tool];
   const versionReason = toolVersionBlocker(tool, ctx.version, tables.minVersions);
   if (!plugin) return versionReason;
