@@ -9,7 +9,7 @@
 
 import { DeploymentPlan, ExecutionWave, ResourceChange } from '../deployment/planner';
 import { IaCResource } from '../resources/base';
-import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../api/client';
+import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../api/client.js';
 
 /** OPNsense API of a resource type: paths are relative to the client's /api base. */
 interface TypeApi {
