@@ -27,6 +27,13 @@ export interface CapturedPacket { time: string; interface: string; srcMac?: stri
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const JOB_RE = /^[0-9a-f-]{36}$/i;
+/** A plain file name: no directories, no leading dot. */
+const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/** Where downloaded captures go: CAPTURE_PATH, default ~/.opnsense-mcp/captures. */
+export function captureDir(): string {
+  return process.env.CAPTURE_PATH || path.join(os.homedir(), '.opnsense-mcp', 'captures');
+}
 
 export class PacketCaptureResource {
   /**
@@ -123,16 +130,34 @@ export class PacketCaptureResource {
     return { packets, truncated };
   }
 
-  /** Save the capture (a zip of .pcap files, one per interface) to a local file for Wireshark. */
-  async download(id: string, dest?: string): Promise<string> {
-    const data = await this.client.getBinary(`/diagnostics/packet_capture/download/${this.job(id)}`);
+  /**
+   * Save the capture (a zip of .pcap files, one per interface) for Wireshark,
+   * as `fileName` in the captures directory ({@link captureDir}). Never
+   * writes elsewhere and never replaces an existing file.
+   */
+  async download(id: string, fileName?: string): Promise<string> {
+    const job = this.job(id);
+    let name = fileName ?? `opnsense-capture-${job}-${new Date().toISOString().replace(/[:.]/g, '-')}.zip`;
+    if (!FILE_NAME_RE.test(name)) {
+      throw new Error('fileName must be a plain file name (letters, digits, ".", "_", "-"; no directories). ' +
+        `Captures are saved in ${captureDir()} (set CAPTURE_PATH to change it).`);
+    }
+    if (!name.toLowerCase().endsWith('.zip')) name += '.zip';
+    const dir = path.resolve(captureDir());
+    const file = path.join(dir, name);
+    const data = await this.client.getBinary(`/diagnostics/packet_capture/download/${job}`);
     if (!data.length) throw new Error(`Capture ${id} has no file to download (was it removed?)`);
     // A zip starts with "PK"; anything else (an error page, JSON) is not a capture.
     if (data[0] !== 0x50 || data[1] !== 0x4b) {
       throw new Error(`Capture ${id}: OPNsense did not return a zip file: ${data.subarray(0, 120).toString('utf8')}`);
     }
-    const file = dest ?? path.join(os.tmpdir(), `opnsense-capture-${id}.zip`);
-    fs.writeFileSync(file, data);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      fs.writeFileSync(file, data, { flag: 'wx', mode: 0o600 });
+    } catch (e: any) {
+      if (e?.code === 'EEXIST') throw new Error(`${file} already exists; choose another fileName`);
+      throw e;
+    }
     return file;
   }
 

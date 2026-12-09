@@ -117,6 +117,7 @@ key and nothing needs to change.
 | `BACKUP_ENABLED` | `true` | `false` turns the backup tools off |
 | `BACKUP_PATH` | `~/.opnsense-mcp/backups` | Where downloaded config backups are kept |
 | `MACRO_STORAGE_PATH` | `~/.opnsense-mcp/macros` | Recorded macros, readable by the owner only. Fields whose names suggest a secret (password, key, token, certificate, private key, PSK, seed, content and similar) are stored as `[REDACTED]`, and response bodies of reads are not kept. A call with a redacted field is not replayed; to replay it, edit the recording so the field is a `{{parameter}}` and pass the value when playing. The matching is by field name, so treat recordings as sensitive anyway |
+| `CAPTURE_PATH` | `~/.opnsense-mcp/captures` | Where `download_packet_capture` saves captures. It writes only here, never replaces a file, and creates files readable by the server's user only |
 | `IAC_ENABLED` | `true` | `false` hides the `iac_*` tools. Their deployment state is kept in `~/.opnsense-mcp/state` |
 
 ## Interface names

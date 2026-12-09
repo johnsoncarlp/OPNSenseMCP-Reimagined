@@ -996,7 +996,7 @@
     },
     {
       "name": "download_packet_capture",
-      "description": "Save a capture as a zip of .pcap files (one per interface) on the machine running this server, for Wireshark. Stop the capture first: a running capture can download empty.",
+      "description": "Save a capture as a zip of .pcap files (one per interface) in the captures directory on the machine running this server, for Wireshark. Returns the path. Stop the capture first: a running capture can download empty.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1004,9 +1004,9 @@
             "type": "string",
             "description": "Job id"
           },
-          "path": {
+          "fileName": {
             "type": "string",
-            "description": "Where to save the zip (default: the system temp directory)"
+            "description": "File name for the zip, saved in the captures directory (CAPTURE_PATH, default ~/.opnsense-mcp/captures). Default: opnsense-capture-<job>-<time>.zip"
           }
         },
         "required": [

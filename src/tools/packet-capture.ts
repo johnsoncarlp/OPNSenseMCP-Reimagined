@@ -33,7 +33,12 @@ const capturePacketsHandler: ToolHandler = async (ctx, args, name) => {
       case 'list_packet_captures': result = await pc.list(); break;
       case 'get_packet_capture': result = await pc.view(needJob(), a.detail, a.limit); break;
       case 'stop_packet_capture': await pc.stop(needJob()); result = { stopped: a.jobId }; break;
-      case 'download_packet_capture': result = { savedTo: await pc.download(needJob(), a.path) }; break;
+      case 'download_packet_capture':
+        if (a.path !== undefined) {
+          throw new McpError(ErrorCode.InvalidParams, 'download_packet_capture no longer takes "path". Pass "fileName" (a plain file name); the file is saved in the captures directory (CAPTURE_PATH, default ~/.opnsense-mcp/captures).');
+        }
+        result = { savedTo: await pc.download(needJob(), a.fileName) };
+        break;
       default: await pc.remove(needJob()); result = { deleted: a.jobId };
     }
     return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
@@ -128,12 +133,12 @@ export const packetCaptureTools: ToolEntry[] = [
   {
     definition: {
       name: 'download_packet_capture',
-      description: 'Save a capture as a zip of .pcap files (one per interface) on the machine running this server, for Wireshark. Stop the capture first: a running capture can download empty.',
+      description: 'Save a capture as a zip of .pcap files (one per interface) in the captures directory on the machine running this server, for Wireshark. Returns the path. Stop the capture first: a running capture can download empty.',
       inputSchema: {
         type: 'object',
         properties: {
           jobId: { type: 'string', description: 'Job id' },
-          path: { type: 'string', description: 'Where to save the zip (default: the system temp directory)' }
+          fileName: { type: 'string', description: 'File name for the zip, saved in the captures directory (CAPTURE_PATH, default ~/.opnsense-mcp/captures). Default: opnsense-capture-<job>-<time>.zip' }
         },
         required: ['jobId']
       }

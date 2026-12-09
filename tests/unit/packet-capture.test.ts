@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-import { describe, it, expect, jest } from '@jest/globals';
+import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { PacketCaptureResource } from '../../src/resources/diagnostics/packet-capture.js';
 
 jest.useFakeTimers({ advanceTimers: 2000 });
@@ -52,5 +55,57 @@ describe('PacketCaptureResource', () => {
   it('rejects job ids that are not UUIDs (no path injection)', async () => {
     const pc = new PacketCaptureResource(client() as any);
     await expect(pc.stop('../core/firmware/upgrade')).rejects.toThrow(/Not a capture job id/);
+  });
+});
+
+describe('download_packet_capture stays in the captures directory', () => {
+  let root: string;
+  let victim: string;
+  const ORIGINAL = process.env.CAPTURE_PATH;
+  const CWD = process.cwd();
+  const zip = Buffer.from('PK\x03\x04zip');
+  const pc = () => new PacketCaptureResource({ ...client(), getBinary: jest.fn(async () => zip) } as any);
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'capture-test-'));
+    process.env.CAPTURE_PATH = path.join(root, 'captures');
+    victim = path.join(root, '.bashrc');
+    fs.writeFileSync(victim, 'keep me');
+    // Relative names resolve under root/work, so '../.bashrc' aims at victim.
+    fs.mkdirSync(path.join(root, 'work'));
+    process.chdir(path.join(root, 'work'));
+  });
+  afterEach(() => {
+    process.chdir(CWD);
+    if (ORIGINAL === undefined) delete process.env.CAPTURE_PATH; else process.env.CAPTURE_PATH = ORIGINAL;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it.each([
+    (r: string) => path.join(r, '.bashrc'),
+    () => '../.bashrc',
+    () => 'sub/x.zip',
+    () => '.hidden.zip',
+  ])('refuses a destination outside the directory (%#) and leaves other files alone', async (dest) => {
+    await expect(pc().download(JOB, dest(root))).rejects.toThrow(/plain file name/);
+    expect(fs.readFileSync(victim, 'utf8')).toBe('keep me');
+  });
+
+  it('saves into the captures directory, owner-only', async () => {
+    const file = await pc().download(JOB, 'wan-issue');
+    expect(file).toBe(path.join(root, 'captures', 'wan-issue.zip'));
+    expect(fs.readFileSync(file)).toEqual(zip);
+    if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  it('never replaces an existing file', async () => {
+    await pc().download(JOB, 'same.zip');
+    await expect(pc().download(JOB, 'same.zip')).rejects.toThrow(/already exists/);
+  });
+
+  it('picks a name when none is given', async () => {
+    const file = await pc().download(JOB);
+    expect(path.dirname(file)).toBe(path.join(root, 'captures'));
+    expect(path.basename(file)).toMatch(new RegExp(`^opnsense-capture-${JOB}-.*\\.zip$`));
   });
 });
