@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
 - `macro_play` with parameters works: string values were inserted with an extra pair of quotes, which made every call with a parameter fail with invalid JSON. Templates are now filled inside string values only; a value that fills a whole string keeps its type (#11).
+- HTTP transport (`/mcp`): request bodies over 1 MiB get 413, invalid JSON gets 400 instead of 500, and a request that is not `initialize` and has no session gets 400 (404 for an unknown session id) instead of creating a server instance that was never closed (#19).
 
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 
