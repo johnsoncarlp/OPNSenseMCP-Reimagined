@@ -7011,9 +7011,10 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       maxConcurrency: 5
     });
 
-    // Update state
-    if (result.success) {
-      await this.stateStore!.updateDeploymentState(plan.name, result);
+    // Record what was changed, also after a partial failure: resources
+    // created before the failure exist on the firewall and must be in state.
+    if (result.executedChanges.length > 0) {
+      await this.stateStore!.updateDeploymentState(plan.name, result, plan);
     }
 
     return {

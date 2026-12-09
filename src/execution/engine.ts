@@ -82,6 +82,8 @@ export class ExecutionEngine {
     const startTime = Date.now();
     const executedChanges: ExecutedChange[] = [];
     const failedChanges: FailedChange[] = [];
+    // Each result carries the logs of its own run only.
+    this.logs = [];
     let rollbackPerformed = false;
 
     this.log('info', `Starting execution of plan: ${plan.id}`);
