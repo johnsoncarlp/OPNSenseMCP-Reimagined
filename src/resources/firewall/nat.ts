@@ -5,7 +5,7 @@
 // NAT Rule Resource Implementation for OPNsense
 // Uses the MVC API (nat-api.ts) where the firewall has it; SSH + config.xml otherwise.
 import { OPNSenseAPIClient } from '../../api/client.js';
-import SSHExecutor from '../ssh/executor.js';
+import SSHExecutor, { sshConfigured } from '../ssh/executor.js';
 import { logger } from '../../utils/logger.js';
 import { NatApiResource, ApiNatMode } from './nat-api.js';
 import { LegacyNat, LegacyOutbound, LegacyPortForward, ModelOutbound } from './nat-legacy.js';
@@ -87,7 +87,7 @@ export class NATResource {
     this.api = new NatApiResource(client);
     
     // Check if SSH is configured
-    if (process.env.OPNSENSE_SSH_HOST && process.env.OPNSENSE_SSH_USERNAME) {
+    if (sshConfigured()) {
       this.sshExecutor = new SSHExecutor();
       if (this.debugMode) {
         logger.debug('[NATResource] SSH configured, using SSH/CLI for NAT management');
@@ -161,7 +161,7 @@ export class NATResource {
    * from the config backup.
    */
   private async hiddenOutbound(): Promise<ModelOutbound[]> {
-    let mode: string | null = null;
+    let mode: string | null;
     try { mode = await this.api.getMode(); } catch { return []; }
     if (mode !== 'automatic' && mode !== 'disabled') return [];
     try {

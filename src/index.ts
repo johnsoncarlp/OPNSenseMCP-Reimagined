@@ -83,7 +83,7 @@ import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
 import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
 import InterfaceConfigResource from './resources/network/interfaces.js';
-import SSHExecutor from './resources/ssh/executor.js';
+import SSHExecutor, { sshConfigured } from './resources/ssh/executor.js';
 import { MonitResource } from './resources/services/monitoring/monit.js';
 import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
 import { AcmeClientResource } from './resources/services/acme/client.js';
@@ -117,6 +117,7 @@ const ConfigSchema = z.object({
   clientKeyPath: z.string().optional(),
   clientCertPfxPath: z.string().optional(),
   clientCertPassphrase: z.string().optional(),
+  caPath: z.string().optional(),
   dryRun: z.boolean().default(false),
   readOnly: z.boolean().default(false)
 });
@@ -243,7 +244,8 @@ class OPNSenseMCPServer {
           clientCertPath: process.env.OPNSENSE_CLIENT_CERT_PATH,
           clientKeyPath: process.env.OPNSENSE_CLIENT_KEY_PATH,
           clientCertPfxPath: process.env.OPNSENSE_CLIENT_CERT_PFX_PATH,
-          clientCertPassphrase: process.env.OPNSENSE_CLIENT_CERT_PASSPHRASE
+          clientCertPassphrase: process.env.OPNSENSE_CLIENT_CERT_PASSPHRASE,
+          caPath: process.env.OPNSENSE_CA_PATH
         }),
         ...getSafetyConfig()
       };
@@ -324,7 +326,8 @@ class OPNSenseMCPServer {
 
     // SSH settings come from the OPNSENSE_SSH_* environment only and
     // `configure` does not change them, so one executor serves every client.
-    this.sshExecutor ??= new SSHExecutor();
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)
@@ -2944,8 +2947,9 @@ class OPNSenseMCPServer {
         ? allTools.filter(t => !WRITE_TOOL_NAMES.has(t.name))
         : allTools;
 
-      // Hide tools whose API the connected firewall's release doesn't have.
-      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates });
+      // Hide tools whose API the connected firewall's release doesn't have,
+      // and the ssh_* tools when SSH is not configured.
+      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() });
 
       return { tools };
     });
@@ -3262,7 +3266,7 @@ class OPNSenseMCPServer {
       }
 
       // Same check at call time, for clients holding a stale tool list.
-      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates });
+      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() });
       if (versionBlocker) {
         throw new McpError(ErrorCode.InvalidRequest, versionBlocker);
       }
@@ -3288,7 +3292,7 @@ class OPNSenseMCPServer {
           }
           
           try {
-            const config = { ...ConfigSchema.parse(args), ...getSafetyConfig() };
+            const config = { ...ConfigSchema.parse(args), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
             if (config.readOnly) {
               logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
             } else if (config.dryRun) {
@@ -5373,9 +5377,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Firewall reloaded successfully via SSH` :
-                  `❌ Failed to reload firewall: ${result.stderr}`
+                text: result.dryRun
+                  ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
+                  : result.success
+                    ? `✅ Firewall reloaded successfully via SSH`
+                    : `❌ Failed to reload firewall: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -5443,9 +5449,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Configuration backed up successfully:\n${result.stdout}` :
-                  `❌ Backup failed: ${result.stderr}`
+                text: result.dryRun
+                  ? result.stdout
+                  : result.success
+                    ? `✅ Configuration backed up successfully:\n${result.stdout}`
+                    : `❌ Backup failed: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -7044,7 +7052,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       force: args.force
     });
 
-    // Clean up state if successful
+    // Clean up state if successful; on failure keep it, so destroy can be retried.
     if (result.success) {
       await this.stateStore!.deleteDeployment(args.deploymentId);
     }
@@ -7052,7 +7060,9 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
     return {
       content: [{
         type: 'text',
-        text: `Deployment ${args.deploymentId} destroyed successfully`
+        text: result.success
+          ? `Deployment ${args.deploymentId} destroyed.\n\n${this.formatExecutionResult(result)}`
+          : `Deployment ${args.deploymentId} was NOT fully destroyed; its state is kept.\n\n${this.formatExecutionResult(result)}`
       }]
     };
   }
@@ -7123,8 +7133,11 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       });
     }
     
-    if (result.rollbackPerformed) {
-      output += `\n[WARNING] Rollback was performed due to failures\n`;
+    if (result.leftInPlace?.length > 0) {
+      output += `\n[WARNING] Not rolled back. These changes were made before the failure and stay on the firewall:\n`;
+      result.leftInPlace.forEach((change: any) => {
+        output += `  ${change.type} ${change.resourceId}\n`;
+      });
     }
     
     return output;

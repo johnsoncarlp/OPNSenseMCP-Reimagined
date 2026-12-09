@@ -94,7 +94,9 @@ export class Logger {
         }
       }
 
-      this.fileStream = createWriteStream(filePath, { flags: 'a' });
+      // Owner-only: log lines can carry firewall details. Applies when the
+      // file is created; an existing file keeps its mode.
+      this.fileStream = createWriteStream(filePath, { flags: 'a', mode: 0o600 });
 
       this.fileStream.on('error', (err) => {
         // Fall back to stderr if file logging fails

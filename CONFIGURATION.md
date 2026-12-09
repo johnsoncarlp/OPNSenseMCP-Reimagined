@@ -32,7 +32,7 @@ Give the API user only the privileges you need. Reading NAT before 26.1 needs
 | Variable | Default | Effect |
 |---|---|---|
 | `OPNSENSE_READ_ONLY` | `false` | `true`: every mutating API call and SSH command is refused, and write tools are hidden |
-| `OPNSENSE_DRY_RUN` | `false` | `true`: write tools run, but each request is logged and not sent |
+| `OPNSENSE_DRY_RUN` | `false` | `true`: write tools run, but each request is logged (method, path and payload keys; the payload, with secrets redacted, at `LOG_LEVEL=debug`) and not sent |
 
 Only the operator can set these; no tool call can change them. If both are
 set, read-only wins. Start a new setup with `OPNSENSE_READ_ONLY=true`, move to
@@ -44,21 +44,33 @@ how they are enforced.
 
 | Variable | Default | Description |
 |---|---|---|
-| `OPNSENSE_VERIFY_SSL` | `true` | `false` accepts the firewall's self-signed certificate. Better: trust its CA on this machine |
+| `OPNSENSE_CA_PATH` | | PEM file with the CA that issued the web GUI certificate, or the certificate itself if it is self-signed. Use this for a self-signed or private-CA firewall |
+| `OPNSENSE_VERIFY_SSL` | `true` | `false` turns certificate checks off, so anyone on the network path can impersonate the firewall and read the API key and secret. The server logs a warning. Use `OPNSENSE_CA_PATH` instead |
 | `OPNSENSE_CLIENT_CERT_PATH`, `OPNSENSE_CLIENT_KEY_PATH` | | Client certificate and key (PEM), if the web GUI requires one |
 | `OPNSENSE_CLIENT_CERT_PFX_PATH` | | The same as one PKCS#12 file |
 | `OPNSENSE_CLIENT_CERT_PASSPHRASE` | | Passphrase for the key or PFX |
+
+Export the CA from System > Trust > Authorities in the OPNsense GUI (or the
+web GUI certificate from System > Trust > Certificates, if it is
+self-signed). The host name or address in `OPNSENSE_HOST` must be one the
+certificate names. Node.js does not read the operating system's trust store
+unless `NODE_EXTRA_CA_CERTS` or `--use-system-ca` is set, so trusting the CA
+on the machine alone is not enough. An `http://` host sends the API key and
+secret unencrypted; the server logs a warning for it.
 
 ## SSH (optional)
 
 Needed only for the `ssh_*` tools, and for changing port forwards before 26.1
 and the NAT mode before 26.1.11, which the API cannot do on those releases.
+SSH is on only when `OPNSENSE_SSH_HOST` and a key or password are set;
+otherwise the `ssh_*` tools are hidden. Nothing falls back to
+`OPNSENSE_HOST` or to a key in `~/.ssh`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `OPNSENSE_SSH_HOST` | | Firewall address; SSH is off when unset |
-| `OPNSENSE_SSH_USERNAME` | | Usually `root` |
-| `OPNSENSE_SSH_KEY_PATH` | | Private key (preferred) |
+| `OPNSENSE_SSH_HOST` | | Firewall address; required for SSH |
+| `OPNSENSE_SSH_USERNAME` | `root` | |
+| `OPNSENSE_SSH_KEY_PATH` | | Private key (preferred); `~/` is expanded. This or the password is required for SSH |
 | `OPNSENSE_SSH_PASSPHRASE` | | Passphrase for the key |
 | `OPNSENSE_SSH_PASSWORD` | | Password, if not using a key |
 | `OPNSENSE_SSH_PORT` | `22` | |
@@ -98,7 +110,7 @@ localhost, or put something in front that authenticates.
 | Variable | Default | Description |
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | `ERROR`, `WARN`, `INFO` or `DEBUG` |
-| `LOG_FILE` | | Also log to this file (logs always go to stderr) |
+| `LOG_FILE` | | Also log to this file (logs always go to stderr). A new file is created readable by its owner only |
 | `LOG_MAX_SIZE` | 10 MB | Rotate the log file at this size (bytes) |
 | `LOG_MAX_FILES` | `5` | Rotated files to keep |
 | `MCP_DEBUG` | `false` | Debug output from every resource. `DEBUG_SSH`, `DEBUG_NAT`, `DEBUG_FIREWALL` and `DEBUG_INTERFACES` turn it on for one area |
