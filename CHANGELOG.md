@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
 
 ### Fixed
+- `package.json` requires the dependency versions with the security fixes (MCP SDK 1.32.0, axios 1.20.0, zod 4.6.6, follow-redirects 1.16.2), not only `bun.lock`, so an npx install cannot resolve older ones (#98).
+
+- The safety-modes doc names `src/tools/writes.ts` as the list of write tools (#100).
+
 - An HTTP redirect from the firewall now says where it points and to set that URL as the host, instead of a bare "API error: 301" (#99).
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
