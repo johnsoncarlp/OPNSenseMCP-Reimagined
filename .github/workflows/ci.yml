@@ -33,6 +33,9 @@ jobs:
     - name: Run tests
       run: bun run test
 
+    - name: Check docs/TOOLS.md and the README support matrix are current
+      run: bun run docs:tools --check
+
     # Pack the real publishable tarball so node-compat can install exactly what
     # users would get from npm, rather than a bare dist/ with no dependencies.
     - name: Pack the package

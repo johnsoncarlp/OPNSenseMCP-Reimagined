@@ -1,4 +1,4 @@
-# Contributing to OPNSense MCP Server
+# Contributing to OPNSenseMCP-Reimagined
 
 We love your input! We want to make contributing to this project as easy and transparent as possible.
 
@@ -40,25 +40,19 @@ Pull requests for new tools are welcome. A good tool:
 
 ## Project Structure
 
-```
-src/
-├── api/          # OPNsense API client
-├── resources/    # Resource implementations
-├── iac/          # Infrastructure as Code base
-├── state/        # State management
-├── deployment/   # Deployment planning
-└── execution/    # Execution engine
-```
+The README has the layout. Most work happens in `src/index.ts` (tool
+definitions and handlers) and `src/resources/` (one module per OPNsense area).
 
-## Adding New Resources
+## Adding an IaC resource type
 
-1. Create a new resource class extending `IaCResource`
-2. Implement required methods:
-   - `validate()`
-   - `toApiPayload()`
-   - `fromApiResponse()`
-3. Register the resource in `resources/registry.ts`
-4. Add tests for the new resource
+The `iac_*` tools plan and apply resources built on `IaCResource`
+(`src/resources/base.ts`):
+
+1. Extend `IaCResource` and implement `type`, `schema`, `toAPIPayload()`,
+   `fromAPIResponse()` and `getRequiredPermissions()`
+   (`src/resources/network/vlan-iac.ts` is an example).
+2. Register it in `src/resources/registry.ts`.
+3. Add tests.
 
 ## Testing
 
@@ -69,6 +63,11 @@ npm test
 # Run tests with coverage
 npm run test:coverage
 ```
+
+Before a pull request, these must pass too: `npx tsc --noEmit` (unused locals
+are an error) and `npm run docs:tools -- --check`, which CI also runs, and
+`npm run audit:api -- --check` if you call a new endpoint (it clones about
+1 GB of OPNsense source, so CI does not run it).
 
 ## Commit Messages
 

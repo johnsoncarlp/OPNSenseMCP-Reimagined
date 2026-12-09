@@ -1,12 +1,3 @@
 {
-  "dhcpv4/leases/searchlease": "ISC DHCP left core after 25.7 (now the isc-dhcp plugin); the lease tools also read Kea and dnsmasq and skip a server that answers 404",
-  "dhcpv4/leases/get": "ISC DHCP, see PR #125",
-  "dhcpv4/service/reconfigure": "ISC DHCP, see PR #125",
-  "dhcpv4/service/status": "ISC DHCP, see PR #125",
-  "dhcpv4/settings/get": "ISC DHCP static mappings, see PR #125",
-  "dhcpv4/settings/searchstaticmap": "ISC DHCP static mappings, see PR #125",
-  "dhcpv4/settings/addstaticmap": "ISC DHCP static mappings, see PR #125",
-  "dhcpv4/settings/setstaticmap": "ISC DHCP static mappings, see PR #125",
-  "dhcpv4/settings/delstaticmap": "ISC DHCP static mappings, see PR #125",
-  "firewall/nat/apply": "NAT write path is SSH/config.xml based; the MVC source_nat/d_nat move is in PRs #126-#128"
+  "dhcpv4/leases/searchlease": "ISC DHCP left core after 25.7 (now the isc-dhcp plugin); the lease tools also read Kea and dnsmasq and skip a server that answers 404"
 }

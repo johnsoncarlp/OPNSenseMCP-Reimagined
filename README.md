@@ -66,7 +66,7 @@ license requires.
 - Firewall log with filters, live pf states, and clearing states for one host or rule
 
 ### 🌐 NAT
-- Outbound NAT, port forwards, 1:1 NAT and NPTv6, and the NAT mode (automatic/hybrid/manual/disabled)
+- Outbound NAT rules, port forwards and the NAT mode (automatic/hybrid/manual/disabled); 1:1 NAT and NPTv6 rules are listed
 - No-NAT exception rules
 - The same tools on every supported release. Where a release keeps NAT outside the
   API (port forwards before 26.1, the NAT mode before 26.1.11), reads come from
@@ -105,9 +105,11 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 ### 📊 Additional Capabilities
 - Kea DHCP leases, subnets and static reservations
 - DNS blocklist configuration, including the DNSBL allowlist
-- HAProxy load balancer support
+- HAProxy load balancer (plugin) and ACME certificates (plugin)
+- Monit services, tests and alerts
 - Configuration backups, plus the firewall's own config history and revert
-- Infrastructure as Code support
+- Infrastructure as Code: plan, apply and destroy a set of VLANs and rules
+- Macros: record a sequence of tool calls, replay it, or turn it into a new tool
 
 ## Supported OPNsense releases
 
