@@ -5348,7 +5348,11 @@ class OPNSenseMCPServer {
           await this.ensureInitialized();
           
           try {
-            const result = await this.sshExecutor!.execute('configctl filter reload && pfctl -f /tmp/rules.debug');
+            // configctl filter reload regenerates the ruleset and loads it.
+            // No separate `pfctl -f /tmp/rules.debug`: that could load a
+            // stale file if the reload failed partway or ran asynchronously.
+            const result = await this.sshExecutor!.execute('configctl filter reload');
+            const output = [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
             
             return {
               content: [{
@@ -5356,8 +5360,8 @@ class OPNSenseMCPServer {
                 text: result.dryRun
                   ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
                   : result.success
-                    ? `✅ Firewall reloaded successfully via SSH`
-                    : `❌ Failed to reload firewall: ${result.stderr}`
+                    ? `✅ Firewall reloaded via SSH (configctl filter reload)${output ? `:\n${output}` : ''}`
+                    : `❌ Failed to reload firewall: ${output || `exit code ${result.exitCode}`}`
               }]
             };
           } catch (error: any) {
