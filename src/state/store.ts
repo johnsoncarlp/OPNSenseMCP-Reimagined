@@ -212,6 +212,14 @@ export class ResourceStateStore {
   }
 
   /**
+   * Forget a plan: a plan is applied at most once, because it was computed
+   * against the state before it ran.
+   */
+  async deletePlan(planId: string): Promise<void> {
+    this.plans?.delete(planId);
+  }
+
+  /**
    * Get a stored plan
    */
   async getPlan(planId: string): Promise<any | null> {

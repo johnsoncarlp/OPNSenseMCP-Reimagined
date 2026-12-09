@@ -6924,6 +6924,10 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       );
     }
 
+    // A plan was computed against the state before it ran: apply it once.
+    // Planning again diffs against the state this run records.
+    await this.stateStore!.deletePlan(args.planId);
+
     // Execute plan
     const result = await this.engine!.execute(plan, {
       dryRun: false,
@@ -6933,7 +6937,9 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
 
     // Record what was changed, also after a partial failure: resources
     // created before the failure exist on the firewall and must be in state.
-    if (result.executedChanges.length > 0) {
+    // Not in dry-run mode: nothing was created, and a placeholder uuid in
+    // state would break a later real destroy.
+    if (result.executedChanges.length > 0 && !this.client?.isDryRun()) {
       await this.stateStore!.updateDeploymentState(plan.name, result, plan);
     }
 
@@ -6961,15 +6967,22 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       resourcesArray
     );
 
-    // Execute destruction
+    // Execute destruction. Keep going past a failed delete, so one stuck
+    // resource does not leave the others in place.
     const result = await this.engine!.execute(plan, {
       dryRun: false,
-      force: args.force
+      force: args.force,
+      continueOnError: true
     });
 
-    // Clean up state if successful; on failure keep it, so destroy can be retried.
-    if (result.success) {
-      await this.stateStore!.deleteDeployment(args.deploymentId);
+    // Dry run: nothing was deleted, so the state stays as it is.
+    if (!this.client?.isDryRun()) {
+      if (result.success) {
+        await this.stateStore!.deleteDeployment(args.deploymentId);
+      } else if (result.executedChanges.length > 0) {
+        // Drop what was deleted and keep the rest, so destroy can be retried.
+        await this.stateStore!.updateDeploymentState(args.deploymentId, result, plan);
+      }
     }
 
     return {

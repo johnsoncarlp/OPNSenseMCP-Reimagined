@@ -335,6 +335,12 @@ export class ExecutionEngine {
     const uuid = ExecutionEngine.opnsenseUuid(resource);
     if (!uuid) throw new Error(`No OPNsense uuid recorded for ${resource.type} "${resource.id}"; cannot delete it`);
     const response = await this.client.post(`${api.base}/${api.del}/${uuid}`, {});
+    // "not found": already gone (deleted by hand, or by an earlier destroy
+    // that failed later), which is what a delete wants.
+    if (response?.result === 'not found') {
+      this.log('warn', `${resource.type} "${resource.id}" (${uuid}) was already gone from OPNsense`);
+      return;
+    }
     if (!isDryRunResponse(response) && response?.result !== 'deleted') {
       throw new Error(`OPNsense did not delete ${resource.type} "${resource.id}" (${uuid}): ${JSON.stringify(response)}`);
     }
