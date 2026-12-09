@@ -24,6 +24,35 @@ export function isMissingEndpoint(response: { status: number; data?: any }): boo
   return response.status === 400 && /\b(controller|action) \S+ not found\b/i.test(msg);
 }
 
+const SECRET_KEY = /pass|secret|key|token|private|prv|pem|payload|cert|crt|psk|auth|content/i;
+
+/**
+ * Dotted key paths of a request payload, without values, for logs that may
+ * be kept (stderr, LOG_FILE). E.g. { rule: { description, interface } } ->
+ * ['rule.description', 'rule.interface'].
+ */
+export function payloadKeys(data: unknown, prefix = '', depth = 0, out: string[] = []): string[] {
+  if (data === null || typeof data !== 'object' || Array.isArray(data) || depth > 3) {
+    if (prefix) out.push(prefix);
+    return out;
+  }
+  const entries = Object.entries(data as Record<string, unknown>);
+  if (entries.length === 0 && prefix) out.push(prefix);
+  for (const [k, v] of entries) {
+    if (out.length >= 50) break;
+    payloadKeys(v, prefix ? `${prefix}.${k}` : k, depth + 1, out);
+  }
+  return out;
+}
+
+/** The payload with values of secret-looking keys (password, key, cert, ...) replaced. */
+export function redactPayload(data: unknown): unknown {
+  if (Array.isArray(data)) return data.map(redactPayload);
+  if (data === null || typeof data !== 'object') return data;
+  return Object.fromEntries(Object.entries(data as Record<string, unknown>).map(([k, v]) =>
+    [k, SECRET_KEY.test(k) && (v === null || typeof v !== 'object') ? '[redacted]' : redactPayload(v)]));
+}
+
 export class OPNSenseAPIError extends Error {
   constructor(
     message: string,
@@ -264,7 +293,8 @@ export class OPNSenseAPIClient {
   ): { result: string; dryRun?: boolean; readOnly?: boolean; message: string; wouldSend?: { method: string; path: string; data?: any } } | undefined {
     if (this.readOnly) {
       const message = `Blocked ${method} ${path}: client is in read-only mode (OPNSENSE_READ_ONLY). No request was sent.`;
-      logger.warn('[API Read-Only] ' + message, { method, path, data });
+      logger.warn('[API Read-Only] ' + message, { method, path, keys: payloadKeys(data) });
+      logger.debug('[API Read-Only] payload', redactPayload(data));
       this.recordCall(method, path, undefined, data, undefined, 0, {
         code: 'READ_ONLY_MODE',
         message
@@ -274,7 +304,8 @@ export class OPNSenseAPIClient {
 
     if (this.dryRun) {
       const message = `DRY RUN: would have sent ${method} ${path} — request was not executed.`;
-      logger.warn('[API Dry Run] ' + message, { method, path, data });
+      logger.warn('[API Dry Run] ' + message, { method, path, keys: payloadKeys(data) });
+      logger.debug('[API Dry Run] payload', redactPayload(data));
       const response = {
         result: 'dry-run',
         dryRun: true,
