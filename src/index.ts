@@ -303,8 +303,14 @@ class OPNSenseMCPServer {
     client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
 
     this.vlanResource = new VlanResource(client);
+    // SSH settings come from the OPNSENSE_SSH_* environment only and
+    // `configure` does not change them, so one executor serves every client
+    // and every resource that uses SSH (NAT before 24.1).
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
+
     this.firewallRuleResource = new FirewallRuleResource(client);
-    this.natResource = new NATResource(client);
+    this.natResource = new NATResource(client, this.sshExecutor);
     this.keaDhcpResource = new KeaDhcpResource(client);
     this.statusResource = new StatusResource(client);
     this.gatewayResource = new GatewayResource(client);
@@ -323,11 +329,6 @@ class OPNSenseMCPServer {
     this.interfaceConfigResource = new InterfaceConfigResource(client);
     this.monitResource = new MonitResource(client);
     this.acmeResource = new AcmeClientResource(client);
-
-    // SSH settings come from the OPNSENSE_SSH_* environment only and
-    // `configure` does not change them, so one executor serves every client.
-    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
-    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)

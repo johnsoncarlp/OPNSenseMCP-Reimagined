@@ -142,6 +142,8 @@ export class SSHExecutor extends EventEmitter {
   private readonly dryRun: boolean = process.env.OPNSENSE_DRY_RUN === 'true';
   private readonly readOnly: boolean = process.env.OPNSENSE_READ_ONLY === 'true';
 
+  private idleTimer: ReturnType<typeof setInterval> | null = null;
+
   constructor(config?: Partial<SSHConfig>) {
     super();
 
@@ -149,11 +151,25 @@ export class SSHExecutor extends EventEmitter {
     this.config = this.buildConfig(config);
     
     // Set up auto-disconnect after idle time
-    setInterval(() => {
+    // unref(): the check must not keep the process alive on its own.
+    this.idleTimer = setInterval(() => {
       if (this.isConnected && Date.now() - this.lastActivity > 300000) { // 5 minutes idle
         this.disconnect();
       }
     }, 60000); // Check every minute
+    this.idleTimer.unref();
+  }
+
+  /**
+   * Stop the idle check and close the connection. The executor is not used
+   * after this.
+   */
+  dispose(): void {
+    if (this.idleTimer) {
+      clearInterval(this.idleTimer);
+      this.idleTimer = null;
+    }
+    this.disconnect();
   }
 
   /**

@@ -83,11 +83,16 @@ export class NATResource {
   private api: NatApiResource;
   private legacy: LegacyNat;
 
-  constructor(client: OPNSenseAPIClient) {
+  /**
+   * @param sshExecutor the server's shared executor (null: SSH not
+   *   configured). Left out, NATResource builds its own when SSH is configured.
+   */
+  constructor(client: OPNSenseAPIClient, sshExecutor?: SSHExecutor | null) {
     this.api = new NatApiResource(client);
     
-    // Check if SSH is configured
-    if (sshConfigured()) {
+    if (sshExecutor !== undefined) {
+      this.sshExecutor = sshExecutor;
+    } else if (sshConfigured()) {
       this.sshExecutor = new SSHExecutor();
       if (this.debugMode) {
         logger.debug('[NATResource] SSH configured, using SSH/CLI for NAT management');
