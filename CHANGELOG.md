@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dry-run and read-only mode log the method, path and payload keys of a blocked or simulated write at WARN, not the payload. The payload, with secret-looking values redacted, is logged at DEBUG (#21).
 - `LOG_FILE` is created with mode 0600. An existing file keeps its mode.
 
+- `iac_apply_deployment` calls the right endpoints: VLAN changes went to `/api/api/...` and always failed with "Endpoint not found", and firewall rules were "not implemented". Each change is now applied (VLAN reconfigure, filter apply), and updates and deletes address the OPNsense uuid recorded at create time instead of the IaC id (#7).
+
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
 - The OPNsense API client no longer follows HTTP redirects, so the API key and secret are never resent to another URL.
