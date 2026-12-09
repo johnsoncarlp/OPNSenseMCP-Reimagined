@@ -4,7 +4,8 @@
 
 /**
  * Deployment Execution Engine
- * Executes deployment plans with rollback support
+ * Executes deployment plans. There is no rollback: a failure stops the run
+ * and the result lists the changes already made.
  */
 
 import { DeploymentPlan, ExecutionWave, ResourceChange } from '../deployment/planner';
@@ -16,7 +17,13 @@ export interface ExecutionResult {
   planId: string;
   executedChanges: ExecutedChange[];
   failedChanges?: FailedChange[];
+  /**
+   * Always false: the engine has no rollback. Changes made before a failure
+   * stay on the firewall and are listed in `leftInPlace`.
+   */
   rollbackPerformed: boolean;
+  /** Changes that succeeded before a failure stopped the run; not undone. */
+  leftInPlace?: ExecutedChange[];
   duration: number;
   logs: ExecutionLog[];
 }
@@ -82,7 +89,7 @@ export class ExecutionEngine {
     const startTime = Date.now();
     const executedChanges: ExecutedChange[] = [];
     const failedChanges: FailedChange[] = [];
-    let rollbackPerformed = false;
+    let aborted = false;
 
     this.log('info', `Starting execution of plan: ${plan.id}`);
 
@@ -110,8 +117,8 @@ export class ExecutionEngine {
           failedChanges.push(...waveResults.failed);
           
           if (!options.continueOnError) {
-            this.log('error', 'Wave execution failed, initiating rollback');
-            rollbackPerformed = await this.rollback(executedChanges);
+            this.log('error', 'Wave execution failed; stopping. Changes already made are not rolled back.');
+            aborted = true;
             break;
           }
         }
@@ -120,18 +127,20 @@ export class ExecutionEngine {
         this.createCheckpoint(wave.wave, executedChanges);
       }
     } catch (error: any) {
-      this.log('error', `Execution failed: ${error.message}`);
-      rollbackPerformed = await this.rollback(executedChanges);
+      this.log('error', `Execution failed: ${error.message}. Changes already made are not rolled back.`);
+      failedChanges.push({ changeId: 'execution', resourceId: '(execution)', error: error.message, canRetry: true });
+      aborted = true;
     }
 
     const duration = Date.now() - startTime;
     
     return {
-      success: failedChanges.length === 0 && !rollbackPerformed,
+      success: failedChanges.length === 0 && !aborted,
       planId: plan.id,
       executedChanges,
       failedChanges: failedChanges.length > 0 ? failedChanges : undefined,
-      rollbackPerformed,
+      rollbackPerformed: false,
+      leftInPlace: failedChanges.length > 0 ? executedChanges.filter(c => c.status === 'success') : undefined,
       duration,
       logs: this.logs
     };
@@ -312,43 +321,6 @@ export class ExecutionEngine {
     }
 
     throw new Error(`Delete not implemented for resource type: ${resource.type}`);
-  }
-
-  /**
-   * Rollback executed changes
-   */
-  private async rollback(executedChanges: ExecutedChange[]): Promise<boolean> {
-    this.log('warn', 'Starting rollback procedure');
-    
-    // Rollback in reverse order
-    const reversedChanges = [...executedChanges].reverse();
-    
-    for (const change of reversedChanges) {
-      try {
-        this.log('info', `Rolling back ${change.type} for ${change.resourceId}`);
-        
-        // Rollback logic based on change type
-        switch (change.type) {
-          case 'create':
-            // Delete the created resource
-            // await this.deleteResource(...);
-            break;
-          case 'update':
-            // Restore previous state
-            // await this.updateResource(...);
-            break;
-          case 'delete':
-            // Recreate the deleted resource
-            // await this.createResource(...);
-            break;
-        }
-      } catch (error: any) {
-        this.log('error', `Failed to rollback ${change.resourceId}: ${error.message}`);
-        return false;
-      }
-    }
-    
-    return true;
   }
 
   /**
