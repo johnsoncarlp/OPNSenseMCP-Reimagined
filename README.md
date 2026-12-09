@@ -67,7 +67,7 @@ license requires.
 
 ### 🌐 NAT
 - Outbound NAT, port forwards, 1:1 NAT and NPTv6 over the OPNsense API (24.1+; port forwards 26.1+)
-- NAT mode (automatic/hybrid/manual/disabled) over the API on 26.7+
+- NAT mode (automatic/hybrid/manual/disabled) over the API on 26.1.11+
 - No-NAT exception rules
 - Falls back to editing the config over SSH on releases without the API
 
@@ -110,7 +110,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 
 ### Prerequisites
 - Node.js 18+ to run the server (Bun 1.1.39+ to develop on it)
-- OPNsense firewall: tested on 26.7. Older releases work, but tools they cannot serve are hidden
+- OPNsense firewall: tested on 24.1, 25.7 and 26.7 (see [Tested releases](#tested-releases)). Tools a release cannot serve are hidden
 - API credentials for OPNsense
 - SSH access (optional, for advanced features)
 
@@ -348,6 +348,61 @@ code too.
 Testing against a real firewall is up to you: run your build with
 `OPNSENSE_READ_ONLY=true` or `OPNSENSE_DRY_RUN=true` first.
 
+### Tested releases
+
+Besides the unit tests, each release below was tested end to end through the
+MCP protocol, with the built server:
+
+| Release | Where | Reads | Dry-run writes | Packet capture | Real writes |
+|---|---|---|---|---|---|
+| 26.7.10 | a production firewall | 57 tools, all pass | 19/19 | pass | 21 checks pass |
+| 25.7 | throwaway VM | 48 tools, all pass | 13/13 | pass | 20 checks pass |
+| 24.1 | throwaway VM | 45 tools, all pass | 13/13 | pass | 20 checks pass |
+
+**How.** The VMs run the official OPNsense *nano* image of that release
+(unpatched x.y.0) on Proxmox. A first-boot script on the serial console assigns
+a single WAN interface by DHCP (no LAN, so no DHCP server leaks onto the host
+network), opens the API to one test workstation, and creates an API key. A
+local harness then drives the built server over stdio:
+
+1. **Reads**: every read tool with `OPNSENSE_READ_ONLY=true`.
+2. **Dry run**: write tools with `OPNSENSE_DRY_RUN=true` must say what they would do and send nothing.
+3. **Packet capture**: start, list, view, stop, download and delete a capture.
+4. **Real writes**: create, change and delete throwaway objects: an alias (and
+   its live pf table), a firewall rule (update, toggle), a Kea reservation, a
+   port forward, an outbound NAT rule, a DNSBL allowlist entry, a snapshot, and
+   on the VMs also a gateway edit, a gateway group and an interface reload.
+   Each result is checked through the OPNsense API directly, not through the
+   MCP, and the run fails if anything is left behind.
+
+**What differs on older releases** (all found by these runs, not assumed):
+
+| | 24.1 | 25.7 | 26.7 |
+|---|---|---|---|
+| Port forwards (list, create, delete) | needs SSH | needs SSH | API |
+| NAT mode, `nat_analyze_config` | needs SSH | needs SSH | API (from 26.1.11) |
+| Snapshots | hidden (24.7.3+) | ZFS installs only | ZFS installs only |
+| DNSBL allowlist | hidden (25.7.8+) | hidden (25.7.8+) | yes |
+| Gateway groups, interface settings | hidden (26.7+) | hidden (26.7+) | yes |
+| HAProxy / ACME tools | hidden unless the plugin is installed | same | same |
+
+A tool that needs SSH says so and names the release that moved it to the
+API. With SSH credentials configured those tools work on older releases too
+(not covered by these runs).
+
+**Bugs these runs found, all fixed:**
+- 24.x answers an unknown API endpoint with HTTP 400, not 404, so the plugin
+  probes thought HAProxy and ACME were installed, and NAT tools called a
+  port-forward API that 24.x does not have.
+- `nat_create_outbound_rule` failed on 24.x/25.x: it sent an empty `target`, which they require.
+- `update_gateway` refused a dynamic gateway that had never been edited; it now stores it as the GUI does.
+- `list_firewall_rule_order` dropped single-interface rules on 25.1.5 – 26.1.0,
+  where `search_rule` without an interface returns only floating rules.
+- On 26.x, `update_firewall_rule` and the toggles failed: `getRule` returns an
+  `audit` field that `setRule` rejects. Updates now send only the changed fields.
+- `nat_create_port_forward`/`nat_create_outbound_rule` created rules **enabled**
+  when asked for `enabled: false` as a JSON boolean.
+
 ## Development
 
 ### Building from Source
@@ -397,7 +452,7 @@ OPNSenseMCP-Reimagined/
 - Check user has appropriate privileges
 
 ### NAT Features Not Working
-- On OPNsense 24.1+ NAT uses the API; port forwards need 26.1+ and reading/setting the NAT mode needs 26.7+
+- On OPNsense 24.1+ NAT uses the API; port forwards need 26.1+ and reading/setting the NAT mode needs 26.1.11+
 - On older releases NAT falls back to SSH: add SSH credentials to the environment
 
 ## Contributing
@@ -437,4 +492,4 @@ notice, must stay with any copy or substantial portion of this software.
 
 ---
 
-**Fork of**: OPNSenseMCP 0.11.0 | **Tested against**: OPNsense 26.7 | **Last Updated**: December 2026
+**Fork of**: OPNSenseMCP 0.11.0 | **Tested against**: OPNsense 24.1, 25.7, 26.7 | **Last Updated**: December 2026
