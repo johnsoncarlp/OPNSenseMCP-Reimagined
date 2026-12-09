@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: contributing rules
+- `CONTRIBUTING.md` now sets the workflow: an issue for every change, one problem per pull request, branch naming, Conventional Commits for commits and PR titles, squash merge, and private reporting for security issues (#2).
+- Issue forms for bug reports and feature requests (blank issues are off) and a pull request template with the checklist.
+
 ## [1.0.0] - 2026-12-09
 
 First release of this fork. Everything under this heading is what changed from the upstream project.
