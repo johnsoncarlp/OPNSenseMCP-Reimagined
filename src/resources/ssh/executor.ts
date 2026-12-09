@@ -9,7 +9,8 @@
 import { Client, ConnectConfig, ClientChannel } from 'ssh2';
 import { promises as fs } from 'fs';
 import { homedir } from 'os';
-import { join } from 'path';
+import { join, posix } from 'path';
+import { isIP } from 'net';
 import { logger } from '../../utils/logger.js';
 import { EventEmitter } from 'events';
 import { isReadOnlyCommand } from './read-only-commands.js';
@@ -110,6 +111,33 @@ const COMMAND_WHITELIST = [
 
 /** Appended to a timeout result: what was done, and what may still happen. */
 const TIMEOUT_NOTE = 'it was sent KILL and its channel closed, but it may have completed or still be finishing on the firewall';
+
+/** Interface names: igb0, vlan0.10, lagg0_vlan20, ... */
+const INTERFACE_NAME = /^[a-z][a-z0-9_.]{0,15}$/;
+/** Backup file names: letters, digits, `.`, `_`, `-`, ending in .xml. */
+const BACKUP_FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\.xml$/;
+const BACKUP_DIR = '/conf/backup/';
+
+/** Single-quote a word for /bin/sh. */
+export function shellQuote(word: string): string {
+  return `'${word.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Resolve a restore source to a file directly in /conf/backup. Accepts a bare
+ * file name or an absolute path; throws for anything else.
+ */
+export function resolveBackupPath(backupPath: string): string {
+  if (typeof backupPath !== 'string' || backupPath === '') {
+    throw new Error('backupPath is required');
+  }
+  const full = backupPath.startsWith('/') ? posix.normalize(backupPath) : posix.join(BACKUP_DIR, backupPath);
+  const name = full.slice(BACKUP_DIR.length);
+  if (!full.startsWith(BACKUP_DIR) || !BACKUP_FILE_NAME.test(name)) {
+    throw new Error(`backupPath must be a .xml file directly in ${BACKUP_DIR} (letters, digits, ".", "_", "-"), e.g. ${BACKUP_DIR}config-backup.xml`);
+  }
+  return full;
+}
 
 export class SSHExecutor extends EventEmitter {
   private config: SSHConfig;
@@ -643,6 +671,10 @@ export class SSHExecutor extends EventEmitter {
   async backupConfig(backupName?: string): Promise<CommandResult> {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = backupName || `config-backup-${timestamp}.xml`;
+    if (!BACKUP_FILE_NAME.test(filename)) {
+      throw new Error('backupName must be a file name ending in .xml (letters, digits, ".", "_", "-"; no directories)');
+    }
+    const target = shellQuote(BACKUP_DIR + filename);
 
     // Dry run: the copy is not made, so do not report (or list) a backup.
     if (this.dryRun && !this.readOnly) {
@@ -660,8 +692,8 @@ export class SSHExecutor extends EventEmitter {
     }
 
     const commands = [
-      `cp /conf/config.xml /conf/backup/${filename}`,
-      `ls -la /conf/backup/${filename}`
+      `cp /conf/config.xml ${target}`,
+      `ls -la ${target}`
     ];
     
     const batch = await this.executeBatch(commands);
@@ -681,9 +713,10 @@ export class SSHExecutor extends EventEmitter {
    * Restore configuration via SSH
    */
   async restoreConfig(backupPath: string): Promise<CommandResult> {
+    backupPath = resolveBackupPath(backupPath);
     const commands = [
       `cp /conf/config.xml /conf/config.xml.before-restore`,
-      `cp ${backupPath} /conf/config.xml`,
+      `cp ${shellQuote(backupPath)} /conf/config.xml`,
       'configctl firmware reload',
       '/usr/local/etc/rc.reload_all'
     ];
@@ -746,9 +779,36 @@ export class SSHExecutor extends EventEmitter {
    * Test connectivity between VLANs
    */
   async testVLANConnectivity(sourceInterface: string, targetIP: string): Promise<CommandResult> {
+    if (typeof sourceInterface !== 'string' || !INTERFACE_NAME.test(sourceInterface)) {
+      throw new Error('sourceInterface must be an interface name such as igb0 or vlan0.10');
+    }
+    // IPv4 only, as before: the source address is the interface's inet address.
+    if (typeof targetIP !== 'string' || isIP(targetIP) !== 4) {
+      throw new Error('targetIP must be an IPv4 address');
+    }
+
+    // Look up the interface address here, not in a subshell. -n: never load a driver.
+    const shown = await this.execute(`ifconfig -n ${shellQuote(sourceInterface)}`);
+    const sourceIP = (shown.stdout || '').split('\n')
+      .map(line => line.trim())
+      .filter(line => line.startsWith('inet '))
+      .map(line => line.slice('inet '.length).split(/\s/)[0])
+      .find(addr => isIP(addr) === 4);
+    if (!shown.success || !sourceIP) {
+      return {
+        success: false,
+        stdout: shown.stdout,
+        stderr: shown.stderr || `No IPv4 address found on ${sourceInterface}`,
+        exitCode: 1,
+        duration: shown.duration,
+        command: 'test_vlan_connectivity',
+        timestamp: shown.timestamp
+      };
+    }
+
     const commands = [
-      `ping -c 3 -S \`ifconfig ${sourceInterface} | grep 'inet ' | awk '{print $2}'\` ${targetIP}`,
-      `traceroute -i ${sourceInterface} -m 5 ${targetIP}`
+      `ping -c 3 -S ${shellQuote(sourceIP)} ${shellQuote(targetIP)}`,
+      `traceroute -i ${shellQuote(sourceInterface)} -m 5 ${shellQuote(targetIP)}`
     ];
     
     const batch = await this.executeBatch(commands);
