@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed: Docker image uses the lockfile
 - The Docker image installs exactly the dependency versions in `bun.lock`, for the build and in the image, instead of resolving the ranges fresh on each build. Dev dependencies are not in the image (#25).
 
+### Removed: `uuid` dependency
+- Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
+
 ### Fixed
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
