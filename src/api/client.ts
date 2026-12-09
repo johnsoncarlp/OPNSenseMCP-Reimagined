@@ -208,6 +208,22 @@ export class OPNSenseAPIClient {
   /**
    * Extract error message from various API response formats
    */
+  /**
+   * The message for a non-2xx response. A redirect gets its own: the client
+   * does not follow redirects (they would resend the API credentials), so say
+   * where the firewall pointed and what to configure instead.
+   */
+  private errorMessageFor(response: { status: number; statusText?: string; headers?: any; data?: any }): string {
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers?.location ?? response.headers?.Location;
+      const target = typeof location === 'string' && location ? ` to ${location}` : '';
+      return `OPNsense answered HTTP ${response.status} (redirect${target}). The client does not follow redirects, ` +
+        'because that would resend the API key and secret. Set the host to the URL the firewall redirects to ' +
+        '(usually https:// instead of http://, or the web GUI port).';
+    }
+    return this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+  }
+
   private extractErrorMessage(data: any): string | null {
     if (typeof data === 'string') {
       return data;
@@ -397,7 +413,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    const errorMessage = this.errorMessageFor(response);
     this.recordCall('GET', path, undefined, undefined, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -447,7 +463,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    const errorMessage = this.errorMessageFor(response);
     this.recordCall('POST', path, undefined, data, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -485,7 +501,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    const errorMessage = this.errorMessageFor(response);
     this.recordCall('PUT', path, undefined, data, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -522,7 +538,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    const errorMessage = this.errorMessageFor(response);
     this.recordCall('DELETE', path, undefined, undefined, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -602,10 +618,23 @@ export class OPNSenseAPIClient {
   /**
    * Download current configuration
    */
-  /** GET a binary response (e.g. a zip) as a Buffer. */
+  /**
+   * GET a binary response (e.g. a zip) as a Buffer. A non-2xx answer throws
+   * OPNSenseAPIError, as get() does, instead of being returned as the file.
+   */
   async getBinary(path: string): Promise<Buffer> {
     const response = await this.axios.get(path, { responseType: 'arraybuffer', headers: { Accept: '*/*' } });
-    return Buffer.from(response.data);
+    const data = Buffer.from(response.data ?? []);
+    if (response.status < 200 || response.status >= 300) {
+      let body: any = data.toString('utf8');
+      try { body = JSON.parse(body); } catch { /* not JSON: keep the text */ }
+      if (response.status >= 300 && response.status < 400) {
+        throw new OPNSenseAPIError(this.errorMessageFor(response), response.status, body);
+      }
+      const detail = (typeof body === 'object' && body !== null ? this.extractErrorMessage(body) : String(body).slice(0, 200)) || response.statusText;
+      throw new OPNSenseAPIError(`GET ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}`, response.status, body);
+    }
+    return data;
   }
 
   // ===== DNS/UNBOUND METHODS =====

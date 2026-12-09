@@ -2,7 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
 
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { logger } from '../utils/logger.js';
 import { JSONPath } from 'jsonpath-plus';
 import { 
@@ -47,7 +47,7 @@ export class MacroRecorder implements IMacroRecorder {
     this.state = {
       isRecording: true,
       currentRecording: {
-        id: uuidv4(),
+        id: randomUUID(),
         name,
         description,
         created: new Date(),
@@ -119,7 +119,7 @@ export class MacroRecorder implements IMacroRecorder {
     
     const recordedCall: APICall = {
       ...call,
-      id: uuidv4(),
+      id: randomUUID(),
       timestamp: Date.now()
     };
     
@@ -291,7 +291,22 @@ export class MacroRecorder implements IMacroRecorder {
       return node;
     };
 
-    // Deep clone, then substitute in string leaves.
-    return walk(JSON.parse(JSON.stringify(call))) as APICall;
+    // The URL path gets each value as one encoded path segment, so a value
+    // with "/" or "?" cannot point the call at another endpoint, and "." or
+    // ".." (which URL parsing would resolve) is refused.
+    const substitutePath = (path: string): string =>
+      path.replace(/\{\{([^}]+)\}\}/g, (template, expression: string) => {
+        const value = resolve(expression.trim());
+        if (value === NOT_FOUND) return template;
+        const text = typeof value === 'string' ? value : JSON.stringify(value);
+        if (text === '.' || text === '..') {
+          throw new Error(`Parameter "${expression.trim()}" cannot be "${text}" in an API path`);
+        }
+        return encodeURIComponent(text);
+      });
+
+    // Deep clone, then substitute in string leaves (the path separately).
+    const { path, ...rest } = JSON.parse(JSON.stringify(call)) as APICall;
+    return { ...(walk(rest) as Omit<APICall, 'path'>), path: typeof path === 'string' ? substitutePath(path) : path } as APICall;
   }
 }

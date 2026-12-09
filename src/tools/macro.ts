@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: Macro recording and playback.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolEntry } from './types.js';
+
+export const macroTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'macro_start_recording',
+      description: 'Start recording API calls to create a macro',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Macro name' },
+          description: { type: 'string', description: 'Macro description' }
+        },
+        required: ['name', 'description']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.name || !args.description) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'name and description parameters are required'
+        );
+      }
+
+      try {
+        ctx.macroRecorder!.startRecording(args.name as string, args.description as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Started recording macro: ${args.name}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'macro_stop_recording',
+      description: 'Stop recording and save the macro',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const recording = ctx.macroRecorder!.stopRecording();
+        if (!recording) {
+          throw new Error('No recording in progress');
+        }
+
+        await ctx.macroRecorder!.saveMacro(recording);
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Stopped recording and saved macro: ${recording.name}\nID: ${recording.id}\nCalls recorded: ${recording.calls.length}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'macro_list',
+      description: 'List all saved macros',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const macros = await ctx.macroRecorder!.listMacros();
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(macros.map(m => ({
+              id: m.id,
+              name: m.name,
+              description: m.description,
+              created: m.created,
+              callCount: m.calls.length,
+              parameters: m.parameters.length
+            })), null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'macro_play',
+      description: 'Play a saved macro',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Macro ID' },
+          parameters: { 
+            type: 'object', 
+            description: 'Parameters to substitute in the macro',
+            additionalProperties: true
+          },
+          dryRun: { 
+            type: 'boolean', 
+            description: 'Execute in dry-run mode without making actual API calls',
+            default: false
+          }
+        },
+        required: ['id']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.id) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'id parameter is required'
+        );
+      }
+
+      try {
+        const results = await ctx.macroRecorder!.playMacro(args.id as string, {
+          parameters: args.parameters as Record<string, any>,
+          dryRun: args.dryRun as boolean
+        });
+
+        const summary = results.map((r, i) => ({
+          step: i + 1,
+          method: r.call.method,
+          path: r.call.path,
+          success: !r.error,
+          dryRun: r.dryRun,
+          duration: r.duration
+        }));
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Macro playback ${args.dryRun ? '(dry run) ' : ''}completed:\n${JSON.stringify(summary, null, 2)}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'macro_delete',
+      description: 'Delete a saved macro',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Macro ID' }
+        },
+        required: ['id']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.id) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'id parameter is required'
+        );
+      }
+
+      try {
+        await ctx.macroRecorder!.deleteMacro(args.id as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully deleted macro ${args.id}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'macro_analyze',
+      description: 'Analyze a macro to detect patterns and parameters',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Macro ID' }
+        },
+        required: ['id']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.id) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'id parameter is required'
+        );
+      }
+
+      try {
+        const macro = await ctx.macroRecorder!.loadMacro(args.id as string);
+        if (!macro) {
+          throw new Error(`Macro ${args.id} not found`);
+        }
+
+        const analysis = ctx.macroRecorder!.analyzeMacro(macro);
+
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(analysis, null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'macro_generate_tool',
+      description: 'Generate an MCP tool definition from a macro',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Macro ID' },
+          save: { 
+            type: 'boolean', 
+            description: 'Save the generated tool to a file',
+            default: false
+          }
+        },
+        required: ['id']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.id) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'id parameter is required'
+        );
+      }
+
+      try {
+        const macro = await ctx.macroRecorder!.loadMacro(args.id as string);
+        if (!macro) {
+          throw new Error(`Macro ${args.id} not found`);
+        }
+
+        const tool = ctx.macroRecorder!.generateTool(macro);
+
+        if (args.save) {
+          // Save to a file
+          const fs = await import('fs/promises');
+          const path = await import('path');
+          const filename = path.default.join(
+            process.cwd(),
+            'generated-tools',
+            `${tool.name}.ts`
+          );
+
+          await fs.mkdir(path.default.dirname(filename), { recursive: true });
+          await fs.writeFile(filename, tool.implementation || '');
+
+          return {
+            content: [{
+              type: 'text',
+              text: `Generated tool saved to: ${filename}\n\nTool Definition:\n${JSON.stringify(tool, null, 2)}`
+            }]
+          };
+        }
+
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(tool, null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+];

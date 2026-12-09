@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: DHCP: Kea subnets, leases and reservations; DHCP leases.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolEntry } from './types.js';
+
+export const dhcpTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'list_kea_subnets',
+      description: 'List Kea DHCPv4 subnets (uuid, CIDR, pools, router, DNS)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Filter by text' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const subnets = await ctx.keaDhcpResource!.listSubnets((args?.search as string) || '');
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(subnets, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'list_kea_leases',
+      description: 'List current DHCPv4 leases from Kea: address, MAC, hostname, interface, expiry, whether reserved',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Match address, MAC or hostname' },
+          interface: { type: 'string', description: 'Only leases on this interface (identifier such as opt3, or its description)' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const leases = await ctx.keaDhcpResource!.listLeases({
+        search: args?.search as string | undefined,
+        interface: args?.interface as string | undefined,
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(leases, null, 2) }] };
+    },
+  },
+  {
+    definition: {
+      name: 'list_kea_reservations',
+      description: 'List Kea DHCPv4 host reservations (static IP per MAC)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Filter by IP, MAC, hostname or description' },
+          subnet: { type: 'string', description: 'Only this subnet (uuid or CIDR)' }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const reservations = await ctx.keaDhcpResource!.listReservations(
+        (args?.search as string) || '',
+        args?.subnet as string | undefined
+      );
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(reservations, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'create_kea_reservation',
+      description: 'Reserve an IPv4 address for a MAC in Kea DHCPv4 and apply. The subnet is the one containing the IP unless given. Refuses an IP or MAC already reserved in that subnet.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ip: { type: 'string', description: 'IPv4 address to reserve' },
+          mac: { type: 'string', description: 'Client MAC address' },
+          hostname: { type: 'string', description: 'Hostname handed to the client' },
+          description: { type: 'string', description: 'Description' },
+          subnet: { type: 'string', description: 'Subnet uuid or CIDR (default: the subnet containing ip)' }
+        },
+        required: ['ip', 'mac']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args || !args.ip || !args.mac) {
+        throw new McpError(ErrorCode.InvalidRequest, 'ip and mac are required');
+      }
+      try {
+        const result = await ctx.keaDhcpResource!.createReservation({
+          ip: args.ip as string,
+          mac: args.mac as string,
+          hostname: args.hostname as string | undefined,
+          description: args.description as string | undefined,
+          subnet: args.subnet as string | undefined
+        });
+        return {
+          content: [{
+            type: 'text',
+            text: result.dryRun
+              ? `DRY RUN: would have reserved ${args.ip} for ${args.mac} in ${result.subnet}; nothing was sent`
+              : `Reserved ${args.ip} for ${args.mac} in ${result.subnet} (uuid ${result.uuid}); Kea reconfigured`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'delete_kea_reservation',
+      description: 'Delete a Kea DHCPv4 reservation by uuid, IP or MAC (must match exactly one) and apply',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          reservation: { type: 'string', description: 'Reservation uuid, reserved IP or MAC' }
+        },
+        required: ['reservation']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args || !args.reservation) {
+        throw new McpError(ErrorCode.InvalidRequest, 'reservation is required');
+      }
+      try {
+        const { deleted, dryRun } = await ctx.keaDhcpResource!.deleteReservation(args.reservation as string);
+        return {
+          content: [{
+            type: 'text',
+            text: (dryRun ? 'DRY RUN: would have deleted' : 'Deleted') +
+              ` reservation ${deleted.ip} / ${deleted.mac} (${deleted.hostname || deleted.description || deleted.uuid}) in ${deleted.subnet}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'list_dhcp_leases',
+      description: 'List DHCPv4 leases from every DHCP server the firewall runs (ISC, Kea, dnsmasq), merged',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          interface: { 
+            type: 'string', 
+            description: 'Filter by interface (optional)' 
+          }
+        }
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      try {
+        const leases = await ctx.dhcpResource!.listLeases();
+
+        // Filter by interface if specified
+        const filtered = args?.interface 
+          ? leases.filter(l => l.if === args.interface)
+          : leases;
+
+        // Format for display
+        const formatted = filtered.map(lease => ({
+          hostname: lease.hostname || 'Unknown Device',
+          ip: lease.address,
+          mac: lease.hwaddr,
+          interface: lease.if,
+          state: lease.state,
+          starts: lease.starts,
+          ends: lease.ends,
+          deviceInfo: ctx.dhcpResource!.getDeviceInfo(lease)
+        }));
+
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(formatted, null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InternalError,
+          `Failed to list DHCP leases: ${error.message}`
+        );
+      }
+    },
+  },
+];

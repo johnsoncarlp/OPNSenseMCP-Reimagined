@@ -1,0 +1,451 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: Firewall rules, presets and rule order.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { strictFlag } from '../utils/flag.js';
+import { statusHandler } from './shared.js';
+import type { ToolEntry } from './types.js';
+
+export const firewallRulesTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'list_firewall_rules',
+      description: 'List all firewall rules',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const rules = await ctx.firewallRuleResource!.list();
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(rules, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'get_firewall_rule',
+      description: 'Get firewall rule details',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'Firewall rule UUID' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args || !args.uuid) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'uuid parameter is required'
+        );
+      }
+      const rule = await ctx.firewallRuleResource!.get(args.uuid as string);
+      if (!rule) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          `Firewall rule ${args.uuid} not found`
+        );
+      }
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(rule, null, 2)
+        }]
+      };
+    },
+  },
+  {
+    definition: {
+      name: 'create_firewall_rule',
+      description: 'Create a new firewall rule',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', description: 'Rule action (pass/block/reject)', enum: ['pass', 'block', 'reject'] },
+          interface: { type: 'string', description: 'Interface name' },
+          direction: { type: 'string', description: 'Traffic direction', enum: ['in', 'out'] },
+          protocol: { type: 'string', description: 'Protocol (any/tcp/udp/icmp)' },
+          source: { type: 'string', description: 'Source address/network or "any"' },
+          sourcePort: { type: 'string', description: 'Source port (for TCP/UDP)' },
+          sourceNot: { type: 'boolean', description: 'Invert the source match: match anything that is NOT `source`', default: false },
+          destination: { type: 'string', description: 'Destination address/network or "any"' },
+          destinationNot: { type: 'boolean', description: 'Invert the destination match: match anything that is NOT `destination`. E.g. destination=<alias of all local networks> + destinationNot=true means "to the Internet"', default: false },
+          destinationPort: { type: 'string', description: 'Destination port (for TCP/UDP)' },
+          description: { type: 'string', description: 'Rule description' },
+          enabled: { type: 'boolean', description: 'Enable rule', default: true }
+        },
+        required: ['action', 'interface', 'direction', 'protocol', 'source', 'destination']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.action || !args.interface || !args.direction || 
+          !args.protocol || !args.source || !args.destination) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'action, interface, direction, protocol, source, and destination are required'
+        );
+      }
+
+      try {
+        const result = await ctx.firewallRuleResource!.create({
+          // Booleans arrive as "false"/"0" as often as false; truthiness
+          // would turn "false" into negation on.
+          enabled: args.enabled === undefined ? '1' : strictFlag(args.enabled, 'enabled'),
+          action: args.action as string,
+          interface: args.interface as string,
+          direction: args.direction as string,
+          ipprotocol: 'inet',  // Default to IPv4
+          protocol: args.protocol as string,
+          source_net: args.source as string,
+          source_not: args.sourceNot === undefined ? '0' : strictFlag(args.sourceNot, 'sourceNot'),
+          source_port: args.sourcePort as string || '',
+          destination_net: args.destination as string,
+          destination_not: args.destinationNot === undefined ? '0' : strictFlag(args.destinationNot, 'destinationNot'),
+          destination_port: args.destinationPort as string || '',
+          description: args.description as string || ''
+        });
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully created firewall rule with UUID: ${result.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'create_firewall_preset',
+      description: 'Create a firewall rule from a preset',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          preset: { 
+            type: 'string', 
+            description: 'Preset name', 
+            enum: ['allow-web', 'allow-ssh', 'block-all'] 
+          },
+          interface: { type: 'string', description: 'Interface name' },
+          source: { type: 'string', description: 'Source override (optional)' },
+          destination: { type: 'string', description: 'Destination override (optional)' },
+          description: { type: 'string', description: 'Description override (optional)' }
+        },
+        required: ['preset', 'interface']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.preset || !args.interface) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'preset and interface parameters are required'
+        );
+      }
+
+      try {
+        const presetRule = ctx.firewallRuleResource!.createPreset(
+          args.preset as string,
+          {
+            source: args.source,
+            destination: args.destination,
+            description: args.description
+          }
+        );
+
+        const result = await ctx.firewallRuleResource!.create({
+          ...presetRule,
+          interface: args.interface as string
+        } as any);
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully created ${args.preset} firewall rule with UUID: ${result.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'update_firewall_rule',
+      description: 'Update a firewall rule',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'Firewall rule UUID' },
+          enabled: { type: 'boolean', description: 'Enable/disable rule' },
+          description: { type: 'string', description: 'New description' },
+          source: { type: 'string', description: 'New source' },
+          destination: { type: 'string', description: 'New destination' },
+          sourceNot: { type: 'boolean', description: 'Invert the source match (NOT source)' },
+          destinationNot: { type: 'boolean', description: 'Invert the destination match (NOT destination)' },
+          sourcePort: { type: 'string', description: 'New source port' },
+          destinationPort: { type: 'string', description: 'New destination port' },
+          log: { type: 'boolean', description: 'Enable/disable logging for packets matching this rule' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.uuid) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'uuid parameter is required'
+        );
+      }
+
+      try {
+        const updates: any = {};
+
+        if (args.enabled !== undefined) {
+          updates.enabled = strictFlag(args.enabled, 'enabled');
+        }
+        if (args.description !== undefined) {
+          updates.description = args.description;
+        }
+        if (args.source !== undefined) {
+          updates.source_net = args.source;
+        }
+        if (args.destination !== undefined) {
+          updates.destination_net = args.destination;
+        }
+        if (args.sourceNot !== undefined) {
+          updates.source_not = strictFlag(args.sourceNot, 'sourceNot');
+        }
+        if (args.destinationNot !== undefined) {
+          updates.destination_not = strictFlag(args.destinationNot, 'destinationNot');
+        }
+        if (args.sourcePort !== undefined) {
+          updates.source_port = args.sourcePort;
+        }
+        if (args.destinationPort !== undefined) {
+          updates.destination_port = args.destinationPort;
+        }
+        if (args.log !== undefined) {
+          updates.log = strictFlag(args.log, 'log');
+        }
+
+        await ctx.firewallRuleResource!.update(args.uuid as string, updates);
+
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully updated firewall rule ${args.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'delete_firewall_rule',
+      description: 'Delete a firewall rule',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'Firewall rule UUID' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.uuid) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'uuid parameter is required'
+        );
+      }
+
+      try {
+        await ctx.firewallRuleResource!.delete(args.uuid as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully deleted firewall rule ${args.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'toggle_firewall_rule',
+      description: 'Toggle firewall rule enabled/disabled',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'Firewall rule UUID' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.uuid) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'uuid parameter is required'
+        );
+      }
+
+      try {
+        await ctx.firewallRuleResource!.toggle(args.uuid as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully toggled firewall rule ${args.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'toggle_firewall_rule_log',
+      description: 'Toggle logging on/off for a firewall rule, or set it explicitly with the "enable" argument',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'Firewall rule UUID' },
+          enable: { type: 'boolean', description: 'Optional: set logging explicitly (true=on, false=off). If omitted, the current state is flipped.' }
+        },
+        required: ['uuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.uuid) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'uuid parameter is required'
+        );
+      }
+
+      try {
+        if (args.enable !== undefined) {
+          args.enable = strictFlag(args.enable, 'enable') === '1';
+          await ctx.firewallRuleResource!.setLog(args.uuid as string, args.enable as boolean);
+          return {
+            content: [{
+              type: 'text',
+              text: `Successfully set logging ${args.enable ? 'on' : 'off'} for firewall rule ${args.uuid}`
+            }]
+          };
+        }
+        await ctx.firewallRuleResource!.toggleLog(args.uuid as string);
+        return {
+          content: [{
+            type: 'text',
+            text: `Successfully toggled logging for firewall rule ${args.uuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'find_firewall_rules',
+      description: 'Find firewall rules by description',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          description: { type: 'string', description: 'Description to search for' }
+        },
+        required: ['description']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+
+      if (!args || !args.description) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'description parameter is required'
+        );
+      }
+
+      try {
+        const rules = await ctx.firewallRuleResource!.findByDescription(args.description as string);
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify(rules, null, 2)
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          error.message
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'list_firewall_rule_order',
+      description: 'Filter rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface), sequence and pf packet counters. The tier outranks the sequence number, so a rule on an interface group beats a rule on a member interface. Use unusedOnly to find enabled rules with no hits since the ruleset was last loaded.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          interface: { type: 'string', description: 'Only rules that can apply to this interface (its own, floating and group rules)' },
+          unusedOnly: { type: 'boolean', description: 'Only enabled rules with 0 packets' },
+          includeAutomatic: { type: 'boolean', description: 'Include automatic/system rules (default false)' }
+        }
+      }
+    },
+    handler: statusHandler,
+  },
+];
