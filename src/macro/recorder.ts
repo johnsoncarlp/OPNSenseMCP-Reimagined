@@ -2,7 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
 
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { logger } from '../utils/logger.js';
 import { JSONPath } from 'jsonpath-plus';
 import { 
@@ -47,7 +47,7 @@ export class MacroRecorder implements IMacroRecorder {
     this.state = {
       isRecording: true,
       currentRecording: {
-        id: uuidv4(),
+        id: randomUUID(),
         name,
         description,
         created: new Date(),
@@ -119,7 +119,7 @@ export class MacroRecorder implements IMacroRecorder {
     
     const recordedCall: APICall = {
       ...call,
-      id: uuidv4(),
+      id: randomUUID(),
       timestamp: Date.now()
     };
     
