@@ -14,10 +14,9 @@
  * (OPNSenseMCPServer.createMcpServer()); stdio keeps a single instance.
  *
  * These are live integration tests: they spawn the real compiled server and
- * exercise it against the real OPNsense API (matching this project's
- * existing tests/integration/*-live-test.mjs convention). They need
- * OPNSENSE_HOST / OPNSENSE_API_KEY / OPNSENSE_API_SECRET in the environment
- * (source .env before running) and are skipped otherwise.
+ * exercise it against a real OPNsense API. They need OPNSENSE_HOST,
+ * OPNSENSE_API_KEY and OPNSENSE_API_SECRET in the environment and are skipped
+ * otherwise. Use a test firewall, ideally with OPNSENSE_READ_ONLY=true.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

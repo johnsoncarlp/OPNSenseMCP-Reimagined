@@ -452,18 +452,33 @@ The lockfile is `bun.lock`; there is no `package-lock.json`. CI runs
 ```
 OPNSenseMCP-Reimagined/
 ├── src/
-│   ├── index.ts          # MCP server: tool definitions and handlers
-│   ├── api/              # OPNsense API client (safety modes enforced here)
-│   ├── resources/        # One module per OPNsense area (firewall, NAT, Kea, …)
-│   ├── deployment/, execution/, state/   # iac_* tools
-│   ├── macro/            # macro_* tools
-│   ├── prompts/          # MCP prompts
-│   ├── transports/       # stdio, SSE, Streamable HTTP
-│   └── utils/            # version gates, logger, helpers
-├── tests/                # Jest unit tests
-├── scripts/api-audit/    # checks every API path against the OPNsense source
-├── scripts/docs/         # generates docs/TOOLS.md and the support matrix
-└── docs/
+│   ├── index.ts              # MCP server: tool definitions and handlers
+│   ├── api/client.ts         # OPNsense API client; read-only and dry-run are enforced here
+│   ├── resources/            # one module per OPNsense area
+│   │   ├── firewall/         #   rules, rule order, aliases, interface groups, NAT
+│   │   ├── network/          #   interfaces, ARP, VLAN (IaC)
+│   │   ├── routing/          #   gateways and gateway groups
+│   │   ├── services/         #   Kea and leases, DNS blocklist, HAProxy, ACME, Monit, WireGuard
+│   │   ├── diagnostics/      #   firewall log, states, packet capture, status
+│   │   ├── system/           #   firmware and snapshots
+│   │   ├── backup/           #   config backups and history
+│   │   └── ssh/              #   SSH executor (also enforces the safety modes)
+│   ├── deployment/           # iac_* tools: plan
+│   ├── execution/            #   apply
+│   ├── state/                #   deployment state (~/.opnsense-mcp/state)
+│   ├── macro/                # macro_* tools
+│   ├── prompts/              # MCP prompts
+│   ├── transports/           # stdio, SSE, Streamable HTTP
+│   └── utils/                # version gates and support matrix, logger, helpers
+├── tests/
+│   ├── unit/                 # Jest, with a mocked OPNsense client
+│   └── integration/          # HTTP transports against a real firewall; skipped without OPNSENSE_* settings
+├── scripts/
+│   ├── api-audit/            # checks every API path against the OPNsense source
+│   └── docs/                 # generates docs/TOOLS.md and the support matrix above
+├── docs/                     # TOOLS.md (generated), features/safety-modes.md
+├── Dockerfile, docker-compose.sse.yml   # HTTP transport in a container
+└── CONFIGURATION.md, CHANGELOG.md, CONTRIBUTING.md
 ```
 
 ## Troubleshooting
