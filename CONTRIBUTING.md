@@ -69,11 +69,13 @@ Pull requests for new tools are welcome. A good tool:
   release that has every endpoint it calls, and to `TOOL_PLUGINS` if a plugin
   provides it (`src/utils/opnsense-version.ts`). `npm run audit:api` and the
   release tags of opnsense/core and opnsense/plugins tell you which release.
-- **Respects the safety modes.** Add write tools to `WRITE_TOOL_NAMES` in
-  `src/index.ts`; reads that POST must match `OPNSenseAPIClient.isReadOnlyPost`.
+- **Respects the safety modes.** Declare what the tool changes in
+  `TOOL_WRITES` (`src/tools/writes.ts`): `firewall` (hidden in read-only mode,
+  simulated in dry-run), `ssh`, `local` or `none`. Reads that POST must match
+  `OPNSenseAPIClient.isReadOnlyPost`.
 - **Is documented.** Run `npm run docs:tools` to regenerate `docs/TOOLS.md`,
   and add a CHANGELOG entry.
-- **Passes the contract test.** `tests/unit/tool-contract.test.ts` starts the server and checks every tool: a handler exists, the schema is valid, required arguments are declared, and write tools are in `WRITE_TOOL_NAMES`.
+- **Passes the contract test.** `tests/unit/tool-contract.test.ts` starts the server and checks every tool: a handler exists, the schema is valid, required arguments are declared, it has a `TOOL_WRITES` entry, and read-only mode hides exactly the `firewall` tools.
 - **Is tested.** Unit tests with a mocked client, and say in the PR which
   OPNsense release you ran it against. Use documentation addresses
   (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) in tests and examples.
