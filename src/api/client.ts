@@ -602,10 +602,20 @@ export class OPNSenseAPIClient {
   /**
    * Download current configuration
    */
-  /** GET a binary response (e.g. a zip) as a Buffer. */
+  /**
+   * GET a binary response (e.g. a zip) as a Buffer. A non-2xx answer throws
+   * OPNSenseAPIError, as get() does, instead of being returned as the file.
+   */
   async getBinary(path: string): Promise<Buffer> {
     const response = await this.axios.get(path, { responseType: 'arraybuffer', headers: { Accept: '*/*' } });
-    return Buffer.from(response.data);
+    const data = Buffer.from(response.data ?? []);
+    if (response.status < 200 || response.status >= 300) {
+      let body: any = data.toString('utf8');
+      try { body = JSON.parse(body); } catch { /* not JSON: keep the text */ }
+      const detail = (typeof body === 'object' && body !== null ? this.extractErrorMessage(body) : String(body).slice(0, 200)) || response.statusText;
+      throw new OPNSenseAPIError(`GET ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}`, response.status, body);
+    }
+    return data;
   }
 
   // ===== DNS/UNBOUND METHODS =====
