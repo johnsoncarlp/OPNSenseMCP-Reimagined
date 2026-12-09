@@ -171,21 +171,40 @@ Business Edition 25.4, 25.10, 26.4, 26.10 behave like the community release each
 ## Installation
 
 ### Prerequisites
-- Node.js 18+ to run the server (Bun 1.1.39+ to develop on it)
+- Node.js 20+ to run the server (Bun 1.1.39+ to develop on it)
 - OPNsense 25.1 or newer, or Business Edition 25.4 or newer (see [Supported OPNsense releases](#supported-opnsense-releases)). Tools a release cannot serve are hidden
 - API credentials for OPNsense
 - SSH access (optional: the `ssh_*` tools, and NAT changes before 26.1 / the NAT mode before 26.1.11)
 
 ### Quick Start
 
-This fork is not published to npm. The `opnsense-mcp-server` package on npm is
-the original project. Install from source:
+This fork is not on npm (the `opnsense-mcp-server` package there is the original
+project). Each [GitHub release](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases)
+carries a built package that `npx` runs directly, with nothing to clone or build:
+
+```bash
+npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz
+```
+
+Add it to Claude Code (read-only to start with; see Safety Modes below):
+
+```bash
+claude mcp add opnsense \
+  -e OPNSENSE_HOST=https://your-opnsense-host \
+  -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
+  -e OPNSENSE_VERIFY_SSL=false -e OPNSENSE_READ_ONLY=true \
+  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz
+```
+
+For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop-node).
+
+#### From source
 
 1. Clone and build:
 ```bash
 git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
 cd OPNSenseMCP-Reimagined
-npm ci
+npm install
 npm run build
 ```
 
@@ -298,8 +317,8 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 {
   "mcpServers": {
     "opnsense": {
-      "command": "node",
-      "args": ["/path/to/OPNSenseMCP-Reimagined/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
@@ -310,6 +329,8 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   }
 }
 ```
+
+From a source checkout, use `"command": "node"` with `"args": ["/path/to/OPNSenseMCP-Reimagined/dist/index.js"]` instead.
 
 ## Common Use Cases
 

@@ -55,7 +55,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [18.x, 20.x, 22.x]
+        node-version: [20.x, 22.x, 24.x]
 
     steps:
     - name: Use Node.js ${{ matrix.node-version }}
@@ -69,7 +69,7 @@ jobs:
         name: build-artifacts
 
     - name: Install the packed package
-      run: npm install --no-save ./opnsense-mcp-server-*.tgz
+      run: npm install --no-save ./opnsense-mcp-reimagined-*.tgz
 
     - name: Smoke test the published entrypoint under Node
-      run: node node_modules/.bin/opnsense-mcp-server < /dev/null 2>&1 | grep -q "running on stdio"
+      run: node node_modules/.bin/opnsense-mcp-reimagined < /dev/null 2>&1 | grep -q "running on stdio"

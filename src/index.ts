@@ -14,6 +14,12 @@ import {
   ErrorCode
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { readFileSync } from 'node:fs';
+
+// The version users see is package.json's, so a release cannot report a stale one.
+const PACKAGE_VERSION: string = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+).version;
 import { listPrompts, getPrompt } from './prompts/index.js';
 
 import { flag } from './utils/flag.js';
@@ -242,7 +248,7 @@ class OPNSenseMCPServer {
     const server = new Server(
       {
         name: 'opnsense-mcp-reimagined',
-        version: '0.9.0',
+        version: PACKAGE_VERSION,
       },
       {
         capabilities: {

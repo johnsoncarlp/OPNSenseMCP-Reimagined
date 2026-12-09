@@ -98,7 +98,7 @@ describe('normalizeMac', () => {
     expect(KeaDhcpResource.normalizeMac(input)).toBe(out);
   });
 
-  it.each(['192.168.200.100', 'aa:bb:cc:dd:ee', 'zz:bb:cc:dd:ee:ff', 'aa:bb-cc:dd:ee:ff:00:11'])('rejects %s', (input) => {
+  it.each(['192.168.10.100', 'aa:bb:cc:dd:ee', 'zz:bb:cc:dd:ee:ff', 'aa:bb-cc:dd:ee:ff:00:11'])('rejects %s', (input) => {
     expect(KeaDhcpResource.normalizeMac(input)).toBeNull();
   });
 });

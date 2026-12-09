@@ -7,9 +7,9 @@ import { OPNSenseAPIClient } from '../../../api/client.js';
 
 export interface KeaSubnet {
   uuid: string;
-  subnet: string;          // CIDR, e.g. 192.168.200.0/24
+  subnet: string;          // CIDR, e.g. 192.168.10.0/24
   description: string;
-  pools: string[];         // e.g. ["192.168.200.100-192.168.200.199"]
+  pools: string[];         // e.g. ["192.168.10.100-192.168.10.199"]
   routers?: string;
   dnsServers?: string;
 }
