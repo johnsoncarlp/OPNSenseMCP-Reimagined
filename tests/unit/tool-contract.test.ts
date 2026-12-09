@@ -9,16 +9,15 @@
 // gate for a tool that no longer exists, a required argument the schema does
 // not declare.
 import { describe, it, expect, beforeAll } from '@jest/globals';
-import fs from 'fs';
 import path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { TOOL_MIN_VERSIONS, TOOL_PLUGINS } from '../../src/utils/opnsense-version.js';
 import { TOOL_WRITES, FIREWALL_WRITE_TOOLS } from '../../src/tools/writes.js';
+import { TOOL_HANDLERS } from '../../src/tools/index.js';
 
 const repo = process.cwd();   // npm test runs from the repo root
-const index = fs.readFileSync(path.join(repo, 'src/index.ts'), 'utf8');
-const handled = new Set([...index.matchAll(/case '([a-z][a-z0-9_]*)':/g)].map(m => m[1]));
+const handled = new Set(TOOL_HANDLERS.keys());
 const writes = FIREWALL_WRITE_TOOLS;
 
 // Names that read as changes. Such a tool may be declared anything but
