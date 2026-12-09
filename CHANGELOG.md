@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security: dependencies
+- Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
+- The OPNsense API client no longer follows HTTP redirects, so the API key and secret are never resent to another URL.
+
 ### Fixed
 - `configure` now builds every resource for the firewall it configures. Before, the Monit, ACME, interface and SSH tools failed after `configure` on a server started without credentials, and after reconfiguring, the Monit, ACME and interface tools still sent requests to the previously configured firewall (#4).
 
