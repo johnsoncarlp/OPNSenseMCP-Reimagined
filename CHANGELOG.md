@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HTTP transport (`/mcp`): request bodies over 1 MiB get 413, invalid JSON gets 400 instead of 500, and a request that is not `initialize` and has no session gets 400 (404 for an unknown session id) instead of creating a server instance that was never closed (#19).
 - `configure` accepts a bare hostname or IP (optionally with a port), as its schema asks for, by assuming `https://` like `OPNSENSE_HOST` does. Before, it failed with "Invalid URL" (#23).
 
+- Concurrent first tool calls share one initialization instead of each connecting and building its own client, resources and SSH executor (#32).
+
 - `list_firewall_rules` also reports the error when `filter/get` is denied and the legacy fallbacks are denied too or answer with no rules, instead of an empty list (#96).
 
 - `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).

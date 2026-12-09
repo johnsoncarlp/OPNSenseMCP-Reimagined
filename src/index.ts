@@ -146,6 +146,9 @@ class OPNSenseMCPServer {
   private server: Server;
   private client: OPNSenseAPIClient | null = null;
   private lastInitError: string | null = null;
+  // The initialize() in progress, shared by concurrent first calls so they
+  // do not each build a client, resources and SSH executor.
+  private initInFlight: Promise<boolean> | null = null;
   // Connected firewall's version, used to hide/block tools whose API is newer
   // than the firewall. null = unknown, which gates nothing.
   private firmwareVersion: OpnsenseVersion | null = null;
@@ -378,8 +381,11 @@ class OPNSenseMCPServer {
 
   private async ensureInitialized(): Promise<void> {
     if (!this.client) {
-      // Try to initialize with environment variables
-      const initialized = await this.initialize();
+      // Try to initialize with environment variables. Single flight: calls
+      // arriving while it runs wait for the same attempt. A failed attempt
+      // is not cached, so a later call tries again.
+      this.initInFlight ??= this.initialize().finally(() => { this.initInFlight = null; });
+      const initialized = await this.initInFlight;
       if (!initialized) {
         throw new McpError(
           ErrorCode.InternalError,
