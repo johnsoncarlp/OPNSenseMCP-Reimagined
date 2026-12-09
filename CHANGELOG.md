@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Logged errors keep their message (and HTTP status) instead of printing `{}`, with the stack at `LOG_LEVEL=debug`; logging a cyclic object no longer throws (#20).
 
+- `download_packet_capture` reports an error when the capture is gone or OPNsense answers with anything but a zip, instead of saving the error response as the capture file. Binary downloads (also the config download used for NAT on older releases) now fail on an HTTP error status (#22).
+
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 
 - Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
