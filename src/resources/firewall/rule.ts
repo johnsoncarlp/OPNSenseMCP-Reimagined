@@ -7,6 +7,15 @@ import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
 import { InterfaceMapper } from '../../utils/interface-mapper.js';
 import { logger } from '../../utils/logger.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Refuse anything but a UUID before it is put into an API path. */
+function requireUuid(uuid: string): void {
+  if (typeof uuid !== 'string' || !UUID_RE.test(uuid)) {
+    throw new Error(`Not a firewall rule UUID: ${JSON.stringify(uuid)}`);
+  }
+}
+
 export interface FirewallRule {
   uuid?: string;
   enabled: string;              // '0' or '1'
@@ -114,6 +123,7 @@ export class FirewallRuleResource {
    * Get a specific firewall rule by UUID
    */
   async get(uuid: string): Promise<FirewallRule | null> {
+    requireUuid(uuid);
     if (this.debugMode) {
       logger.debug(`[FirewallRuleResource] Getting rule ${uuid}`);
     }
@@ -507,6 +517,7 @@ export class FirewallRuleResource {
    * Update a firewall rule
    */
   async update(uuid: string, updates: Partial<FirewallRule>): Promise<boolean> {
+    requireUuid(uuid);
     const existing = await this.get(uuid);
     if (!existing) {
       throw new Error(`Firewall rule ${uuid} not found`);
@@ -564,6 +575,7 @@ export class FirewallRuleResource {
    * Delete a firewall rule
    */
   async delete(uuid: string): Promise<boolean> {
+    requireUuid(uuid);
     const response = await this.client.post(`/firewall/filter/delRule/${uuid}`);
     if (isDryRunResponse(response)) return true;
     if (response.result === 'deleted') {

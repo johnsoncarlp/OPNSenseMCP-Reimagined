@@ -56,6 +56,11 @@ top of them is covered automatically — including any added later.
 - **Neither flag set** — behaves exactly as before; this is a pure addition,
   not a rewrite of the request path.
 
+Before any of this, every request (including `GET`) checks its path with
+`assertSafePath`: a path with a `.`/`..` segment, a percent-encoded dot or
+slash, a backslash, a fragment, whitespace or a control character is refused. So a request
+always goes to the endpoint the safety checks below looked at.
+
 `GET` requests are **never gated**. They can't mutate router state, and the
 server needs them to keep working in both modes so an agent (or a human
 reviewing dry-run output) can still see current state, list rules, and
