@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carl Johnson
+
+name: Bug report
+description: Something this server does wrong. One problem per issue.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue. Search existing issues first.
+        Remove addresses, hostnames, API keys and other details of your network before posting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: What went wrong, and which tool or endpoint it involves.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The tool call and arguments, or the steps that lead to it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: opnsense
+    attributes:
+      label: OPNsense release
+      description: Exact version, e.g. 26.7.11 or 25.10.2 (Business Edition).
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server version
+      description: Version of this MCP server, e.g. 1.0.0.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Redacted. Pasted as text, not screenshots.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything else, such as why you think it happens.

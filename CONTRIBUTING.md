@@ -1,14 +1,61 @@
 # Contributing to OPNSenseMCP-Reimagined
 
-We love your input! We want to make contributing to this project as easy and transparent as possible.
+Contributions are welcome. These rules keep every change traceable and easy to
+review. They apply to the maintainer too.
 
-## Development Process
+## Workflow
 
-1. Fork the repo and create your branch from `main`
-2. If you've added code that should be tested, add tests
-3. Ensure the test suite passes
-4. Make sure your code follows the existing style
-5. Issue that pull request!
+1. **Start with an issue.** Every change (fix, feature, refactor, docs, CI) has
+   an issue before work starts. Search first; comment on an existing issue
+   rather than opening a duplicate. Use the issue forms. Security problems go
+   through [private reporting](#security), not issues.
+2. **One problem per issue.** If an issue turns out to hold two problems, split
+   it. Ideas for later get their own issue too.
+3. **Agree on the approach** in the issue before large work: new tools,
+   breaking changes, new dependencies.
+4. **Branch from `main`** as `<type>/<issue>-<slug>`, e.g.
+   `fix/12-nat-mode-detection` or `feat/15-unbound-overrides`. Contributors
+   without write access work on a fork.
+5. **Open a pull request that resolves exactly that issue.** Put
+   `Fixes #<issue>` in the description and fill in the template.
+6. **Review, CI, squash merge.** CI must pass, and the PR is squash-merged, so
+   its title becomes the commit on `main`.
+
+### One problem per pull request
+
+A pull request does one thing and resolves one issue.
+
+- No unrelated changes: refactors, formatting, renames, dependency bumps and
+  drive-by fixes go in their own issue and PR, even when small.
+- A refactor the change depends on gets its own issue and PR, merged first.
+- Keep it small. If a PR grows past what one review can follow, split the
+  issue.
+- Exception: Dependabot PRs need no issue.
+
+### Commits and pull request titles
+
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```
+<type>(<optional scope>): <summary in the imperative, lower case, no period>
+```
+
+- Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`,
+  `chore`. Scope is the area, e.g. `firewall`, `nat`, `dhcp`, `audit`.
+- Breaking change: `!` after the type (`feat!: ...`) and a
+  `BREAKING CHANGE:` footer saying what users must do.
+- Reference the issue in the commit body or footer (`Refs #12`); the PR
+  description closes it (`Fixes #12`).
+- The PR title follows the same format, because it becomes the commit message
+  on `main`.
+
+### Releases
+
+- [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Breaking
+  changes bump the major version.
+- Every user-visible change adds an entry under `## [Unreleased]` in
+  `CHANGELOG.md`, in the PR that makes the change.
+- Issues planned for a release are put in its milestone.
 
 ## Adding a tool
 
@@ -72,27 +119,16 @@ are an error) and `npm run docs:tools -- --check`, which CI also runs, and
 `npm run audit:api -- --check` if you call a new endpoint (it clones about
 1 GB of OPNsense source, so CI does not run it).
 
-## Commit Messages
+## Reporting bugs and requesting features
 
-- Use clear, descriptive commit messages
-- Start with a verb (Add, Fix, Update, etc.)
-- Reference issues when applicable
+Use the issue forms: **Bug report** or **Feature request**. Include the
+OPNsense release and the version of this server. Remove addresses, hostnames,
+API keys and other details of your network from logs before posting.
 
-## Reporting Bugs
+## Security
 
-Report bugs using GitHub Issues. Include:
-- A quick summary and/or background
-- Steps to reproduce
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening)
-
-## Feature Requests
-
-We'd love to hear your ideas! Open an issue with:
-- Clear description of the feature
-- Use cases
-- Potential implementation approach
+Do not open an issue for a vulnerability. Report it privately through
+**Security → Report a vulnerability** on GitHub.
 
 ## License
 

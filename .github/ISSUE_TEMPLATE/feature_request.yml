@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Carl Johnson
+
+name: Feature request
+description: A new tool or a change to an existing one. One feature per issue.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One feature per issue. Search existing issues first.
+        Tools should be general: no defaults or behavior tied to one particular network (see CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do that the server cannot do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: The tool or change you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: OPNsense API
+      description: Endpoints, plugins and the first OPNsense release that has them, if you know.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
