@@ -180,11 +180,40 @@ export class Logger {
     parts.push(message);
 
     // Format additional arguments
-    const formattedArgs = args.map(arg =>
-      typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
-    );
+    const formattedArgs = args.map(arg => this.formatArg(arg));
 
     return parts.join(' ') + (formattedArgs.length ? ' ' + formattedArgs.join(' ') : '');
+  }
+
+  /**
+   * One log argument as text. Errors become "Name: message" (with the stack
+   * at DEBUG), since JSON.stringify(error) is "{}". Objects are stringified
+   * safely: cycles become "[Circular]", nested errors keep their message,
+   * and bigints become strings, so logging never throws.
+   */
+  private formatArg(arg: unknown): string {
+    if (arg instanceof Error) return this.formatError(arg);
+    if (arg === null || typeof arg !== 'object') return String(arg);
+    const seen = new WeakSet<object>();
+    try {
+      return JSON.stringify(arg, (_key, value) => {
+        if (typeof value === 'bigint') return value.toString();
+        if (value instanceof Error) return this.formatError(value);
+        if (value && typeof value === 'object') {
+          if (seen.has(value)) return '[Circular]';
+          seen.add(value);
+        }
+        return value;
+      }, 2);
+    } catch (error) {
+      return `[unserializable ${Object.prototype.toString.call(arg)}: ${(error as Error).message}]`;
+    }
+  }
+
+  private formatError(error: Error): string {
+    const status = (error as { statusCode?: unknown }).statusCode;
+    const text = `${error.name}: ${error.message}${status !== undefined ? ` (HTTP ${status})` : ''}`;
+    return this.config.level >= LogLevel.DEBUG && error.stack ? `${text}\n${error.stack}` : text;
   }
 
   private log(level: LogLevel, levelName: string, message: string, ...args: any[]): void {

@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An SSH command or helper script that times out is now stopped on the firewall (KILL, then its channel is closed) instead of being left running while the next command starts, and the timeout message says it may still have completed (#18).
 
+- Logged errors keep their message (and HTTP status) instead of printing `{}`, with the stack at `LOG_LEVEL=debug`; logging a cyclic object no longer throws (#20).
+
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 
 - Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
