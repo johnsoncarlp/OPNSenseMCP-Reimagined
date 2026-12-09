@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
 
+- `create_firewall_rule`, `update_firewall_rule` and `toggle_firewall_rule_log` read yes/no arguments sent as strings correctly. Before, `"false"` or `"0"` counted as true, so `destinationNot: "false"` created a rule matching everything except the destination, and `enabled: "false"` created the rule enabled. A value that is neither yes nor no is now rejected (#12).
+
 ### Changed: SSH only when configured
 - SSH is on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set; otherwise the `ssh_*` tools are hidden and refused with a message saying what to set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa`. If you relied on that, set `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` (#16).
 - `OPNSENSE_SSH_KEY_PATH` expands a leading `~/`. An unreadable key is an error instead of a silent switch to password authentication.
