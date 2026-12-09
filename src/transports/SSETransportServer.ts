@@ -6,8 +6,20 @@ import { createServer, Server, IncomingMessage, ServerResponse } from "http";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { TransportOptions } from "./types.js";
 import { logger } from "../utils/logger.js";
+
+/** Largest request body /mcp accepts (1 MiB); larger bodies get 413. */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+class BodyTooLargeError extends Error {}
+
+/** JSON-RPC error response with no id (the request could not be read). */
+function rpcError(res: ServerResponse, status: number, code: number, message: string): void {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ jsonrpc: "2.0", error: { code, message }, id: null }));
+}
 
 interface SSEConnection {
   transport: SSEServerTransport;
@@ -117,16 +129,50 @@ export class SSETransportServer {
 
     try {
       if (req.method === "POST") {
-        // Parse the request body
-        const body = await this.readRequestBody(req);
-        const jsonBody = JSON.parse(body);
+        // Parse the request body: capped in size, and bad JSON is the
+        // client's error (400), not the server's.
+        let body: string;
+        try {
+          body = await this.readRequestBody(req);
+        } catch (error) {
+          if (error instanceof BodyTooLargeError) {
+            res.setHeader("Connection", "close");
+            rpcError(res, 413, -32600, `Request body larger than ${MAX_BODY_BYTES} bytes`);
+            return;
+          }
+          throw error;
+        }
+        let jsonBody: unknown;
+        try {
+          jsonBody = JSON.parse(body);
+        } catch {
+          rpcError(res, 400, -32700, "Parse error: request body is not valid JSON");
+          return;
+        }
 
         let transport: StreamableHTTPServerTransport;
+        let isNewTransport = false;
 
         if (sessionId && this.streamableTransports.has(sessionId)) {
           // Existing session
           transport = this.streamableTransports.get(sessionId)!;
+        } else if (sessionId) {
+          // Unknown or expired session: 404 tells the client to initialize
+          // again (MCP Streamable HTTP).
+          rpcError(res, 404, -32001, "Session not found");
+          return;
+        } else if (
+          !(Array.isArray(jsonBody)
+            ? jsonBody.some((m) => isInitializeRequest(m))
+            : isInitializeRequest(jsonBody))
+        ) {
+          // Only an initialize request may start a session. Anything else
+          // without a known session is refused here, before a transport and
+          // a Server are built for it.
+          rpcError(res, 400, -32000, "Bad Request: no valid session; send initialize first");
+          return;
         } else {
+          isNewTransport = true;
           // New session - create a new transport.
           //
           // The session ID isn't assigned until the SDK processes the
@@ -157,6 +203,12 @@ export class SSETransportServer {
         }
 
         await transport.handleRequest(req, res, jsonBody);
+
+        // An initialize the SDK rejected leaves a transport with no session
+        // that nothing will ever use again: close it (and its Server).
+        if (isNewTransport && !transport.sessionId) {
+          await transport.close().catch(() => {});
+        }
       } else if (req.method === "GET") {
         // SSE stream for server-initiated notifications
         if (sessionId && this.streamableTransports.has(sessionId)) {
@@ -199,16 +251,37 @@ export class SSETransportServer {
   }
 
   /**
-   * Read the full request body as a string
+   * Read the full request body as a string, at most MAX_BODY_BYTES.
+   * Rejects with BodyTooLargeError past that (and stops buffering).
    */
   private readRequestBody(req: IncomingMessage): Promise<string> {
     return new Promise((resolve, reject) => {
-      let body = "";
-      req.on("data", (chunk) => {
-        body += chunk.toString();
+      const declared = Number(req.headers["content-length"]);
+      if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+        req.resume();
+        reject(new BodyTooLargeError());
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let done = false;
+      req.on("data", (chunk: Buffer) => {
+        if (done) return;
+        size += chunk.length;
+        if (size > MAX_BODY_BYTES) {
+          done = true;
+          chunks.length = 0;
+          reject(new BodyTooLargeError());
+          return;
+        }
+        chunks.push(chunk);
       });
-      req.on("end", () => resolve(body));
-      req.on("error", reject);
+      req.on("end", () => {
+        if (!done) resolve(Buffer.concat(chunks).toString("utf8"));
+      });
+      req.on("error", (error) => {
+        if (!done) reject(error);
+      });
     });
   }
 
