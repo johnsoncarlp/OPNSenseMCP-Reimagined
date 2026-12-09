@@ -5,7 +5,7 @@
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ResourceState } from '../resources/base.js';
+import { ResourceState, ResourceStatus } from '../resources/base.js';
 
 /**
  * State entry for a resource
@@ -212,6 +212,14 @@ export class ResourceStateStore {
   }
 
   /**
+   * Forget a plan: a plan is applied at most once, because it was computed
+   * against the state before it ran.
+   */
+  async deletePlan(planId: string): Promise<void> {
+    this.plans?.delete(planId);
+  }
+
+  /**
    * Get a stored plan
    */
   async getPlan(planId: string): Promise<any | null> {
@@ -222,9 +230,15 @@ export class ResourceStateStore {
   }
 
   /**
-   * Update deployment state with execution result
+   * Update deployment state with an execution result.
+   *
+   * With `plan`, the resources come from the plan's changes that succeeded
+   * (`result.executedChanges`): creates, updates and replaces are recorded
+   * with their properties and outputs (including the OPNsense uuid that a
+   * later update or destroy needs), and deletes are removed. Without it, a
+   * `result.resources` list or map replaces the recorded resources.
    */
-  async updateDeploymentState(name: string, result: any): Promise<void> {
+  async updateDeploymentState(name: string, result: any, plan?: any): Promise<void> {
     let deployment = await this.getDeployment(name);
     
     if (!deployment) {
@@ -234,7 +248,9 @@ export class ResourceStateStore {
     deployment.updatedAt = new Date().toISOString();
     deployment.version++;
     
-    if (result.resources) {
+    if (plan) {
+      applyExecutedChanges(deployment.resources, plan, result);
+    } else if (result.resources) {
       if (Array.isArray(result.resources)) {
         const resourceMap: Record<string, StateEntry> = {};
         result.resources.forEach((res: any) => {
@@ -247,5 +263,42 @@ export class ResourceStateStore {
     }
     
     await this.saveDeployment(deployment);
+  }
+}
+
+/**
+ * Record the successful changes of an execution in `resources` (keyed by
+ * resource id): upsert what was created, updated or replaced, drop what was
+ * deleted.
+ */
+export function applyExecutedChanges(resources: Record<string, StateEntry>, plan: any, result: any): void {
+  const changes: any[] = (plan?.executionWaves ?? []).flatMap((w: any) => w.changes ?? []);
+  for (const done of result?.executedChanges ?? []) {
+    if (done.status !== 'success') continue;
+    const change = changes.find(c => c.type === done.type && (c.resource?.id ?? c.before?.id) === done.resourceId);
+    if (!change) continue;
+    if (done.type === 'delete') {
+      delete resources[done.resourceId];
+      continue;
+    }
+    const r = change.resource;
+    const now = new Date().toISOString();
+    const previous = resources[r.id];
+    const properties = typeof r.getProperties === 'function' ? r.getProperties() : (r.properties ?? {});
+    const outputs = { ...(previous?.outputs ?? {}), ...(done.outputs ?? {}) };
+    resources[r.id] = {
+      id: r.id,
+      type: r.type,
+      name: r.name,
+      state: {
+        id: r.id, type: r.type, name: r.name, properties, outputs,
+        metadata: { createdAt: previous?.metadata.createdAt ?? now, updatedAt: now, createdBy: 'iac', version: (previous?.metadata.version ?? 0) + 1, tags: {}, annotations: {} },
+        status: ResourceStatus.CREATED,
+      },
+      properties,
+      outputs,
+      metadata: { createdAt: previous?.metadata.createdAt ?? now, updatedAt: now, version: (previous?.metadata.version ?? 0) + 1 },
+      dependencies: previous?.dependencies ?? [],
+    };
   }
 }

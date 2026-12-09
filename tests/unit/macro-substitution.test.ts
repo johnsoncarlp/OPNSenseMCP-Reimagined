@@ -50,3 +50,25 @@ describe('macro parameter substitution', () => {
     expect(c.path).toBe('/x/guest/100/{{missing}}');
   });
 });
+
+describe('macro path parameters (#97)', () => {
+  it('encodes a value so it stays one path segment', async () => {
+    const [c] = await play([call('/firewall/alias/setItem/{{uuid}}')], { uuid: '../../core/firmware/upgrade' });
+    expect(c.path).toBe('/firewall/alias/setItem/..%2F..%2Fcore%2Ffirmware%2Fupgrade');
+  });
+
+  it('encodes "?" and "#" too', async () => {
+    const [c] = await play([call('/diagnostics/x/{{v}}')], { v: 'a?b#c' });
+    expect(c.path).toBe('/diagnostics/x/a%3Fb%23c');
+  });
+
+  it('refuses "." and ".." as a path value', async () => {
+    await expect(play([call('/firewall/alias/setItem/{{uuid}}')], { uuid: '..' })).rejects.toThrow(/cannot be "\.\."/);
+  });
+
+  it('leaves payload values unencoded', async () => {
+    const [c] = await play([call('/x/{{id}}', { alias: { content: '{{net}}' } })], { id: 'a1', net: '192.0.2.0/24' });
+    expect(c.path).toBe('/x/a1');
+    expect(c.payload.alias.content).toBe('192.0.2.0/24');
+  });
+});

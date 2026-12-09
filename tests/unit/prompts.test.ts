@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Carl Johnson
 
 import { describe, it, expect } from '@jest/globals';
-import fs from 'fs';
 import { PROMPTS, listPrompts, getPrompt } from '../../src/prompts/index.js';
+import { TOOLS } from '../../src/tools/index.js';
 
 describe('prompts', () => {
   it('lists four prompts with their arguments', () => {
@@ -19,8 +19,7 @@ describe('prompts', () => {
   });
 
   it('only mentions tools that exist', () => {
-    const index = fs.readFileSync('src/index.ts', 'utf8');
-    const tools = new Set([...index.matchAll(/name: '(\w+)',\n\s+description/g)].map(m => m[1]));
+    const tools = new Set(TOOLS.map(t => t.definition.name));
     const sample: Record<string, string> = { source: 's', destination: 'd', port: '1', change: 'c', interface: 'i' };
     for (const p of PROMPTS) {
       const text = p.render(sample);

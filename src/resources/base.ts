@@ -71,6 +71,13 @@ export abstract class IaCResource {
   }
 
   /**
+   * Get resource properties
+   */
+  getProperties(): Record<string, any> {
+    return this._properties;
+  }
+
+  /**
    * Abstract methods that must be implemented by concrete resources
    */
   abstract toAPIPayload(): any;

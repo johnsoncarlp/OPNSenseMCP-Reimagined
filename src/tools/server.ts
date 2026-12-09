@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
+// Copyright (c) 2026 Carl Johnson
+
+// Tools: Connection: configure, test_connection.
+// Moved verbatim from src/index.ts (#29): definitions from ListTools, handlers
+// from the CallTool switch, with `this` (the server) now `ctx`.
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { OPNSenseAPIClient } from '../api/client.js';
+import { isProbeDeniedByPrivilege } from '../utils/connection-probe.js';
+import { logger } from '../utils/logger.js';
+import { ConfigSchema, getSafetyConfig } from '../config.js';
+import type { ToolEntry } from './types.js';
+
+export const serverTools: ToolEntry[] = [
+  {
+    definition: {
+      name: 'configure',
+      description: 'Configure OPNsense connection',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          host: { type: 'string', description: 'OPNsense hostname or IP, optionally with port; https:// is assumed unless a URL is given' },
+          apiKey: { type: 'string', description: 'API key' },
+          apiSecret: { type: 'string', description: 'API secret' },
+          verifySsl: { type: 'boolean', description: 'Verify SSL certificate', default: true }
+        },
+        required: ['host', 'apiKey', 'apiSecret']
+      }
+    },
+    handler: async (ctx, args) => {
+      if (!args) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          'Configuration parameters are required'
+        );
+      }
+
+      try {
+        // The schema asks for a hostname or IP; add https:// the way the
+        // environment path does, so a bare host is not rejected as a URL.
+        const configArgs = typeof args.host === 'string' ? { ...args, host: ctx.formatHostUrl(args.host) } : args;
+        const config = { ...ConfigSchema.parse(configArgs), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
+        if (config.readOnly) {
+          logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
+        } else if (config.dryRun) {
+          logger.warn('OPNsense client (re)configured in DRY-RUN mode (OPNSENSE_DRY_RUN=true) — mutating calls will be simulated.');
+        }
+        const client = new OPNSenseAPIClient(config);
+        const test = await client.testConnection();
+        const probeDenied = isProbeDeniedByPrivilege(test);
+        if (probeDenied) {
+          logger.warn(
+            'Connectivity probe GET /core/firmware/info was denied (403) for the ' +
+            'supplied credentials. Treating them as valid but least-privileged, ' +
+            'and configuring anyway.'
+          );
+        }
+
+        if (test.success || probeDenied) {
+          ctx.client = client;
+          ctx.lastInitError = null;
+          await ctx.detectFirmwareVersion(client, test.version);
+          ctx.buildResources(client);
+
+          return {
+            content: [{
+              type: 'text',
+              text: probeDenied
+                ? 'Configured. The credentials authenticated, but this key lacks ' +
+                  'page-system-firmware-manualupdate so the OPNsense version could ' +
+                  'not be read. All tools are registered; any the key is not ' +
+                  'privileged for will report their own permission error when used.'
+                : `Successfully connected to OPNsense ${test.version}`
+            }]
+          };
+        } else {
+          throw new Error(test.error);
+        }
+      } catch (error: any) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          `Configuration failed: ${error.message}`
+        );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'test_connection',
+      description: 'Test API connection and authentication',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      const status = await ctx.client!.testConnection();
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify(status, null, 2)
+        }]
+      };
+    },
+  },
+];
