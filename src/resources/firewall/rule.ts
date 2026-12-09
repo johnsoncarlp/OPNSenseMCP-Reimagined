@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Firewall Rule Resource Implementation
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
 import { InterfaceMapper } from '../../utils/interface-mapper.js';
 import { logger } from '../../utils/logger.js';
 
@@ -566,6 +566,7 @@ export class FirewallRuleResource {
    */
   async delete(uuid: string): Promise<boolean> {
     const response = await this.client.post(`/firewall/filter/delRule/${uuid}`);
+    if (isDryRunResponse(response)) return true;
     if (response.result === 'deleted') {
       await this.applyChanges();
       return true;
