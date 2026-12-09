@@ -61,6 +61,13 @@ export interface BatchCommandResult {
   timestamp: string;
 }
 
+/**
+ * Per-command timeout for a config restore. rc.reload_all reconfigures every
+ * service and takes well over the default 30 s on some firewalls; a timeout
+ * kills the command (#94), which would stop the reload partway.
+ */
+export const RESTORE_TIMEOUT_MS = 300_000;
+
 // Command whitelist for security
 const COMMAND_WHITELIST = [
   'configctl',
@@ -711,7 +718,7 @@ export class SSHExecutor extends EventEmitter {
       '/usr/local/etc/rc.reload_all'
     ];
     
-    const batch = await this.executeBatch(commands, { stopOnError: true });
+    const batch = await this.executeBatch(commands, { stopOnError: true, timeout: RESTORE_TIMEOUT_MS });
     
     return {
       success: batch.success,

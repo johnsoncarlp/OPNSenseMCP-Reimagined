@@ -40,6 +40,7 @@ Fixes from a full code review of 1.0.0, plus dependency updates. A minor release
 - Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
 
 ### Fixed
+- `ssh_restore_config` gives the reload it starts (`rc.reload_all`) up to 5 minutes. With the default 30 s it reported a failed restore after the config was copied, and the timeout stopped the reload partway (#136).
 - `configure` now builds every resource for the firewall it configures. Before, the Monit, ACME, interface and SSH tools failed after `configure` on a server started without credentials, and after reconfiguring, the Monit, ACME and interface tools still sent requests to the previously configured firewall (#4).
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
