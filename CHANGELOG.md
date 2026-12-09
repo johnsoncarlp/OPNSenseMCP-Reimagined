@@ -9,11 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
+- `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
+
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 
 ### Changed: SSH only when configured
 - SSH is on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set; otherwise the `ssh_*` tools are hidden and refused with a message saying what to set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa`. If you relied on that, set `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` (#16).
 - `OPNSENSE_SSH_KEY_PATH` expands a leading `~/`. An unreadable key is an error instead of a silent switch to password authentication.
+
+### Added: `OPNSENSE_CA_PATH`
+- `OPNSENSE_CA_PATH` names a PEM file with the CA (or the self-signed certificate) of the firewall's web GUI, so a firewall without a public certificate can be verified instead of turning verification off. The README, `.env.example` and `docker-compose.sse.yml` use it; `OPNSENSE_VERIFY_SSL=false` is no longer in any example (#15).
+- The server logs a warning when certificate verification is off or `OPNSENSE_HOST` uses `http://`.
+
+### Changed: dry-run and read-only logs
+- Dry-run and read-only mode log the method, path and payload keys of a blocked or simulated write at WARN, not the payload. The payload, with secret-looking values redacted, is logged at DEBUG (#21).
+- `LOG_FILE` is created with mode 0600. An existing file keeps its mode.
 
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).

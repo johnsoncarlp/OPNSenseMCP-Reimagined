@@ -97,7 +97,7 @@ export class InterfaceMapper {
     }
     
     // Otherwise, take the first word
-    const firstWord = value.split(/[\s\(]/)[0];
+    const firstWord = value.split(/[\s(]/)[0];
     return firstWord;
   }
 
