@@ -4,19 +4,47 @@
 
 /**
  * Deployment Execution Engine
- * Executes deployment plans with rollback support
+ * Executes deployment plans. There is no rollback: a failure stops the run
+ * and the result lists the changes already made.
  */
 
 import { DeploymentPlan, ExecutionWave, ResourceChange } from '../deployment/planner';
 import { IaCResource } from '../resources/base';
-import { OPNSenseAPIClient } from '../api/client';
+import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../api/client.js';
+
+/** OPNsense API of a resource type: paths are relative to the client's /api base. */
+interface TypeApi {
+  base: string;
+  add: string;
+  set: string;
+  del: string;
+  apply: { path: string; body?: unknown };
+}
+
+const TYPE_APIS: Record<string, TypeApi> = {
+  'opnsense:network:vlan': {
+    base: '/interfaces/vlan_settings', add: 'addItem', set: 'setItem', del: 'delItem',
+    apply: { path: '/interfaces/vlan_settings/reconfigure' },
+  },
+  'opnsense:firewall:rule': {
+    base: '/firewall/filter', add: 'addRule', set: 'setRule', del: 'delRule',
+    // filter/apply rejects an empty POST body as invalid JSON.
+    apply: { path: '/firewall/filter/apply', body: {} },
+  },
+};
 
 export interface ExecutionResult {
   success: boolean;
   planId: string;
   executedChanges: ExecutedChange[];
   failedChanges?: FailedChange[];
+  /**
+   * Always false: the engine has no rollback. Changes made before a failure
+   * stay on the firewall and are listed in `leftInPlace`.
+   */
   rollbackPerformed: boolean;
+  /** Changes that succeeded before a failure stopped the run; not undone. */
+  leftInPlace?: ExecutedChange[];
   duration: number;
   logs: ExecutionLog[];
 }
@@ -84,7 +112,7 @@ export class ExecutionEngine {
     const failedChanges: FailedChange[] = [];
     // Each result carries the logs of its own run only.
     this.logs = [];
-    let rollbackPerformed = false;
+    let aborted = false;
 
     this.log('info', `Starting execution of plan: ${plan.id}`);
 
@@ -112,8 +140,8 @@ export class ExecutionEngine {
           failedChanges.push(...waveResults.failed);
           
           if (!options.continueOnError) {
-            this.log('error', 'Wave execution failed, initiating rollback');
-            rollbackPerformed = await this.rollback(executedChanges);
+            this.log('error', 'Wave execution failed; stopping. Changes already made are not rolled back.');
+            aborted = true;
             break;
           }
         }
@@ -122,18 +150,20 @@ export class ExecutionEngine {
         this.createCheckpoint(wave.wave, executedChanges);
       }
     } catch (error: any) {
-      this.log('error', `Execution failed: ${error.message}`);
-      rollbackPerformed = await this.rollback(executedChanges);
+      this.log('error', `Execution failed: ${error.message}. Changes already made are not rolled back.`);
+      failedChanges.push({ changeId: 'execution', resourceId: '(execution)', error: error.message, canRetry: true });
+      aborted = true;
     }
 
     const duration = Date.now() - startTime;
     
     return {
-      success: failedChanges.length === 0 && !rollbackPerformed,
+      success: failedChanges.length === 0 && !aborted,
       planId: plan.id,
       executedChanges,
       failedChanges: failedChanges.length > 0 ? failedChanges : undefined,
-      rollbackPerformed,
+      rollbackPerformed: false,
+      leftInPlace: failedChanges.length > 0 ? executedChanges.filter(c => c.status === 'success') : undefined,
       duration,
       logs: this.logs
     };
@@ -232,7 +262,7 @@ export class ExecutionEngine {
           outputs = await this.createResource(change.resource);
           break;
         case 'update':
-          outputs = await this.updateResource(change.resource, change.diff || []);
+          outputs = await this.updateResource(change.resource, change.diff || [], change.before);
           break;
         case 'delete':
           await this.deleteResource(change.resource);
@@ -261,96 +291,80 @@ export class ExecutionEngine {
   }
 
   /**
-   * Create a resource
+   * Create a resource and apply it. Returns its outputs, including the
+   * OPNsense `uuid` that later updates and deletes need.
    */
   private async createResource(resource: IaCResource): Promise<Record<string, any>> {
-    // Resource-specific creation logic would go here
-    // This is a placeholder that would call the appropriate API
-    const payload = resource.toAPIPayload();
-    
-    // Example for VLAN
-    if (resource.type === 'opnsense:network:vlan') {
-      const response = await this.client.post('/api/interfaces/vlan_settings/addItem', payload);
-      resource.fromAPIResponse(response);
-      return resource.getOutputs();
+    const api = this.apiFor(resource);
+    const response = await this.client.post(`${api.base}/${api.add}`, resource.toAPIPayload());
+    const dryRun = isDryRunResponse(response);
+    if (!dryRun && (response?.result !== 'saved' || !response?.uuid)) {
+      throw new Error(`OPNsense refused to create ${resource.type} "${resource.id}": ${JSON.stringify(response?.validations ?? response)}`);
     }
-
-    throw new Error(`Create not implemented for resource type: ${resource.type}`);
+    await this.applyType(api);
+    return { ...resource.getOutputs(), uuid: dryRun ? DRY_RUN_UUID : response.uuid };
   }
 
   /**
-   * Update a resource
+   * Update a resource, addressed by the OPNsense uuid recorded when it was
+   * created (not the IaC logical id), and apply it.
    */
   private async updateResource(
     resource: IaCResource,
-    diff: any[]
+    _diff: any[],
+    before?: any
   ): Promise<Record<string, any>> {
-    // Resource-specific update logic would go here
-    const payload = resource.toAPIPayload();
-    
-    // Example for VLAN
-    if (resource.type === 'opnsense:network:vlan') {
-      const response = await this.client.post(
-        `/api/interfaces/vlan_settings/setItem/${resource.id}`,
-        payload
-      );
-      resource.fromAPIResponse(response);
-      return resource.getOutputs();
+    const api = this.apiFor(resource);
+    const uuid = ExecutionEngine.opnsenseUuid(resource) ?? ExecutionEngine.opnsenseUuid(before);
+    if (!uuid) throw new Error(`No OPNsense uuid recorded for ${resource.type} "${resource.id}"; cannot update it`);
+    const response = await this.client.post(`${api.base}/${api.set}/${uuid}`, resource.toAPIPayload());
+    if (!isDryRunResponse(response) && response?.result !== 'saved') {
+      throw new Error(`OPNsense refused to update ${resource.type} "${resource.id}": ${JSON.stringify(response?.validations ?? response)}`);
     }
-
-    throw new Error(`Update not implemented for resource type: ${resource.type}`);
+    await this.applyType(api);
+    return { ...ExecutionEngine.outputsOf(before), ...ExecutionEngine.outputsOf(resource), uuid };
   }
 
   /**
-   * Delete a resource
+   * Delete a resource, addressed by its recorded OPNsense uuid, and apply.
+   * `resource` is an IaCResource or a state entry (plain object with
+   * `type`, `id` and `outputs`).
    */
-  private async deleteResource(resource: IaCResource): Promise<void> {
-    // Resource-specific deletion logic would go here
-    
-    // Example for VLAN
-    if (resource.type === 'opnsense:network:vlan') {
-      await this.client.post(`/api/interfaces/vlan_settings/delItem/${resource.id}`, {});
-      return;
+  private async deleteResource(resource: any): Promise<void> {
+    const api = this.apiFor(resource);
+    const uuid = ExecutionEngine.opnsenseUuid(resource);
+    if (!uuid) throw new Error(`No OPNsense uuid recorded for ${resource.type} "${resource.id}"; cannot delete it`);
+    const response = await this.client.post(`${api.base}/${api.del}/${uuid}`, {});
+    if (!isDryRunResponse(response) && response?.result !== 'deleted') {
+      throw new Error(`OPNsense did not delete ${resource.type} "${resource.id}" (${uuid}): ${JSON.stringify(response)}`);
     }
-
-    throw new Error(`Delete not implemented for resource type: ${resource.type}`);
+    await this.applyType(api);
   }
 
-  /**
-   * Rollback executed changes
-   */
-  private async rollback(executedChanges: ExecutedChange[]): Promise<boolean> {
-    this.log('warn', 'Starting rollback procedure');
-    
-    // Rollback in reverse order
-    const reversedChanges = [...executedChanges].reverse();
-    
-    for (const change of reversedChanges) {
-      try {
-        this.log('info', `Rolling back ${change.type} for ${change.resourceId}`);
-        
-        // Rollback logic based on change type
-        switch (change.type) {
-          case 'create':
-            // Delete the created resource
-            // await this.deleteResource(...);
-            break;
-          case 'update':
-            // Restore previous state
-            // await this.updateResource(...);
-            break;
-          case 'delete':
-            // Recreate the deleted resource
-            // await this.createResource(...);
-            break;
-        }
-      } catch (error: any) {
-        this.log('error', `Failed to rollback ${change.resourceId}: ${error.message}`);
-        return false;
-      }
+  private apiFor(resource: { type: string }): TypeApi {
+    const api = TYPE_APIS[resource.type];
+    if (!api) throw new Error(`Resource type not supported by the execution engine: ${resource.type}`);
+    return api;
+  }
+
+  private async applyType(api: TypeApi): Promise<void> {
+    const response = await this.client.post(api.apply.path, api.apply.body);
+    const status = typeof response?.status === 'string' ? response.status.trim().toLowerCase() : '';
+    if (!isDryRunResponse(response) && status && status !== 'ok') {
+      throw new Error(`Applying ${api.apply.path} failed: ${JSON.stringify(response)}`);
     }
-    
-    return true;
+  }
+
+  private static outputsOf(resource: any): Record<string, any> {
+    if (!resource) return {};
+    if (typeof resource.getOutputs === 'function') return resource.getOutputs() ?? {};
+    return resource.outputs ?? {};
+  }
+
+  /** The OPNsense uuid recorded in a resource's (or state entry's) outputs. */
+  private static opnsenseUuid(resource: any): string | undefined {
+    const uuid = ExecutionEngine.outputsOf(resource).uuid;
+    return typeof uuid === 'string' && uuid && uuid !== DRY_RUN_UUID ? uuid : undefined;
   }
 
   /**

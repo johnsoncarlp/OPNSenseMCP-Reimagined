@@ -117,6 +117,7 @@ const ConfigSchema = z.object({
   clientKeyPath: z.string().optional(),
   clientCertPfxPath: z.string().optional(),
   clientCertPassphrase: z.string().optional(),
+  caPath: z.string().optional(),
   dryRun: z.boolean().default(false),
   readOnly: z.boolean().default(false)
 });
@@ -243,7 +244,8 @@ class OPNSenseMCPServer {
           clientCertPath: process.env.OPNSENSE_CLIENT_CERT_PATH,
           clientKeyPath: process.env.OPNSENSE_CLIENT_KEY_PATH,
           clientCertPfxPath: process.env.OPNSENSE_CLIENT_CERT_PFX_PATH,
-          clientCertPassphrase: process.env.OPNSENSE_CLIENT_CERT_PASSPHRASE
+          clientCertPassphrase: process.env.OPNSENSE_CLIENT_CERT_PASSPHRASE,
+          caPath: process.env.OPNSENSE_CA_PATH
         }),
         ...getSafetyConfig()
       };
@@ -2567,33 +2569,6 @@ class OPNSenseMCPServer {
             required: ['id']
           }
         },
-        {
-          name: 'macro_export',
-          description: 'Export all macros to a file',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              path: { type: 'string', description: 'Export file path' }
-            },
-            required: ['path']
-          }
-        },
-        {
-          name: 'macro_import',
-          description: 'Import macros from a file',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              path: { type: 'string', description: 'Import file path' },
-              overwrite: { 
-                type: 'boolean', 
-                description: 'Overwrite existing macros',
-                default: false
-              }
-            },
-            required: ['path']
-          }
-        },
         
         // IaC Tools (only if enabled)
         ...(this.iacEnabled ? [
@@ -3290,7 +3265,7 @@ class OPNSenseMCPServer {
           }
           
           try {
-            const config = { ...ConfigSchema.parse(args), ...getSafetyConfig() };
+            const config = { ...ConfigSchema.parse(args), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
             if (config.readOnly) {
               logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
             } else if (config.dryRun) {
@@ -5375,9 +5350,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Firewall reloaded successfully via SSH` :
-                  `❌ Failed to reload firewall: ${result.stderr}`
+                text: result.dryRun
+                  ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
+                  : result.success
+                    ? `✅ Firewall reloaded successfully via SSH`
+                    : `❌ Failed to reload firewall: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -5445,9 +5422,11 @@ class OPNSenseMCPServer {
             return {
               content: [{
                 type: 'text',
-                text: result.success ? 
-                  `✅ Configuration backed up successfully:\n${result.stdout}` :
-                  `❌ Backup failed: ${result.stderr}`
+                text: result.dryRun
+                  ? result.stdout
+                  : result.success
+                    ? `✅ Configuration backed up successfully:\n${result.stdout}`
+                    : `❌ Backup failed: ${result.stderr}`
               }]
             };
           } catch (error: any) {
@@ -6491,65 +6470,6 @@ class OPNSenseMCPServer {
           }
         }
 
-        case 'macro_export': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.path) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'path parameter is required'
-            );
-          }
-          
-          try {
-            const storage = (this.macroRecorder as any).storage;
-            await storage.exportAll(args.path as string);
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Successfully exported macros to: ${args.path}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              error.message
-            );
-          }
-        }
-
-        case 'macro_import': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.path) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'path parameter is required'
-            );
-          }
-          
-          try {
-            const storage = (this.macroRecorder as any).storage;
-            const imported = await storage.importAll(
-              args.path as string,
-              args.overwrite as boolean
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Successfully imported ${imported} macro(s) from: ${args.path}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              error.message
-            );
-          }
-        }
-
         // NAT Management Handlers
         case 'nat_list_outbound': {
           await this.ensureInitialized();
@@ -6869,7 +6789,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       const port = transportOptions.port || 3000;
       logger.info(`OPNsense MCP server running on ${transportType} (port: ${port})`);
       if (transportType === 'streamable-http') {
-        logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '0.0.0.0'}:${port}/mcp`);
+        logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '127.0.0.1'}:${port}/mcp`);
       }
       logger.info('Waiting for client connections...');
     }
@@ -7047,7 +6967,7 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       force: args.force
     });
 
-    // Clean up state if successful
+    // Clean up state if successful; on failure keep it, so destroy can be retried.
     if (result.success) {
       await this.stateStore!.deleteDeployment(args.deploymentId);
     }
@@ -7055,7 +6975,9 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
     return {
       content: [{
         type: 'text',
-        text: `Deployment ${args.deploymentId} destroyed successfully`
+        text: result.success
+          ? `Deployment ${args.deploymentId} destroyed.\n\n${this.formatExecutionResult(result)}`
+          : `Deployment ${args.deploymentId} was NOT fully destroyed; its state is kept.\n\n${this.formatExecutionResult(result)}`
       }]
     };
   }
@@ -7126,8 +7048,11 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       });
     }
     
-    if (result.rollbackPerformed) {
-      output += `\n[WARNING] Rollback was performed due to failures\n`;
+    if (result.leftInPlace?.length > 0) {
+      output += `\n[WARNING] Not rolled back. These changes were made before the failure and stay on the firewall:\n`;
+      result.leftInPlace.forEach((change: any) => {
+        output += `  ${change.type} ${change.resourceId}\n`;
+      });
     }
     
     return output;
