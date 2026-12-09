@@ -7,86 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed: 7-day hold on dependency releases
-- `bun install` and Dependabot take only package versions published at least 7 days ago (`bunfig.toml`, `.github/dependabot.yml`); `CONTRIBUTING.md` lists what to check in a dependency update (#131).
+## [1.1.0]
 
-### Changed: Docker image uses the lockfile
-- The Docker image installs exactly the dependency versions in `bun.lock`, for the build and in the image, instead of resolving the ranges fresh on each build. Dev dependencies are not in the image (#25).
+Fixes from a full code review of 1.0.0, plus dependency updates. A minor release rather than a patch, because a few behaviours change: see "Upgrade notes".
 
-### Removed: `uuid` dependency
-- Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
+### Upgrade notes
+- **SSH needs explicit settings.** The `ssh_*` tools and the SSH fallbacks are on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa` (#16).
+- **`macro_export` and `macro_import` are gone.** They failed on every call (#10).
+- **Yes/no arguments are checked.** On the firewall-rule tools, `"false"` and `"0"` now mean no, and a value that is neither yes nor no is rejected instead of counted as yes (#12).
+- **IaC plans apply once, against recorded state.** Plan again after an apply (#9, #95). Deployments applied with 1.0.0 recorded no state, so destroying them deletes nothing: remove what they created by hand.
+- **A fatal error stops the server.** After an uncaught exception the server exits; reconnect it from the MCP client (#28).
 
-### Changed
-- `src/index.ts` is split into per-area tool modules (`src/tools/<area>.ts`, each tool a `{ definition, handler }` entry) assembled by `src/tools/index.ts`; tool names, order, descriptions, schemas and results are unchanged (#29).
-
-### Fixed
-- `package.json` requires the dependency versions with the security fixes (MCP SDK 1.32.0, axios 1.20.0, zod 4.6.6, follow-redirects 1.16.2), not only `bun.lock`, so an npx install cannot resolve older ones (#98).
-
-- The safety-modes doc names `src/tools/writes.ts` as the list of write tools (#100).
-
-- An HTTP redirect from the firewall now says where it points and to set that URL as the host, instead of a bare "API error: 301" (#99).
-- Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
-- `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
-- `macro_play` with parameters works: string values were inserted with an extra pair of quotes, which made every call with a parameter fail with invalid JSON. Templates are now filled inside string values only; a value that fills a whole string keeps its type (#11).
-- HTTP transport (`/mcp`): request bodies over 1 MiB get 413, invalid JSON gets 400 instead of 500, and a request that is not `initialize` and has no session gets 400 (404 for an unknown session id) instead of creating a server instance that was never closed (#19).
-- `configure` accepts a bare hostname or IP (optionally with a port), as its schema asks for, by assuming `https://` like `OPNSENSE_HOST` does. Before, it failed with "Invalid URL" (#23).
-
-- Concurrent first tool calls share one initialization instead of each connecting and building its own client, resources and SSH executor (#32).
-
-- An uncaught exception now ends the server (exit status 1, after logging it with its stack) so the MCP client restarts it, instead of the server running on in an unknown state. Unhandled promise rejections are logged by their reason (#28).
-
-- `list_firewall_rules` also reports the error when `filter/get` is denied and the legacy fallbacks are denied too or answer with no rules, instead of an empty list (#96).
-
-- `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).
-
-- The SSH idle-disconnect check no longer keeps the process alive (for example after a startup error), and the server builds one SSH executor shared with the NAT tools instead of one per resource (#17).
-
-- An SSH command or helper script that times out is now stopped on the firewall (KILL, then its channel is closed) instead of being left running while the next command starts, and the timeout message says it may still have completed (#18).
-
-- Logged errors keep their message (and HTTP status) instead of printing `{}`, with the stack at `LOG_LEVEL=debug`; logging a cyclic object no longer throws (#20).
-
-- `download_packet_capture` reports an error when the capture is gone or OPNsense answers with anything but a zip, instead of saving the error response as the capture file. Binary downloads (also the config download used for NAT on older releases) now fail on an HTTP error status (#22).
-
-- `ssh_reload_firewall` runs `configctl filter reload` only and reports its output. It no longer also runs `pfctl -f /tmp/rules.debug`, which could load a stale ruleset (#26).
-
-- IaC deployments keep their state. An apply records the resources it changed with their OPNsense uuid, also after a partial failure (before, the state file always held `resources: {}`). Planning diffs against that state: an unchanged resource is left alone, a changed one is updated in place, one no longer listed is deleted, so applying again no longer creates duplicates. A plan can be applied once. A dry-run apply writes no state. `iac_destroy_deployment` deletes by the recorded uuid, treats "not found" as already gone, continues past a failed delete and keeps only the entries still to delete, so it can be retried. Each IaC result carries only the logs of its own run (#9, #95).
-
-- `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
-
-- Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
-
-- `create_firewall_rule`, `update_firewall_rule` and `toggle_firewall_rule_log` read yes/no arguments sent as strings correctly. Before, `"false"` or `"0"` counted as true, so `destinationNot: "false"` created a rule matching everything except the destination, and `enabled: "false"` created the rule enabled. A value that is neither yes nor no is now rejected (#12).
-
-- `list_firewall_rules` and the tools built on it report API errors (missing privilege, timeout) instead of answering with an empty list or rules cached earlier, and `get_firewall_rule` no longer turns such errors into "not found" (#13).
-
-### Changed: SSH only when configured
-- SSH is on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set; otherwise the `ssh_*` tools are hidden and refused with a message saying what to set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa`. If you relied on that, set `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` (#16).
-- `OPNSENSE_SSH_KEY_PATH` expands a leading `~/`. An unreadable key is an error instead of a silent switch to password authentication.
-
-### Added: `OPNSENSE_CA_PATH`
+### Added
 - `OPNSENSE_CA_PATH` names a PEM file with the CA (or the self-signed certificate) of the firewall's web GUI, so a firewall without a public certificate can be verified instead of turning verification off. The README, `.env.example` and `docker-compose.sse.yml` use it; `OPNSENSE_VERIFY_SSL=false` is no longer in any example (#15).
 - The server logs a warning when certificate verification is off or `OPNSENSE_HOST` uses `http://`.
 
-### Changed: dry-run and read-only logs
+### Changed
+- SSH is on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set; otherwise the `ssh_*` tools are hidden and refused with a message saying what to set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa`. If you relied on that, set `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` (#16).
+- `OPNSENSE_SSH_KEY_PATH` expands a leading `~/`. An unreadable key is an error instead of a silent switch to password authentication.
 - Dry-run and read-only mode log the method, path and payload keys of a blocked or simulated write at WARN, not the payload. The payload, with secret-looking values redacted, is logged at DEBUG (#21).
 - `LOG_FILE` is created with mode 0600. An existing file keeps its mode.
+- Every tool declares what it changes (`firewall`, `ssh`, `local` or `none`) in `src/tools/writes.ts`. Read-only mode, dry-run and `docs/TOOLS.md` use the `firewall` set, which is unchanged; the contract test requires a declaration for every tool instead of guessing from tool names (#27).
+- `bun install` and Dependabot take only package versions published at least 7 days ago (`bunfig.toml`, `.github/dependabot.yml`); `CONTRIBUTING.md` lists what to check in a dependency update (#131).
+- The Docker image installs exactly the dependency versions in `bun.lock`, for the build and in the image, instead of resolving the ranges fresh on each build. Dev dependencies are not in the image (#25).
+- `src/index.ts` is split into per-area tool modules (`src/tools/<area>.ts`, each tool a `{ definition, handler }` entry) assembled by `src/tools/index.ts`; tool names, order, descriptions, schemas and results are unchanged (#29).
+- `CONTRIBUTING.md` now sets the workflow: an issue for every change, one problem per pull request, branch naming, Conventional Commits for commits and PR titles, squash merge, and private reporting for security issues (#2).
+- Issue forms for bug reports and feature requests (blank issues are off) and a pull request template with the checklist.
+- Unit tests for the IaC state store and macro storage.
 
+### Removed
+- Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
+- Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
+
+### Fixed
+- `configure` now builds every resource for the firewall it configures. Before, the Monit, ACME, interface and SSH tools failed after `configure` on a server started without credentials, and after reconfiguring, the Monit, ACME and interface tools still sent requests to the previously configured firewall (#4).
+- Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
+- `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
 - `iac_apply_deployment` calls the right endpoints: VLAN changes went to `/api/api/...` and always failed with "Endpoint not found", and firewall rules were "not implemented". Each change is now applied (VLAN reconfigure, filter apply), and updates and deletes address the OPNsense uuid recorded at create time instead of the IaC id (#7).
+- `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
+- IaC deployments keep their state. An apply records the resources it changed with their OPNsense uuid, also after a partial failure (before, the state file always held `resources: {}`). Planning diffs against that state: an unchanged resource is left alone, a changed one is updated in place, one no longer listed is deleted, so applying again no longer creates duplicates. A plan can be applied once. A dry-run apply writes no state. `iac_destroy_deployment` deletes by the recorded uuid, treats "not found" as already gone, continues past a failed delete and keeps only the entries still to delete, so it can be retried. Each IaC result carries only the logs of its own run (#9, #95).
+- `macro_play` with parameters works: string values were inserted with an extra pair of quotes, which made every call with a parameter fail with invalid JSON. Templates are now filled inside string values only; a value that fills a whole string keeps its type (#11).
+- `create_firewall_rule`, `update_firewall_rule` and `toggle_firewall_rule_log` read yes/no arguments sent as strings correctly. Before, `"false"` or `"0"` counted as true, so `destinationNot: "false"` created a rule matching everything except the destination, and `enabled: "false"` created the rule enabled. A value that is neither yes nor no is now rejected (#12).
+- `list_firewall_rules` and the tools built on it report API errors (missing privilege, timeout) instead of answering with an empty list or rules cached earlier, and `get_firewall_rule` no longer turns such errors into "not found" (#13).
+- The SSH idle-disconnect check no longer keeps the process alive (for example after a startup error), and the server builds one SSH executor shared with the NAT tools instead of one per resource (#17).
+- An SSH command or helper script that times out is now stopped on the firewall (KILL, then its channel is closed) instead of being left running while the next command starts, and the timeout message says it may still have completed (#18).
+- HTTP transport (`/mcp`): request bodies over 1 MiB get 413, invalid JSON gets 400 instead of 500, and a request that is not `initialize` and has no session gets 400 (404 for an unknown session id) instead of creating a server instance that was never closed (#19).
+- Logged errors keep their message (and HTTP status) instead of printing `{}`, with the stack at `LOG_LEVEL=debug`; logging a cyclic object no longer throws (#20).
+- `download_packet_capture` reports an error when the capture is gone or OPNsense answers with anything but a zip, instead of saving the error response as the capture file. Binary downloads (also the config download used for NAT on older releases) now fail on an HTTP error status (#22).
+- `configure` accepts a bare hostname or IP (optionally with a port), as its schema asks for, by assuming `https://` like `OPNSENSE_HOST` does. Before, it failed with "Invalid URL" (#23).
+- `ssh_reload_firewall` runs `configctl filter reload` only and reports its output. It no longer also runs `pfctl -f /tmp/rules.debug`, which could load a stale ruleset (#26).
+- An uncaught exception now ends the server (exit status 1, after logging it with its stack) instead of the server running on in an unknown state. Reconnect the server from the MCP client afterwards (in Claude Code: `/mcp`). Unhandled promise rejections are logged by their reason (#28).
+- Concurrent first tool calls share one initialization instead of each connecting and building its own client, resources and SSH executor (#32).
+- `list_firewall_rules` also reports the error when `filter/get` is denied and the legacy fallbacks are denied too or answer with no rules, instead of an empty list (#96).
+- `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).
+- An HTTP redirect from the firewall now says where it points and to set that URL as the host, instead of a bare "API error: 301" (#99).
+- The safety-modes doc names `src/tools/writes.ts` as the list of write tools (#100).
 
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
 - The OPNsense API client no longer follows HTTP redirects, so the API key and secret are never resent to another URL.
-
-### Fixed
-- `configure` now builds every resource for the firewall it configures. Before, the Monit, ACME, interface and SSH tools failed after `configure` on a server started without credentials, and after reconfiguring, the Monit, ACME and interface tools still sent requests to the previously configured firewall (#4).
-
-### Changed: write declarations
-- Every tool declares what it changes (`firewall`, `ssh`, `local` or `none`) in `src/tools/writes.ts`. Read-only mode, dry-run and `docs/TOOLS.md` use the `firewall` set, which is unchanged; the contract test requires a declaration for every tool instead of guessing from tool names (#27).
-- Unit tests for the IaC state store and macro storage.
-
-### Changed: contributing rules
-- `CONTRIBUTING.md` now sets the workflow: an issue for every change, one problem per pull request, branch naming, Conventional Commits for commits and PR titles, squash merge, and private reporting for security issues (#2).
-- Issue forms for bug reports and feature requests (blank issues are off) and a pull request template with the checklist.
+- `package.json` requires the dependency versions with the security fixes (MCP SDK 1.32.0, axios 1.20.0, zod 4.6.6, follow-redirects 1.16.2), not only `bun.lock`, so an npx install cannot resolve older ones (#98).
+- Dependency updates: `@modelcontextprotocol/sdk` 1.32.2, `axios` 1.22.0 (which itself requires `follow-redirects` 1.16.2, so npx installs get it too) and `zod` 4.6.7; for development `tsx` 4.23.15 and `@types/node` 25.9.12. CI uses `actions/setup-node` 7 and `actions/download-artifact` 8.
 
 ## [1.0.0] - 2026-12-09
 
