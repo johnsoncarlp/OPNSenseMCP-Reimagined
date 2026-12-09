@@ -2569,33 +2569,6 @@ class OPNSenseMCPServer {
             required: ['id']
           }
         },
-        {
-          name: 'macro_export',
-          description: 'Export all macros to a file',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              path: { type: 'string', description: 'Export file path' }
-            },
-            required: ['path']
-          }
-        },
-        {
-          name: 'macro_import',
-          description: 'Import macros from a file',
-          inputSchema: {
-            type: 'object',
-            properties: {
-              path: { type: 'string', description: 'Import file path' },
-              overwrite: { 
-                type: 'boolean', 
-                description: 'Overwrite existing macros',
-                default: false
-              }
-            },
-            required: ['path']
-          }
-        },
         
         // IaC Tools (only if enabled)
         ...(this.iacEnabled ? [
@@ -6487,65 +6460,6 @@ class OPNSenseMCPServer {
               content: [{
                 type: 'text',
                 text: JSON.stringify(tool, null, 2)
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              error.message
-            );
-          }
-        }
-
-        case 'macro_export': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.path) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'path parameter is required'
-            );
-          }
-          
-          try {
-            const storage = (this.macroRecorder as any).storage;
-            await storage.exportAll(args.path as string);
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Successfully exported macros to: ${args.path}`
-              }]
-            };
-          } catch (error: any) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              error.message
-            );
-          }
-        }
-
-        case 'macro_import': {
-          await this.ensureInitialized();
-          
-          if (!args || !args.path) {
-            throw new McpError(
-              ErrorCode.InvalidRequest,
-              'path parameter is required'
-            );
-          }
-          
-          try {
-            const storage = (this.macroRecorder as any).storage;
-            const imported = await storage.importAll(
-              args.path as string,
-              args.overwrite as boolean
-            );
-            
-            return {
-              content: [{
-                type: 'text',
-                text: `Successfully imported ${imported} macro(s) from: ${args.path}`
               }]
             };
           } catch (error: any) {
