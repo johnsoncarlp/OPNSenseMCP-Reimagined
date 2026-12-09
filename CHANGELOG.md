@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `list_firewall_rules` also reports the error when `filter/get` is denied and the legacy fallbacks are denied too or answer with no rules, instead of an empty list (#96).
 
+- `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).
+
 - `iac_destroy_deployment` reports the real result: it said "destroyed successfully" even when a delete failed. On failure it now says so, lists the failed changes and keeps the deployment state. IaC runs no longer claim "Rollback was performed": there is no rollback, so a failed apply or destroy lists the changes that were made before the failure and stay on the firewall (#8).
 
 - Removed `macro_export` and `macro_import`. They called methods that did not exist and failed on every call with "storage.exportAll is not a function" (#10).
