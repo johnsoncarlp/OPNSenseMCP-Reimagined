@@ -5,15 +5,23 @@
 # OPNsense MCP server over HTTP (SSE at /sse, Streamable HTTP at /mcp).
 # Builds the same package a GitHub release ships, then installs it on a clean image.
 
+FROM oven/bun:1.4.5-alpine AS bun
+
 FROM node:22-alpine AS build
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /src
-COPY package.json tsconfig.json README.md LICENSE ./
+COPY package.json bun.lock tsconfig.json README.md LICENSE ./
 COPY src ./src
-RUN npm install --ignore-scripts --no-audit --no-fund && npm pack
+# Dependencies exactly as in bun.lock, at build and at run time: build and
+# pack, then install the packed package's production dependencies from the
+# same lockfile.
+RUN bun install --frozen-lockfile --ignore-scripts && npm pack \
+ && mkdir /app && tar -xzf opnsense-mcp-reimagined-*.tgz -C /app --strip-components=1 \
+ && cp bun.lock /app/ && cd /app && bun install --frozen-lockfile --production --ignore-scripts
 
 FROM node:22-alpine
-COPY --from=build /src/opnsense-mcp-reimagined-*.tgz /tmp/pkg.tgz
-RUN npm install -g --no-audit --no-fund /tmp/pkg.tgz && rm /tmp/pkg.tgz \
+COPY --from=build /app /usr/local/lib/opnsense-mcp-reimagined
+RUN ln -s /usr/local/lib/opnsense-mcp-reimagined/dist/index.js /usr/local/bin/opnsense-mcp-reimagined \
  && mkdir -p /data && chown node:node /data
 USER node
 ENV BACKUP_PATH=/data/backups MACRO_STORAGE_PATH=/data/macros HOME=/data
