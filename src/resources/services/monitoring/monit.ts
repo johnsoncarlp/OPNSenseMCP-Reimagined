@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 
-import { OPNSenseAPIClient } from '../../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
 
 /**
  * OPNsense Monit API response shapes.
@@ -211,6 +211,7 @@ export class MonitResource {
 
   private async applyChanges(): Promise<void> {
     const response = await this.client.applyMonitChanges() as MonitReconfigureResponse;
+    if (isDryRunResponse(response)) return;
     if (response?.result && !response.result.includes('syntax OK') && response.result !== 'OK') {
       throw new Error('Monit reconfigure failed: ' + response.result);
     }
@@ -316,6 +317,7 @@ export class MonitResource {
     if (data.depends) payload.depends = data.depends.join(',');
 
     const response = await this.client.addMonitService(payload) as MonitMutationResponse;
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
     if (!response?.uuid) {
       throw new Error('Failed to add Monit service: ' + JSON.stringify(response));
     }
@@ -348,7 +350,7 @@ export class MonitResource {
     if (data.tests !== undefined) merged.tests = data.tests.join(',');
 
     const response = await this.client.setMonitService(uuid, merged) as MonitMutationResponse;
-    if (response?.result !== 'saved') {
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update Monit service: ' + JSON.stringify(response));
     }
     await this.applyChanges();
@@ -356,7 +358,7 @@ export class MonitResource {
 
   async deleteService(uuid: string): Promise<void> {
     const response = await this.client.delMonitService(uuid) as MonitMutationResponse;
-    if (response?.result !== 'deleted') {
+    if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
       throw new Error('Failed to delete Monit service: ' + JSON.stringify(response));
     }
     await this.applyChanges();
@@ -380,6 +382,7 @@ export class MonitResource {
     if (data.path !== undefined) payload.path = data.path;
 
     const response = await this.client.addMonitTest(payload) as MonitMutationResponse;
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
     if (!response?.uuid) {
       throw new Error('Failed to add Monit test: ' + JSON.stringify(response));
     }
@@ -408,7 +411,7 @@ export class MonitResource {
     if (data.path !== undefined) merged.path = data.path;
 
     const response = await this.client.setMonitTest(uuid, merged) as MonitMutationResponse;
-    if (response?.result !== 'saved') {
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update Monit test: ' + JSON.stringify(response));
     }
     await this.applyChanges();
@@ -416,7 +419,7 @@ export class MonitResource {
 
   async deleteTest(uuid: string): Promise<void> {
     const response = await this.client.delMonitTest(uuid) as MonitMutationResponse;
-    if (response?.result !== 'deleted') {
+    if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
       throw new Error('Failed to delete Monit test: ' + JSON.stringify(response));
     }
     await this.applyChanges();
@@ -444,6 +447,7 @@ export class MonitResource {
     if (data.description !== undefined) payload.description = data.description;
 
     const response = await this.client.addMonitAlert(payload) as MonitMutationResponse;
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
     if (!response?.uuid) {
       throw new Error('Failed to add Monit alert: ' + JSON.stringify(response));
     }
@@ -478,7 +482,7 @@ export class MonitResource {
     if (data.description !== undefined) merged.description = data.description;
 
     const response = await this.client.setMonitAlert(uuid, merged) as MonitMutationResponse;
-    if (response?.result !== 'saved') {
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update Monit alert: ' + JSON.stringify(response));
     }
     await this.applyChanges();
@@ -486,7 +490,7 @@ export class MonitResource {
 
   async deleteAlert(uuid: string): Promise<void> {
     const response = await this.client.delMonitAlert(uuid) as MonitMutationResponse;
-    if (response?.result !== 'deleted') {
+    if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
       throw new Error('Failed to delete Monit alert: ' + JSON.stringify(response));
     }
     await this.applyChanges();

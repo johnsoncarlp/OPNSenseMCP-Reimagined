@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
+
 ### Changed: SSH only when configured
 - SSH is on only when `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` or `OPNSENSE_SSH_PASSWORD` are set; otherwise the `ssh_*` tools are hidden and refused with a message saying what to set. SSH no longer falls back to the `OPNSENSE_HOST` address or to `~/.ssh/id_rsa`. If you relied on that, set `OPNSENSE_SSH_HOST` and `OPNSENSE_SSH_KEY_PATH` (#16).
 - `OPNSENSE_SSH_KEY_PATH` expands a leading `~/`. An unreadable key is an error instead of a silent switch to password authentication.
@@ -14,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
 - The OPNsense API client no longer follows HTTP redirects, so the API key and secret are never resent to another URL.
+
+### Fixed
+- `configure` now builds every resource for the firewall it configures. Before, the Monit, ACME, interface and SSH tools failed after `configure` on a server started without credentials, and after reconfiguring, the Monit, ACME and interface tools still sent requests to the previously configured firewall (#4).
+
+### Changed: write declarations
+- Every tool declares what it changes (`firewall`, `ssh`, `local` or `none`) in `src/tools/writes.ts`. Read-only mode, dry-run and `docs/TOOLS.md` use the `firewall` set, which is unchanged; the contract test requires a declaration for every tool instead of guessing from tool names (#27).
+- Unit tests for the IaC state store and macro storage.
 
 ### Changed: contributing rules
 - `CONTRIBUTING.md` now sets the workflow: an issue for every change, one problem per pull request, branch naming, Conventional Commits for commits and PR titles, squash merge, and private reporting for security issues (#2).

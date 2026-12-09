@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 // VLAN Resource Implementation
-import { OPNSenseAPIClient } from '../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../api/client.js';
 
 export interface VlanConfig {
   uuid?: string;
@@ -70,7 +70,8 @@ export class VlanResource {
 
     // Add the VLAN
     const response = await this.client.addVlan(vlanData);
-    
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID, success: true };
+
     if (response.uuid) {
       // Apply changes
       await this.client.applyVlanChanges();

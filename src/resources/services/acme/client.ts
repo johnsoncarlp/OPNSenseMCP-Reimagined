@@ -2,7 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
 
-import { OPNSenseAPIClient } from '../../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
 
 /**
  * OPNsense ACME Client API response shapes.
@@ -341,7 +341,7 @@ export class AcmeClientResource {
       },
     }) as AcmeMutationResponse;
 
-    if (response?.result !== 'saved') {
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update certificate: ' + JSON.stringify(response));
     }
 
@@ -413,6 +413,7 @@ export class AcmeClientResource {
     if (data.description !== undefined) payload.description = data.description;
 
     const response = await this.client.addAcmeAction(payload) as AcmeMutationResponse;
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
     if (!response?.uuid) {
       throw new Error('Failed to add ACME action: ' + JSON.stringify(response));
     }
@@ -423,7 +424,7 @@ export class AcmeClientResource {
   async deleteAction(uuid: string): Promise<void> {
     AcmeClientResource.validateUuid(uuid);
     const response = await this.client.delAcmeAction(uuid) as AcmeMutationResponse;
-    if (response?.result !== 'deleted') {
+    if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
       throw new Error('Failed to delete ACME action: ' + JSON.stringify(response));
     }
     await this.applyChanges();

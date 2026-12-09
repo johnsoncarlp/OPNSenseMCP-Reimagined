@@ -105,6 +105,7 @@ import { ResourceStateStore } from './state/store.js';
 // Import IaC resource definitions to register them
 import './resources/network/vlan-iac.js';
 import './resources/firewall/rule-iac.js';
+import { FIREWALL_WRITE_TOOLS } from './tools/writes.js';
 
 // Configuration schema
 const ConfigSchema = z.object({
@@ -134,58 +135,11 @@ function getSafetyConfig(): { dryRun: boolean; readOnly: boolean } {
 }
 
 /**
- * Tools that mutate router state (create/update/delete/toggle/apply/restore/
- * enable/fix-style operations), used to hide them from ListTools and hard-block
- * them in CallTool when OPNSENSE_READ_ONLY=true. Deliberately excludes
- * ssh_-prefixed tools: those are backed by SSHExecutor, which already gates
- * per-command (see READ_ONLY_COMMAND_PATTERNS in
- * src/resources/ssh/executor.ts) so read-only diagnostics like
- * ssh_show_pf_rules keep working under OPNSENSE_READ_ONLY instead of being
- * blanket-blocked along with genuinely destructive commands in the same tool.
- * `configure` is also excluded — it only sets up the API connection and is
- * needed to reach a working state in the first place.
+ * Tools that change the firewall, used to hide them from ListTools and
+ * hard-block them in CallTool when OPNSENSE_READ_ONLY=true. Each tool declares
+ * what it changes in src/tools/writes.ts.
  */
-const WRITE_TOOL_NAMES = new Set<string>([
-  'create_vlan', 'update_vlan', 'delete_vlan',
-  'create_firewall_rule', 'create_firewall_preset', 'update_firewall_rule',
-  'delete_firewall_rule', 'toggle_firewall_rule', 'toggle_firewall_rule_log',
-  'restore_backup',
-  'create_firewall_alias', 'update_firewall_alias', 'delete_firewall_alias',
-  'block_domain', 'unblock_domain', 'block_multiple_domains',
-  'apply_blocklist_category', 'toggle_blocklist_entry',
-  'add_dnsbl_subscription', 'remove_dnsbl_subscription', 'update_dnsbl_subscription',
-  'haproxy_service_control',
-  'create_kea_reservation', 'delete_kea_reservation',
-  'monit_add_service', 'monit_update_service', 'monit_delete_service',
-  'monit_add_test', 'monit_update_test', 'monit_delete_test',
-  'monit_add_alert', 'monit_update_alert', 'monit_delete_alert',
-  'acme_update_certificate', 'acme_renew_certificate', 'acme_sign_certificate',
-  'acme_revoke_certificate', 'acme_add_action', 'acme_delete_action',
-  'interface_update_config',
-  'haproxy_backend_create', 'haproxy_backend_delete', 'haproxy_backend_update',
-  'haproxy_frontend_create', 'haproxy_frontend_delete', 'haproxy_frontend_update',
-  'haproxy_certificate_create',
-  'haproxy_acl_create', 'haproxy_acl_update', 'haproxy_acl_delete',
-  'haproxy_action_create', 'haproxy_action_update', 'haproxy_action_delete',
-  'haproxy_server_add', 'haproxy_server_update', 'haproxy_server_delete',
-  'macro_play',
-  'iac_apply_deployment', 'iac_destroy_deployment',
-  'nat_set_mode', 'nat_create_outbound_rule', 'nat_delete_outbound_rule',
-  'nat_create_port_forward', 'nat_delete_port_forward',
-  'nat_apply_changes',
-  'clear_firewall_states',
-  'ssh_restore_config',
-  'create_gateway_group',
-  'create_snapshot',
-  'delete_gateway_group',
-  'delete_route',
-  'delete_snapshot',
-  'reload_interface',
-  'update_dnsbl_allowlist',
-  'update_firmware',
-  'update_gateway',
-  'update_gateway_group'
-]);
+const WRITE_TOOL_NAMES = FIREWALL_WRITE_TOOLS;
 
 class OPNSenseMCPServer {
   private server: Server;
@@ -315,12 +269,6 @@ class OPNSenseMCPServer {
       this.lastInitError = null;
       await this.detectFirmwareVersion(client, connectionTest.version);
 
-      // Initialize macro recorder
-      this.macroRecorder = new MacroRecorder(this.client, process.env.MACRO_STORAGE_PATH);
-
-      // Set up recording in the API client
-      this.client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
-
       if (probeDenied) {
         logger.warn(
           'Connectivity probe GET /core/firmware/info was denied (403). This API key ' +
@@ -333,51 +281,60 @@ class OPNSenseMCPServer {
         logger.info(`Connected to OPNsense ${connectionTest.version}`);
       }
 
-      // Initialize resources
-      this.vlanResource = new VlanResource(this.client);
-      this.firewallRuleResource = new FirewallRuleResource(this.client);
-      this.natResource = new NATResource(this.client);
-      this.keaDhcpResource = new KeaDhcpResource(this.client);
-      this.statusResource = new StatusResource(this.client);
-      this.gatewayResource = new GatewayResource(this.client);
-      this.firmwareResource = new FirmwareResource(this.client);
-      this.dnsblAllowlistResource = new DnsblAllowlistResource(this.client);
-      this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
-      this.ruleOrderResource = new RuleOrderResource(this.client);
-      this.wireGuardResource = new WireGuardResource(this.client);
-      this.dhcpResource = new DhcpLeaseResource(this.client);
-      this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
-      this.interfaceGroupResource = new InterfaceGroupResource(this.client);
-      this.haproxyResource = new HAProxyResource(this.client);
-      this.firewallAliasResource = new FirewallAliasResource(this.client);
-      this.arpResource = new ArpTableResource(this.client);
-      this.firewallLogResource = new FirewallLogResource(this.client);
-      this.interfaceConfigResource = new InterfaceConfigResource(this.client);
-      this.monitResource = new MonitResource(this.client);
-      this.acmeResource = new AcmeClientResource(this.client);
-
-      // SSH executor for direct CLI access, only when SSH is configured
-      this.sshExecutor = sshConfigured() ? new SSHExecutor() : null;
-      
-      // Initialize backup manager
-      if (process.env.BACKUP_ENABLED !== 'false') {
-        this.backupManager = new BackupManager(this.client, process.env.BACKUP_PATH);
-      }
-
-      // Initialize IaC components if enabled
-      if (this.iacEnabled) {
-        logger.info('Initializing IaC components...');
-        this.stateStore = new ResourceStateStore();
-        this.planner = new DeploymentPlanner();
-        this.engine = new ExecutionEngine(this.client);
-        logger.info('IaC components initialized');
-      }
+      this.buildResources(client);
 
       return true;
     } catch (error) {
       this.lastInitError = error instanceof Error ? error.message : 'Unknown error';
       logger.error('Failed to initialize OPNsense MCP server:', this.lastInitError);
       return false;
+    }
+  }
+
+  /**
+   * Build every client-bound resource for `client`. The env start-up path and
+   * the `configure` tool both call this, so no tool is left null or still
+   * bound to a previously configured firewall.
+   */
+  private buildResources(client: OPNSenseAPIClient): void {
+    this.macroRecorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
+    client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
+
+    this.vlanResource = new VlanResource(client);
+    this.firewallRuleResource = new FirewallRuleResource(client);
+    this.natResource = new NATResource(client);
+    this.keaDhcpResource = new KeaDhcpResource(client);
+    this.statusResource = new StatusResource(client);
+    this.gatewayResource = new GatewayResource(client);
+    this.firmwareResource = new FirmwareResource(client);
+    this.dnsblAllowlistResource = new DnsblAllowlistResource(client);
+    this.packetCaptureResource = new PacketCaptureResource(client, async (n) => (await new InterfaceConfigResource(client).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
+    this.ruleOrderResource = new RuleOrderResource(client);
+    this.wireGuardResource = new WireGuardResource(client);
+    this.dhcpResource = new DhcpLeaseResource(client);
+    this.dnsBlocklistResource = new DnsBlocklistResource(client);
+    this.interfaceGroupResource = new InterfaceGroupResource(client);
+    this.haproxyResource = new HAProxyResource(client);
+    this.firewallAliasResource = new FirewallAliasResource(client);
+    this.arpResource = new ArpTableResource(client);
+    this.firewallLogResource = new FirewallLogResource(client);
+    this.interfaceConfigResource = new InterfaceConfigResource(client);
+    this.monitResource = new MonitResource(client);
+    this.acmeResource = new AcmeClientResource(client);
+
+    // SSH settings come from the OPNSENSE_SSH_* environment only and
+    // `configure` does not change them, so one executor serves every client.
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
+
+    this.backupManager = process.env.BACKUP_ENABLED !== 'false'
+      ? new BackupManager(client, process.env.BACKUP_PATH)
+      : null;
+
+    if (this.iacEnabled) {
+      this.stateStore = new ResourceStateStore();
+      this.planner = new DeploymentPlanner();
+      this.engine = new ExecutionEngine(client);
     }
   }
 
@@ -3354,40 +3311,7 @@ class OPNSenseMCPServer {
               this.client = client;
               this.lastInitError = null;
               await this.detectFirmwareVersion(client, test.version);
-              this.vlanResource = new VlanResource(this.client);
-              this.firewallRuleResource = new FirewallRuleResource(this.client);
-              this.natResource = new NATResource(this.client);
-              this.keaDhcpResource = new KeaDhcpResource(this.client);
-              this.statusResource = new StatusResource(this.client);
-              this.gatewayResource = new GatewayResource(this.client);
-              this.firmwareResource = new FirmwareResource(this.client);
-              this.dnsblAllowlistResource = new DnsblAllowlistResource(this.client);
-              this.packetCaptureResource = new PacketCaptureResource(this.client, async (n) => (await new InterfaceConfigResource(this.client!).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
-              this.ruleOrderResource = new RuleOrderResource(this.client);
-              this.wireGuardResource = new WireGuardResource(this.client);
-              this.dhcpResource = new DhcpLeaseResource(this.client);
-              this.dnsBlocklistResource = new DnsBlocklistResource(this.client);
-              this.interfaceGroupResource = new InterfaceGroupResource(this.client);
-              this.haproxyResource = new HAProxyResource(this.client);
-              this.firewallAliasResource = new FirewallAliasResource(this.client);
-              this.arpResource = new ArpTableResource(this.client);
-              this.firewallLogResource = new FirewallLogResource(this.client);
-              
-              // Initialize macro recorder
-              this.macroRecorder = new MacroRecorder(this.client, process.env.MACRO_STORAGE_PATH);
-              this.client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
-              
-              // Optional backup manager
-              if (process.env.BACKUP_ENABLED !== 'false') {
-                this.backupManager = new BackupManager(this.client, process.env.BACKUP_PATH);
-              }
-
-              // Re-initialize IaC components if enabled
-              if (this.iacEnabled) {
-                this.stateStore = new ResourceStateStore();
-                this.planner = new DeploymentPlanner();
-                this.engine = new ExecutionEngine(this.client);
-              }
+              this.buildResources(client);
               
               return {
                 content: [{
