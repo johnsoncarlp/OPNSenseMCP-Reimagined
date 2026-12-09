@@ -230,7 +230,7 @@ can never set or override them) add a safety net:
 
 | Variable | Effect |
 |----------|--------|
-| `OPNSENSE_READ_ONLY=true` | Every mutating API call and every non-read-only SSH command is rejected before it's sent. Write-capable tools are also hidden from the tool list, so the model never sees them as an option. |
+| `OPNSENSE_READ_ONLY=true` | Every mutating API call and every non-read-only SSH command is rejected before it's sent. An SSH command counts as read-only only if it is one simple command (no `;`, `|`, `&&`, `$(...)`, redirection) whose binary, flags and operands are all on an allowlist of ones that only show state. Write-capable tools are also hidden from the tool list, so the model never sees them as an option. |
 | `OPNSENSE_DRY_RUN=true` | Mutating calls are simulated instead of sent — you get a log line and a synthetic success response describing what *would* have happened, with no request reaching the router. |
 
 Both are enforced at the two lowest-level chokepoints this server uses to

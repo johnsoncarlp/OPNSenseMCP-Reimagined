@@ -77,12 +77,36 @@ differently:
 1. `execute()` first checks the command against the existing
    `COMMAND_WHITELIST` (unchanged — this is the pre-existing security
    boundary, not new).
-2. It then checks the command against `READ_ONLY_COMMAND_PATTERNS`, a
-   conservative, explicit set of regexes for commands that are read-only
-   even though their binary is whitelisted — e.g. `pfctl -s ...` (show
-   state) is safe, but `pfctl -d`/`-e`/`-f` (disable/enable/reload the
-   firewall) is not; `netstat`, `ping`, `route get`, `ifconfig` (without
-   `up`/`down`/`create`/`destroy`) are always safe.
+2. It then checks that the command is read-only
+   (`src/resources/ssh/read-only-commands.ts`):
+   - It must be one simple command. Any shell metacharacter (`;`, `&`, `|`,
+     `$`, backticks, `<`, `>`, parentheses, braces, backslash, `!`, a
+     newline) or glob character (`*`, `?`, `[`, `]`) fails the check, even
+     inside quotes, so nothing can be chained after an allowed command and
+     every word reaches the binary as written.
+   - The command is split into words the way the shell would, and the binary
+     must be on a short list (`pfctl`, `netstat`, `ifconfig`, `route`, `arp`,
+     `ping`, `traceroute`, `sysctl`, `cat`, `grep`, `ls`, `date`, `service`,
+     `top`, `xmllint`, ...). Every flag and operand is then checked against
+     what that binary only uses to show state. For example: `pfctl` only with
+     `-s <what>` or `-t <table> -T show|test`, plus `-v`/`-a <anchor>`/`-i`,
+     so `pfctl -s info -d` is refused; `sysctl` only with names, never
+     `name=value` or `-f`; `ifconfig` only with listing flags, or `-n` and
+     one interface name (without `-n`, ifconfig loads a missing interface
+     driver), so `ifconfig igb0 mtu 1280` and `ifconfig igb0` are refused;
+     `date` only with `-u` or `+format`; `arp` only with `-a`;
+     `service <name> status`; `xmllint` only with `--noout --nonet` and
+     absolute file paths.
+   - Commands must end on their own: `ping` needs `-c` 1 to 10 (no `-f`,
+     interval at least 1 s, size at most 1472), `top` must run in batch mode
+     (`-b`) with at most 3 displays, `netstat -w` is refused, `traceroute`
+     limits are capped, and reading a device file (`/dev/...`) or standard
+     input is refused.
+   - Reading files counts as a read. `cat`, `grep`, `ls` and `xmllint` run as
+     the SSH user (usually root) and can read anything it can, including
+     `/conf/config.xml` with its password hashes and keys. The API exposes
+     the same data through configuration backups. If the model must not see
+     it, do not configure SSH.
 3. If the command **matches** the read-only pattern set, it runs normally —
    in *either* safety mode — because it cannot change router state. This is
    what keeps diagnostics like `ssh_show_pf_rules` and `ssh_show_routing`
@@ -152,4 +176,5 @@ environment variable reference and MCP client config examples.
   recorder integration.
 - `tests/unit/ssh-executor-safety.test.ts` — dry-run/read-only/normal-mode
   behavior of `SSHExecutor.execute`, including the read-only command
-  allowlist and the pre-existing base whitelist.
+  check (extra flags, value assignments and chained commands after an
+  allowed command) and the pre-existing base whitelist.
