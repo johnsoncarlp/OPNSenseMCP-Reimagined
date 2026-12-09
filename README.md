@@ -379,7 +379,8 @@ local harness then drives the built server over stdio:
 
 | | 24.1 | 25.7 | 26.7 |
 |---|---|---|---|
-| Port forwards (list, create, delete) | needs SSH | needs SSH | API |
+| Port forwards / destination NAT (list, create, delete) | needs SSH | needs SSH | API (from 26.1) |
+| Outbound (source) NAT rules | API | API | API |
 | NAT mode, `nat_analyze_config` | needs SSH | needs SSH | API (from 26.1.11) |
 | Snapshots | hidden (24.7.3+) | ZFS installs only | ZFS installs only |
 | DNSBL allowlist | hidden (25.7.8+) | hidden (25.7.8+) | yes |
@@ -452,7 +453,7 @@ OPNSenseMCP-Reimagined/
 - Check user has appropriate privileges
 
 ### NAT Features Not Working
-- On OPNsense 24.1+ NAT uses the API; port forwards need 26.1+ and reading/setting the NAT mode needs 26.1.11+
+- Outbound NAT rules use the API on every tested release; port forwards need 26.1+ and reading/setting the NAT mode needs 26.1.11+
 - On older releases NAT falls back to SSH: add SSH credentials to the environment
 
 ## Contributing
