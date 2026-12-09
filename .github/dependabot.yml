@@ -33,6 +33,8 @@ updates:
         exclude-patterns:
           - "@types/*"
           - "eslint*"
+          - "@eslint/*"
+          - "typescript-eslint"
           - "prettier"
           - "typescript"
           - "jest"
@@ -44,6 +46,8 @@ updates:
         patterns:
           - "@types/*"
           - "eslint*"
+          - "@eslint/*"
+          - "typescript-eslint"
           - "prettier"
           - "typescript"
           - "jest"
@@ -52,9 +56,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-    # Note: zod v4 and drizzle-orm 0.45+ are now supported
-    # Only ignore packages with known compatibility issues
-    ignore: []
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
