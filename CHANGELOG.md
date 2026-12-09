@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `configure` now builds every resource for the firewall it configures. Before, the Monit, ACME, interface and SSH tools failed after `configure` on a server started without credentials, and after reconfiguring, the Monit, ACME and interface tools still sent requests to the previously configured firewall (#4).
+
 ### Changed: contributing rules
 - `CONTRIBUTING.md` now sets the workflow: an issue for every change, one problem per pull request, branch naming, Conventional Commits for commits and PR titles, squash merge, and private reporting for security issues (#2).
 - Issue forms for bug reports and feature requests (blank issues are off) and a pull request template with the checklist.
