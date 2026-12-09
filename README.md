@@ -373,10 +373,13 @@ MCP protocol, with the built server:
 
 | Release | Where | Reads | Dry-run writes | Packet capture | Real writes |
 |---|---|---|---|---|---|
-| 26.7.10 | a production firewall | 57 tools, all pass | 19/19 | pass | 21 checks pass |
+| 26.7.11 | throwaway VM | 54 tools, all pass | 13/13 | pass | 27 checks pass |
+| 26.7.10 | a production firewall | 57 tools, all pass | 19/19 | pass | 21 checks pass (0.11 build; 1.0.0: reads and dry-run only) |
 | 25.7 | throwaway VM, SSH on | 51 tools, all pass | 13/13 | pass | 24 checks pass |
 | 25.1 | throwaway VM, SSH on | 51 tools, all pass | 13/13 | pass | 24 checks pass |
 
+The 26.7 VM was built from the 26.7 nano image and updated to 26.7.11: 26.7.0
+sends a malformed chunked response for `core/firmware/info`, which Node rejects.
 26.1 has no nano image to build a VM from. Its code paths are the ones tested
 on 25.x (NAT mode until 26.1.11) and 26.7 (everything else).
 
@@ -417,6 +420,10 @@ What differs between releases is in the matrix under [Supported OPNsense release
   where `search_rule` without an interface returns only floating rules.
 - On 26.x, `update_firewall_rule` and the toggles failed: `getRule` returns an
   `audit` field that `setRule` rejects. Updates now send only the changed fields.
+- From 26.1.11 the NAT API hides manual outbound rules while the NAT mode is
+  automatic or disabled, so `nat_list_outbound` did not show them and deleting one
+  by description failed. They are now listed from the config backup, marked inactive.
+- `list_snapshots` failed on 26.7.11 without ZFS, which answers with null rows.
 - `nat_create_port_forward`/`nat_create_outbound_rule` created rules **enabled**
   when asked for `enabled: false` as a JSON boolean.
 

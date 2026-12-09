@@ -117,6 +117,11 @@ describe('FirmwareResource', () => {
     await expect(f.deleteSnapshot('default')).rejects.toThrow(/active boot environment/);
     expect(await f.deleteSnapshot('old')).toEqual({ dryRun: false, name: 'old' });
   });
+
+  it('lists no snapshots when the firewall answers with null rows (26.7.11 without ZFS)', async () => {
+    const f = new FirmwareResource(mock({ '/core/snapshots/search': { total: 2, rows: [null, null] } }) as any);
+    expect(await f.listSnapshots()).toEqual([]);
+  });
 });
 
 describe('DNSBL allowlist', () => {

@@ -27,6 +27,8 @@ First release of this fork. Everything under this heading is what changed from t
 - Macros are kept in `~/.opnsense-mcp/macros` (was `./.opnsense-macros` in the working directory) and IaC deployment state in `~/.opnsense-mcp/state` (was `./state`, which was never created, so saving failed).
 
 ### Fixed
+- From 26.1.11 the NAT API lists manual outbound rules only in hybrid and advanced mode. In automatic or disabled mode `nat_list_outbound` missed them and `nat_delete_outbound_rule` could not find one by description; they now come from the config backup API, marked `inactive: true`.
+- `list_snapshots` failed on 26.7.11 without ZFS, which answers with null rows.
 - The server reported version 0.9.0; it now reports package.json's.
 - The Dockerfile could not build (no lockfile, and it skipped the compiler); it now builds the release package.
 

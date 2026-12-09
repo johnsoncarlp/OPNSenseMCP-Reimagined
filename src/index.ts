@@ -2817,7 +2817,7 @@ class OPNSenseMCPServer {
         // NAT Management Tools
         {
           name: 'nat_list_outbound',
-          description: 'List outbound (source) NAT rules, including the ones OPNsense generates automatically (automatic: true). Before 26.1 this also lists the rules from Firewall > NAT > Outbound (legacy: true, uuid "#<n>"), read from the config backup API.',
+          description: 'List outbound (source) NAT rules, including the ones OPNsense generates automatically (automatic: true). Before 26.1 this also lists the rules from Firewall > NAT > Outbound (legacy: true, uuid "#<n>"), read from the config backup API. From 26.1.11, in automatic or disabled mode, manual rules are not in effect and the NAT API hides them; they are listed from the config backup API with inactive: true.',
           inputSchema: {
             type: 'object',
             properties: {}

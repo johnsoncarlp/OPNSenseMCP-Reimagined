@@ -40,10 +40,27 @@ export interface LegacyOutbound extends LegacyRuleBase {
   nonat: boolean;
 }
 
+/** A manual outbound rule of the source NAT model (OPNsense/Firewall/Filter/snatrules), by uuid. */
+export interface ModelOutbound {
+  uuid: string;
+  enabled: boolean;
+  interface: string;
+  source_net: string;
+  source_port: string;
+  destination_net: string;
+  destination_port: string;
+  target: string;
+  nonat: boolean;
+  log: boolean;
+  description: string;
+}
+
 export interface LegacyNatConfig {
   mode: LegacyNatMode | null;
   portForwards: LegacyPortForward[];
   outbound: LegacyOutbound[];
+  /** The source NAT model's manual rules (26.x), which its API hides in automatic and disabled mode. */
+  modelOutbound: ModelOutbound[];
 }
 
 const list = (v: any): any[] => (v === undefined || v === null || v === '' ? [] : Array.isArray(v) ? v : [v]);
@@ -78,7 +95,19 @@ export function legacyNatFromConfig(opnsense: any): LegacyNatConfig {
       destination_net: legacyAddress(r.destination), destination_port: text(r.dstport),
       target: text(r.target),
     })),
+    modelOutbound: [],
   };
+}
+
+/** Manual rules of the source NAT model, from parsed `<snatrules>` with attributes (`$`) kept. */
+export function modelOutboundFromConfig(snatrules: any): ModelOutbound[] {
+  const neg = (not: any, v: string) => (set(not) && v ? `!${v}` : v);
+  return list(snatrules?.rule).filter((r: any) => r?.$?.uuid).map((r: any) => ({
+    uuid: r.$.uuid, enabled: set(r.enabled), interface: text(r.interface),
+    source_net: neg(r.source_not, text(r.source_net)), source_port: text(r.source_port),
+    destination_net: neg(r.destination_not, text(r.destination_net)), destination_port: text(r.destination_port),
+    target: text(r.target), nonat: set(r.nonat), log: set(r.log), description: text(r.description),
+  }));
 }
 
 export type LegacyNatRequest =
@@ -116,7 +145,14 @@ export class LegacyNat {
         'Give the API key the "Diagnostics: Configuration History" privilege, or configure SSH.');
     }
     const parsed = await parseStringPromise(xml, { explicitArray: false, ignoreAttrs: true });
-    return legacyNatFromConfig(parsed?.opnsense ?? parsed);
+    const config = legacyNatFromConfig(parsed?.opnsense ?? parsed);
+    // The model's rules are identified by their uuid attribute, so parse that part with attributes.
+    const snat = xml.match(/<snatrules>[\s\S]*?<\/snatrules>/);
+    if (snat) {
+      const s = await parseStringPromise(snat[0], { explicitArray: false, attrkey: '$' });
+      config.modelOutbound = modelOutboundFromConfig(s?.snatrules);
+    }
+    return config;
   }
 
   /** Run one change on the firewall. Returns the helper's answer, or { dryRun: true }. */

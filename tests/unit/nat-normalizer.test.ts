@@ -167,3 +167,55 @@ describe('NATResource before 26.1', () => {
     await expect(nat.listOutboundRules()).rejects.toThrow(/Cannot read the NAT configuration/);
   });
 });
+
+// 26.1.11+: source_nat/search_rule lists manual rules only in hybrid and advanced mode
+// (OPNsense's SourceNatController::searchRuleAction), so they come from config.xml.
+const MODEL_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const MODEL_XML = '<opnsense><OPNsense><Firewall><Filter><snatrules>' +
+  `<rule uuid="${MODEL_UUID}"><enabled>0</enabled><nonat>1</nonat><interface>wan</interface>` +
+  '<source_net>192.0.2.0/24</source_net><source_not>0</source_not><destination_net>198.51.100.0/24</destination_net>' +
+  '<destination_not>1</destination_not><target/><log>0</log><description>hidden rule</description></rule>' +
+  '</snatrules></Filter></Firewall></OPNsense></opnsense>';
+function snatMode(mode: string) {
+  const posts: string[] = [];
+  let configReads = 0;
+  const client = {
+    async post(path: string) {
+      posts.push(path);
+      if (path === '/firewall/source_nat/search_rule') {
+        return { rows: [{ uuid: 'automatic_wan', is_automatic: true, interface: 'wan', description: 'Auto created rule', enabled: '1' }] };
+      }
+      if (path.includes('/del_rule/')) return { result: 'deleted' };
+      return {};
+    },
+    async get(path: string) {
+      if (path === '/firewall/source_nat/get') return { filter: { general: { snat_mode: { [mode]: { selected: 1 } } } } };
+      throw new OPNSenseAPIError('Endpoint not found', 404);
+    },
+    async getBinary() { configReads++; return Buffer.from(MODEL_XML); },
+  };
+  return { client, posts, configReads: () => configReads };
+}
+
+describe('NATResource from 26.1.11 in automatic mode', () => {
+  it('reads the model rules with their uuid from config.xml', async () => {
+    const l = new LegacyNat({ getBinary: async () => Buffer.from(MODEL_XML) } as any, null);
+    expect((await l.read()).modelOutbound).toEqual([{ uuid: MODEL_UUID, enabled: false, interface: 'wan',
+      source_net: '192.0.2.0/24', source_port: '', destination_net: '!198.51.100.0/24', destination_port: '',
+      target: '', nonat: true, log: false, description: 'hidden rule' }]);
+  });
+  it('lists the manual rules the API hides, marked inactive', async () => {
+    const rules = await new NATResource(snatMode('automatic').client as any).listOutboundRules();
+    expect(rules.map(r => [r.uuid, r.inactive ?? false])).toEqual([['automatic_wan', false], [MODEL_UUID, true]]);
+  });
+  it('deletes a hidden rule by description', async () => {
+    const { client, posts } = snatMode('automatic');
+    await new NATResource(client as any).deleteOutboundRule('hidden rule');
+    expect(posts).toContain(`/firewall/source_nat/del_rule/${MODEL_UUID}`);
+  });
+  it('does not read config.xml in hybrid mode, where the API lists everything', async () => {
+    const m = snatMode('hybrid');
+    expect((await new NATResource(m.client as any).listOutboundRules()).map(r => r.uuid)).toEqual(['automatic_wan']);
+    expect(m.configReads()).toBe(0);
+  });
+});
