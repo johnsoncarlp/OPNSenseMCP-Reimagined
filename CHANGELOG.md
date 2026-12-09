@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Concurrent first tool calls share one initialization instead of each connecting and building its own client, resources and SSH executor (#32).
 
+- An uncaught exception now ends the server (exit status 1, after logging it with its stack) so the MCP client restarts it, instead of the server running on in an unknown state. Unhandled promise rejections are logged by their reason (#28).
+
 - `list_firewall_rules` also reports the error when `filter/get` is denied and the legacy fallbacks are denied too or answer with no rules, instead of an empty list (#96).
 
 - `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).
