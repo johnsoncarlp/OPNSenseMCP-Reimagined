@@ -62,3 +62,22 @@ describe('FirewallRuleResource.get', () => {
     expect(await new FirewallRuleResource(client(() => ({}))).get(UUID)).toBeNull();
   });
 });
+
+describe('FirewallRuleResource.list when every source fails or has nothing (#96)', () => {
+  it('reports the error when filter/get is denied, ruleStats is empty and searchRule is denied', async () => {
+    const c = client(p => {
+      if (p === '/firewall/filter/get') throw denied();
+      if (p === '/firewall/filter_util/ruleStats') return {};
+      return {};
+    });   // post (searchRule) is denied by default
+    await expect(new FirewallRuleResource(c).list()).rejects.toThrow(/Forbidden/);
+  });
+
+  it('reports the error when filter/get is denied and the legacy endpoints answer with no rules', async () => {
+    const c = client(p => {
+      if (p === '/firewall/filter/get') throw denied();
+      return { rows: [] };
+    }, () => ({ rows: [] }));
+    await expect(new FirewallRuleResource(c).list()).rejects.toThrow(/Forbidden/);
+  });
+});
