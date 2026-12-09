@@ -5,12 +5,12 @@
     "": {
       "name": "opnsense-mcp-server",
       "dependencies": {
-        "@modelcontextprotocol/sdk": "^1.24.3",
-        "axios": "^1.6.0",
+        "@modelcontextprotocol/sdk": "^1.32.0",
+        "axios": "^1.20.0",
         "jsonpath-plus": "^10.4.0",
         "ssh2": "^1.15.0",
         "xml2js": "^0.6.2",
-        "zod": "^4.1.13",
+        "zod": "^4.6.6",
       },
       "devDependencies": {
         "@eslint/js": "^10.0.1",
@@ -29,6 +29,7 @@
   },
   "overrides": {
     "esbuild": "^0.28.2",
+    "follow-redirects": "^1.16.2",
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
