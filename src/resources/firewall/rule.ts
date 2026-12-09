@@ -98,7 +98,11 @@ export class FirewallRuleResource {
       // "no rules" is a statement about the firewall.
       logger.warn('Listing firewall rules via filter/get failed; trying the legacy endpoints:', error);
       try {
-        return await this.getLegacyRules();
+        const legacy = await this.getLegacyRules();
+        // An empty legacy answer after filter/get failed is not "no rules":
+        // the endpoint that knows was not readable.
+        if (legacy.length === 0) throw error;
+        return legacy;
       } catch (legacyError) {
         logger.debug('[FirewallRuleResource] Legacy rules fallback also failed:', legacyError);
         throw error;
@@ -237,8 +241,6 @@ export class FirewallRuleResource {
     }
 
     const rules: FirewallRule[] = [];
-    // Both endpoints failing is an error, not "no rules".
-    let statsError: unknown;
     let searchError: unknown;
 
     // Try /firewall/filter_util/ruleStats for active pf rule statistics
@@ -274,7 +276,6 @@ export class FirewallRuleResource {
         }
       }
     } catch (error) {
-      statsError = error;
       if (this.debugMode) {
         logger.debug('[FirewallRuleResource] filter_util/ruleStats failed:', error);
       }
@@ -323,7 +324,9 @@ export class FirewallRuleResource {
       }
     }
 
-    if (statsError !== undefined && searchError !== undefined) {
+    // searchRule is only tried when ruleStats gave nothing. If it then
+    // failed, every source failed or had nothing: an error, not "no rules".
+    if (searchError !== undefined && rules.length === 0) {
       throw searchError;
     }
 
