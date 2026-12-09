@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
+
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
 - The OPNsense API client no longer follows HTTP redirects, so the API key and secret are never resent to another URL.
