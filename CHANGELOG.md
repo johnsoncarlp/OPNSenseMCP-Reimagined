@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: `OPNSENSE_CA_PATH`
+- `OPNSENSE_CA_PATH` names a PEM file with the CA (or the self-signed certificate) of the firewall's web GUI, so a firewall without a public certificate can be verified instead of turning verification off. The README, `.env.example` and `docker-compose.sse.yml` use it; `OPNSENSE_VERIFY_SSL=false` is no longer in any example (#15).
+- The server logs a warning when certificate verification is off or `OPNSENSE_HOST` uses `http://`.
+
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
 - The OPNsense API client no longer follows HTTP redirects, so the API key and secret are never resent to another URL.

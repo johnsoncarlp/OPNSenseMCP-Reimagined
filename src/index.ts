@@ -116,6 +116,7 @@ const ConfigSchema = z.object({
   clientKeyPath: z.string().optional(),
   clientCertPfxPath: z.string().optional(),
   clientCertPassphrase: z.string().optional(),
+  caPath: z.string().optional(),
   dryRun: z.boolean().default(false),
   readOnly: z.boolean().default(false)
 });
@@ -289,7 +290,8 @@ class OPNSenseMCPServer {
           clientCertPath: process.env.OPNSENSE_CLIENT_CERT_PATH,
           clientKeyPath: process.env.OPNSENSE_CLIENT_KEY_PATH,
           clientCertPfxPath: process.env.OPNSENSE_CLIENT_CERT_PFX_PATH,
-          clientCertPassphrase: process.env.OPNSENSE_CLIENT_CERT_PASSPHRASE
+          clientCertPassphrase: process.env.OPNSENSE_CLIENT_CERT_PASSPHRASE,
+          caPath: process.env.OPNSENSE_CA_PATH
         }),
         ...getSafetyConfig()
       };
@@ -3334,7 +3336,7 @@ class OPNSenseMCPServer {
           }
           
           try {
-            const config = { ...ConfigSchema.parse(args), ...getSafetyConfig() };
+            const config = { ...ConfigSchema.parse(args), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
             if (config.readOnly) {
               logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
             } else if (config.dryRun) {

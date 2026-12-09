@@ -44,10 +44,19 @@ how they are enforced.
 
 | Variable | Default | Description |
 |---|---|---|
-| `OPNSENSE_VERIFY_SSL` | `true` | `false` accepts the firewall's self-signed certificate. Better: trust its CA on this machine |
+| `OPNSENSE_CA_PATH` | | PEM file with the CA that issued the web GUI certificate, or the certificate itself if it is self-signed. Use this for a self-signed or private-CA firewall |
+| `OPNSENSE_VERIFY_SSL` | `true` | `false` turns certificate checks off, so anyone on the network path can impersonate the firewall and read the API key and secret. The server logs a warning. Use `OPNSENSE_CA_PATH` instead |
 | `OPNSENSE_CLIENT_CERT_PATH`, `OPNSENSE_CLIENT_KEY_PATH` | | Client certificate and key (PEM), if the web GUI requires one |
 | `OPNSENSE_CLIENT_CERT_PFX_PATH` | | The same as one PKCS#12 file |
 | `OPNSENSE_CLIENT_CERT_PASSPHRASE` | | Passphrase for the key or PFX |
+
+Export the CA from System > Trust > Authorities in the OPNsense GUI (or the
+web GUI certificate from System > Trust > Certificates, if it is
+self-signed). The host name or address in `OPNSENSE_HOST` must be one the
+certificate names. Node.js does not read the operating system's trust store
+unless `NODE_EXTRA_CA_CERTS` or `--use-system-ca` is set, so trusting the CA
+on the machine alone is not enough. An `http://` host sends the API key and
+secret unencrypted; the server logs a warning for it.
 
 ## SSH (optional)
 

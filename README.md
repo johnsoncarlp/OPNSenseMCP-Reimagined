@@ -194,9 +194,14 @@ Add it to Claude Code (read-only to start with; see Safety Modes below):
 claude mcp add opnsense \
   -e OPNSENSE_HOST=https://your-opnsense-host \
   -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
-  -e OPNSENSE_VERIFY_SSL=false -e OPNSENSE_READ_ONLY=true \
+  -e OPNSENSE_CA_PATH=/path/to/opnsense-ca.pem -e OPNSENSE_READ_ONLY=true \
   -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.0.0/opnsense-mcp-reimagined-1.0.0.tgz
 ```
+
+`OPNSENSE_CA_PATH` is the certificate the firewall's web GUI certificate is
+issued by, exported as PEM from System > Trust > Authorities (or the GUI
+certificate itself, if it is self-signed). The host name in `OPNSENSE_HOST`
+must be one the certificate names. See [CONFIGURATION.md](CONFIGURATION.md#tls).
 
 For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
 
@@ -261,7 +266,7 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
         "OPNSENSE_API_SECRET": "your-secret",
-        "OPNSENSE_VERIFY_SSL": "false"
+        "OPNSENSE_CA_PATH": "/path/to/opnsense-ca.pem"
       }
     }
   }
