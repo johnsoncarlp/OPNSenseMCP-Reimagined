@@ -497,6 +497,9 @@ OPNSenseMCP-Reimagined/
 
 ### SSH Connection Failed
 - Verify the `OPNSENSE_SSH_*` settings
+- "SSH host key ... is not known": pin the fingerprint shown in the error with
+  `OPNSENSE_SSH_HOST_KEY` after checking it on the firewall, or `ssh` to the
+  firewall once so it is in known_hosts. See [CONFIGURATION.md](CONFIGURATION.md#host-key)
 - Ensure SSH is enabled on OPNsense
 - Check user has appropriate privileges
 
