@@ -32,7 +32,7 @@
     "firewall",
     "api"
   ],
-  "author": "VinSpo",
+  "author": "Carl Johnson",
   "license": "MIT",
   "bin": {
     "opnsense-mcp-reimagined": "dist/index.js"
@@ -68,7 +68,7 @@
     "esbuild": "^0.28.2"
   },
   "contributors": [
-    "Carl Johnson (fork maintainer)"
+    "VinSpo (original OPNSenseMCP author)"
   ],
   "engines": {
     "node": ">=20"
