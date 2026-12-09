@@ -27,6 +27,20 @@ export interface SSHConfig {
   algorithms?: any; // SSH2 algorithm configuration
 }
 
+/**
+ * SSH is on only when OPNSENSE_SSH_HOST and a credential (OPNSENSE_SSH_KEY_PATH
+ * or OPNSENSE_SSH_PASSWORD) are set. Without them the ssh_* tools are hidden
+ * and nothing falls back to OPNSENSE_HOST or a key in ~/.ssh.
+ */
+/** `~/key` -> `<home>/key`; fs does not expand `~`. */
+function expandHome(p: string | undefined): string | undefined {
+  return p && (p === '~' || p.startsWith('~/')) ? join(homedir(), p.slice(1)) : p;
+}
+
+export function sshConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.OPNSENSE_SSH_HOST && (env.OPNSENSE_SSH_KEY_PATH || env.OPNSENSE_SSH_PASSWORD));
+}
+
 export interface CommandResult {
   success: boolean;
   stdout: string;
@@ -147,11 +161,11 @@ export class SSHExecutor extends EventEmitter {
    */
   private buildConfig(config?: Partial<SSHConfig>): SSHConfig {
     const defaultConfig: SSHConfig = {
-      host: process.env.OPNSENSE_SSH_HOST || process.env.OPNSENSE_HOST?.replace(/^https?:\/\//, '').split(':')[0] || 'opnsense.local',
+      host: process.env.OPNSENSE_SSH_HOST || '',
       port: parseInt(process.env.OPNSENSE_SSH_PORT || '22'),
       username: process.env.OPNSENSE_SSH_USERNAME || 'root',
       password: process.env.OPNSENSE_SSH_PASSWORD,
-      privateKeyPath: process.env.OPNSENSE_SSH_KEY_PATH || join(homedir(), '.ssh', 'id_rsa'),
+      privateKeyPath: expandHome(process.env.OPNSENSE_SSH_KEY_PATH),
       passphrase: process.env.OPNSENSE_SSH_PASSPHRASE,
       timeout: parseInt(process.env.OPNSENSE_SSH_TIMEOUT || '30000'),
       keepaliveInterval: parseInt(process.env.OPNSENSE_SSH_KEEPALIVE || '10000'),
@@ -198,7 +212,7 @@ export class SSHExecutor extends EventEmitter {
           try {
             privateKey = await fs.readFile(this.config.privateKeyPath);
           } catch (err) {
-            logger.warn(`[SSH] Could not load private key from ${this.config.privateKeyPath}, falling back to password auth`);
+            throw new Error(`Could not read the SSH private key ${this.config.privateKeyPath}: ${(err as Error).message}`);
           }
         }
 
