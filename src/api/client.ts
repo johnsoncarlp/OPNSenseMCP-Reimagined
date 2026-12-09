@@ -68,6 +68,8 @@ export class OPNSenseAPIClient {
     clientKeyPath?: string;
     clientCertPfxPath?: string;
     clientCertPassphrase?: string;
+    /** PEM file with the CA (or the self-signed certificate) the firewall's web GUI certificate chains to. */
+    caPath?: string;
     /**
      * When true, POST/PUT/DELETE requests are not sent to the router.
      * Instead the intended request is logged and a synthetic success
@@ -91,6 +93,14 @@ export class OPNSenseAPIClient {
     const httpsAgentOptions: https.AgentOptions = {
       rejectUnauthorized: this.config.verifySsl !== false
     };
+    if (this.config.caPath) {
+      httpsAgentOptions.ca = fs.readFileSync(this.config.caPath);
+    }
+    if (/^http:\/\//i.test(this.config.host)) {
+      logger.warn('OPNSENSE_HOST uses http://: the API key and secret are sent unencrypted. Use https://.');
+    } else if (this.config.verifySsl === false) {
+      logger.warn('TLS certificate verification is off (OPNSENSE_VERIFY_SSL=false or verifySsl: false): anyone on the network path can impersonate the firewall and read the API key and secret. Set OPNSENSE_CA_PATH instead.');
+    }
     if (this.config.clientCertPfxPath) {
       httpsAgentOptions.pfx = fs.readFileSync(this.config.clientCertPfxPath);
       if (this.config.clientCertPassphrase) {

@@ -14,6 +14,9 @@ services:
       - OPNSENSE_HOST=${OPNSENSE_HOST}
       - OPNSENSE_API_KEY=${OPNSENSE_API_KEY}
       - OPNSENSE_API_SECRET=${OPNSENSE_API_SECRET}
+      # Self-signed or private-CA firewall: put its CA as PEM in ./data and set
+      # OPNSENSE_CA_PATH=/data/<file>.pem (./data is mounted at /data).
+      - OPNSENSE_CA_PATH=${OPNSENSE_CA_PATH:-}
       - OPNSENSE_VERIFY_SSL=${OPNSENSE_VERIFY_SSL:-true}
       - OPNSENSE_READ_ONLY=${OPNSENSE_READ_ONLY:-true}
       - MCP_CORS_ORIGIN=${MCP_CORS_ORIGIN:-http://localhost}
