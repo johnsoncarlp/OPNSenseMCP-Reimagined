@@ -305,7 +305,7 @@ class OPNSenseMCPServer {
     this.vlanResource = new VlanResource(client);
     // SSH settings come from the OPNSENSE_SSH_* environment only and
     // `configure` does not change them, so one executor serves every client
-    // and every resource that uses SSH (NAT before 24.1).
+    // and every resource that uses SSH (NAT before 26.1).
     // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
     this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
