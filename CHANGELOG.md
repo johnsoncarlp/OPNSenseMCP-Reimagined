@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Macro ids come from Node's `crypto.randomUUID()`; the `uuid` package is no longer a dependency (#31).
 
 ### Fixed
+- An HTTP redirect from the firewall now says where it points and to set that URL as the host, instead of a bare "API error: 301" (#99).
 - Write tools report the simulated change in dry-run mode (`OPNSENSE_DRY_RUN=true`) instead of failing. Before, `delete_firewall_rule`, `create_vlan`, `block_domain`, the DNSBL subscription tools and the HAProxy, Monit and ACME write tools answered "Failed to ..." because the simulated response has no uuid or `saved` result (#5).
 - `ssh_reload_firewall` and `ssh_backup_config` say "DRY RUN" in dry-run mode instead of reporting success. `ssh_backup_config` no longer claims a backup file exists when none was made (#6).
 - `macro_play` with parameters works: string values were inserted with an extra pair of quotes, which made every call with a parameter fail with invalid JSON. Templates are now filled inside string values only; a value that fills a whole string keeps its type (#11).
