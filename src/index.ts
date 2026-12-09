@@ -24,7 +24,8 @@ const PACKAGE_VERSION: string = JSON.parse(
 ).version;
 import { listPrompts, getPrompt } from './prompts/index.js';
 
-import { flag } from './utils/flag.js';
+import { installProcessHandlers } from './utils/process-handlers.js';
+import { flag, strictFlag } from './utils/flag.js';
 import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
@@ -37,29 +38,8 @@ import {
   pluginsToProbe
 } from './utils/opnsense-version.js';
 
-// Register global error handlers to prevent process crashes from uncaught exceptions
-// This is defense-in-depth for errors in async callbacks (e.g., ssh2 stream handlers)
-process.on('uncaughtException', (error) => {
-  logger.error('[FATAL] Uncaught Exception:', error instanceof Error ? {
-    message: error.message,
-    stack: error.stack,
-    name: error.name
-  } : error);
-  // Do NOT call process.exit() - let the MCP server continue running
-  // The error will be logged and handled gracefully
-});
-
-process.on('unhandledRejection', (reason, promise) => {
-  logger.error('[FATAL] Unhandled Rejection:', {
-    reason: reason instanceof Error ? {
-      message: reason.message,
-      stack: reason.stack,
-      name: reason.name
-    } : reason,
-    promise
-  });
-  // Do NOT call process.exit() - let the MCP server continue running
-});
+// Errors nothing else caught: exit on an uncaught exception, log rejections.
+installProcessHandlers();
 
 // Environment variables are provided by Claude Desktop/Code
 // No need for dotenv - configuration comes from MCP client
@@ -146,6 +126,9 @@ class OPNSenseMCPServer {
   private server: Server;
   private client: OPNSenseAPIClient | null = null;
   private lastInitError: string | null = null;
+  // The initialize() in progress, shared by concurrent first calls so they
+  // do not each build a client, resources and SSH executor.
+  private initInFlight: Promise<boolean> | null = null;
   // Connected firewall's version, used to hide/block tools whose API is newer
   // than the firewall. null = unknown, which gates nothing.
   private firmwareVersion: OpnsenseVersion | null = null;
@@ -303,8 +286,14 @@ class OPNSenseMCPServer {
     client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
 
     this.vlanResource = new VlanResource(client);
+    // SSH settings come from the OPNSENSE_SSH_* environment only and
+    // `configure` does not change them, so one executor serves every client
+    // and every resource that uses SSH (NAT before 26.1).
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
+
     this.firewallRuleResource = new FirewallRuleResource(client);
-    this.natResource = new NATResource(client);
+    this.natResource = new NATResource(client, this.sshExecutor);
     this.keaDhcpResource = new KeaDhcpResource(client);
     this.statusResource = new StatusResource(client);
     this.gatewayResource = new GatewayResource(client);
@@ -323,11 +312,6 @@ class OPNSenseMCPServer {
     this.interfaceConfigResource = new InterfaceConfigResource(client);
     this.monitResource = new MonitResource(client);
     this.acmeResource = new AcmeClientResource(client);
-
-    // SSH settings come from the OPNSENSE_SSH_* environment only and
-    // `configure` does not change them, so one executor serves every client.
-    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
-    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)
@@ -377,8 +361,11 @@ class OPNSenseMCPServer {
 
   private async ensureInitialized(): Promise<void> {
     if (!this.client) {
-      // Try to initialize with environment variables
-      const initialized = await this.initialize();
+      // Try to initialize with environment variables. Single flight: calls
+      // arriving while it runs wait for the same attempt. A failed attempt
+      // is not cached, so a later call tries again.
+      this.initInFlight ??= this.initialize().finally(() => { this.initInFlight = null; });
+      const initialized = await this.initInFlight;
       if (!initialized) {
         throw new McpError(
           ErrorCode.InternalError,
@@ -401,7 +388,7 @@ class OPNSenseMCPServer {
           inputSchema: {
             type: 'object',
             properties: {
-              host: { type: 'string', description: 'OPNsense hostname or IP' },
+              host: { type: 'string', description: 'OPNsense hostname or IP, optionally with port; https:// is assumed unless a URL is given' },
               apiKey: { type: 'string', description: 'API key' },
               apiSecret: { type: 'string', description: 'API secret' },
               verifySsl: { type: 'boolean', description: 'Verify SSL certificate', default: true }
@@ -3265,7 +3252,10 @@ class OPNSenseMCPServer {
           }
           
           try {
-            const config = { ...ConfigSchema.parse(args), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
+            // The schema asks for a hostname or IP; add https:// the way the
+            // environment path does, so a bare host is not rejected as a URL.
+            const configArgs = typeof args.host === 'string' ? { ...args, host: this.formatHostUrl(args.host) } : args;
+            const config = { ...ConfigSchema.parse(configArgs), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
             if (config.readOnly) {
               logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
             } else if (config.dryRun) {
@@ -3517,17 +3507,19 @@ class OPNSenseMCPServer {
           
           try {
             const result = await this.firewallRuleResource!.create({
-              enabled: args.enabled !== false ? '1' : '0',
+              // Booleans arrive as "false"/"0" as often as false; truthiness
+              // would turn "false" into negation on.
+              enabled: args.enabled === undefined ? '1' : strictFlag(args.enabled, 'enabled'),
               action: args.action as string,
               interface: args.interface as string,
               direction: args.direction as string,
               ipprotocol: 'inet',  // Default to IPv4
               protocol: args.protocol as string,
               source_net: args.source as string,
-              source_not: args.sourceNot ? '1' : '0',
+              source_not: args.sourceNot === undefined ? '0' : strictFlag(args.sourceNot, 'sourceNot'),
               source_port: args.sourcePort as string || '',
               destination_net: args.destination as string,
-              destination_not: args.destinationNot ? '1' : '0',
+              destination_not: args.destinationNot === undefined ? '0' : strictFlag(args.destinationNot, 'destinationNot'),
               destination_port: args.destinationPort as string || '',
               description: args.description as string || ''
             });
@@ -3599,7 +3591,7 @@ class OPNSenseMCPServer {
             const updates: any = {};
             
             if (args.enabled !== undefined) {
-              updates.enabled = args.enabled ? '1' : '0';
+              updates.enabled = strictFlag(args.enabled, 'enabled');
             }
             if (args.description !== undefined) {
               updates.description = args.description;
@@ -3611,10 +3603,10 @@ class OPNSenseMCPServer {
               updates.destination_net = args.destination;
             }
             if (args.sourceNot !== undefined) {
-              updates.source_not = args.sourceNot ? '1' : '0';
+              updates.source_not = strictFlag(args.sourceNot, 'sourceNot');
             }
             if (args.destinationNot !== undefined) {
-              updates.destination_not = args.destinationNot ? '1' : '0';
+              updates.destination_not = strictFlag(args.destinationNot, 'destinationNot');
             }
             if (args.sourcePort !== undefined) {
               updates.source_port = args.sourcePort;
@@ -3623,7 +3615,7 @@ class OPNSenseMCPServer {
               updates.destination_port = args.destinationPort;
             }
             if (args.log !== undefined) {
-              updates.log = args.log ? '1' : '0';
+              updates.log = strictFlag(args.log, 'log');
             }
 
             await this.firewallRuleResource!.update(args.uuid as string, updates);
@@ -3706,6 +3698,7 @@ class OPNSenseMCPServer {
 
           try {
             if (args.enable !== undefined) {
+              args.enable = strictFlag(args.enable, 'enable') === '1';
               await this.firewallRuleResource!.setLog(args.uuid as string, args.enable as boolean);
               return {
                 content: [{
@@ -5345,7 +5338,11 @@ class OPNSenseMCPServer {
           await this.ensureInitialized();
           
           try {
-            const result = await this.sshExecutor!.execute('configctl filter reload && pfctl -f /tmp/rules.debug');
+            // configctl filter reload regenerates the ruleset and loads it.
+            // No separate `pfctl -f /tmp/rules.debug`: that could load a
+            // stale file if the reload failed partway or ran asynchronously.
+            const result = await this.sshExecutor!.execute('configctl filter reload');
+            const output = [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
             
             return {
               content: [{
@@ -5353,8 +5350,8 @@ class OPNSenseMCPServer {
                 text: result.dryRun
                   ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
                   : result.success
-                    ? `✅ Firewall reloaded successfully via SSH`
-                    : `❌ Failed to reload firewall: ${result.stderr}`
+                    ? `✅ Firewall reloaded via SSH (configctl filter reload)${output ? `:\n${output}` : ''}`
+                    : `❌ Failed to reload firewall: ${output || `exit code ${result.exitCode}`}`
               }]
             };
           } catch (error: any) {

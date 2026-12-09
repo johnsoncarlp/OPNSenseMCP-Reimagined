@@ -127,6 +127,10 @@ export class PacketCaptureResource {
   async download(id: string, dest?: string): Promise<string> {
     const data = await this.client.getBinary(`/diagnostics/packet_capture/download/${this.job(id)}`);
     if (!data.length) throw new Error(`Capture ${id} has no file to download (was it removed?)`);
+    // A zip starts with "PK"; anything else (an error page, JSON) is not a capture.
+    if (data[0] !== 0x50 || data[1] !== 0x4b) {
+      throw new Error(`Capture ${id}: OPNsense did not return a zip file: ${data.subarray(0, 120).toString('utf8')}`);
+    }
     const file = dest ?? path.join(os.tmpdir(), `opnsense-capture-${id}.zip`);
     fs.writeFileSync(file, data);
     return file;

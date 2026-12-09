@@ -88,6 +88,12 @@ describe('ssh_* handlers in dry-run mode', () => {
     expect(t).not.toMatch(/successfully/);
   }, 30000);
 
+  it('ssh_reload_firewall runs configctl filter reload only, no pfctl -f of a stale file (#26)', async () => {
+    const t = await text('ssh_reload_firewall');
+    expect(t).toMatch(/command was not executed: configctl filter reload$/m);
+    expect(t).not.toMatch(/pfctl|rules\.debug/);
+  }, 30000);
+
   it('ssh_backup_config reports a dry run', async () => {
     const t = await text('ssh_backup_config', { backupName: 'test.xml' });
     expect(t).toMatch(/^DRY RUN: no backup was made/);
