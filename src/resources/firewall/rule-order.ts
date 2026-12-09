@@ -58,7 +58,7 @@ export class RuleOrderResource {
   private async completeRows(rows: any[]): Promise<any[]> {
     const key = (r: any) => String(r.uuid ?? `${r.sort_order}|${r.description}`);
     const have = new Set(rows.map(key));
-    let stored: Record<string, any> = {};
+    let stored: Record<string, any>;
     try { stored = (await this.client.get('/firewall/filter/get'))?.filter?.rules?.rule ?? {}; } catch { return rows; }
     const missing = new Set<string>();
     for (const [uuid, r] of Object.entries<any>(stored)) {
