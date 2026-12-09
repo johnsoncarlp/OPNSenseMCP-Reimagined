@@ -8,6 +8,19 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const bool = (v: unknown) => ['1', 'true', 'yes'].includes(String(v).toLowerCase());
 const flag = (v: boolean) => (v ? '1' : '0');
 
+/** A get_* model node as set_* expects it: option lists become their selected keys. */
+export function flattenOptions(node: Record<string, any>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (v && typeof v === 'object') {
+      out[k] = Object.keys(v).filter(o => Number(v[o]?.selected) === 1).join(',');
+    } else if (v !== null && v !== undefined) {
+      out[k] = String(v);
+    }
+  }
+  return out;
+}
+
 export interface Gateway {
   uuid: string; name: string; interface: string; protocol: string; address: string;
   monitor: string; monitoringDisabled: boolean; priority: number; weight: number;
@@ -62,7 +75,6 @@ export class GatewayResource {
     const all = await this.list();
     const hit = all.find(g => g.uuid === id) ?? all.find(g => g.name.toLowerCase() === id.toLowerCase());
     if (!hit) throw new Error(`No gateway "${id}". Gateways: ${all.map(g => g.name).join(', ')}`);
-    if (!UUID_RE.test(hit.uuid)) throw new Error(`Gateway ${hit.name} has no stored configuration to edit yet; save it once in the GUI first.`);
     return hit;
   }
 
@@ -83,7 +95,16 @@ export class GatewayResource {
     if (c.lossLow !== undefined) item.losslow = String(c.lossLow);
     if (c.lossHigh !== undefined) item.losshigh = String(c.lossHigh);
     if (!Object.keys(item).length) throw new Error('Nothing to change: give at least one setting.');
-    const res: any = await this.client.post(`/routing/settings/set_gateway/${gw.uuid}`, { gateway_item: item });
+    // A dynamic gateway that was never edited is "virtual": its uuid is its
+    // name and nothing is stored yet. As the GUI does, read its current
+    // settings by name and post them all with the change to set_gateway/<name>,
+    // which stores it under a new uuid.
+    let payload: Record<string, string> = item;
+    if (!UUID_RE.test(gw.uuid)) {
+      const cur: any = await this.client.get(`/routing/settings/get_gateway/${encodeURIComponent(gw.uuid)}`);
+      payload = { ...flattenOptions(cur?.gateway_item ?? {}), ...item };
+    }
+    const res: any = await this.client.post(`/routing/settings/set_gateway/${encodeURIComponent(gw.uuid)}`, { gateway_item: payload });
     if (res?.dryRun) return { dryRun: true, uuid: gw.uuid, detail: item };
     if (res?.result !== 'saved') throw new Error(`OPNsense refused the change: ${JSON.stringify(res?.validations ?? res)}`);
     await this.client.post('/routing/settings/reconfigure', {});

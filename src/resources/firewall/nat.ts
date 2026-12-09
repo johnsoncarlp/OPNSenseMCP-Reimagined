@@ -269,7 +269,7 @@ export class NATResource {
     // "automatic" answer is worse than an error.
     if (!this.sshExecutor) {
       throw new Error('Cannot read the NAT mode: this firewall does not expose it over the API ' +
-        '(OPNsense 26.7+) and SSH is not configured.');
+        '(OPNsense 26.1.11+) and SSH is not configured.');
     }
     const config = await this.getNATConfigViaSSH();
     const mode = config.nat?.outbound?.mode;
@@ -492,7 +492,7 @@ export class NATResource {
     if (!this.sshExecutor) {
       throw new Error(
         'SSH not configured. Port forward rules can only be read over SSH ' +
-        '(OPNsense exposes no REST endpoint for destination NAT); set ' +
+        '(OPNsense has a REST endpoint for destination NAT only from 26.1); set ' +
         'OPNSENSE_SSH_HOST, OPNSENSE_SSH_USERNAME and an SSH credential ' +
         '(OPNSENSE_SSH_PASSWORD or OPNSENSE_SSH_KEY_PATH) to list them.'
       );
@@ -544,7 +544,8 @@ export class NATResource {
     }
 
     if (!this.sshExecutor) {
-      throw new Error('SSH not configured. Please set OPNSENSE_SSH_HOST, OPNSENSE_SSH_USERNAME, and OPNSENSE_SSH_PASSWORD environment variables.');
+      throw new Error('SSH not configured. Port forwards are in the API only from OPNsense 26.1; on older releases this tool ' +
+        'edits config.xml over SSH: set OPNSENSE_SSH_HOST, OPNSENSE_SSH_USERNAME and OPNSENSE_SSH_PASSWORD.');
     }
 
     try {
@@ -638,7 +639,7 @@ export class NATResource {
     }
 
     if (!this.sshExecutor) {
-      throw new Error('SSH not configured. Cannot delete port forward rules.');
+      throw new Error('SSH not configured. Port forwards are in the API only from OPNsense 26.1; older releases need SSH to delete them.');
     }
 
     try {

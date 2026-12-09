@@ -8,6 +8,18 @@ import { logger } from '../utils/logger.js';
 /**
  * Custom error class for OPNsense API errors
  */
+/**
+ * Whether a response means "no such endpoint". Releases up to 24.x answer an
+ * unknown controller or action with HTTP 400 and a message like
+ * "controller OPNsense\\Firewall\\Api\\DNatController not found"; later ones
+ * answer 404. Both count, so plugin probes and API-family checks work on both.
+ */
+export function isMissingEndpoint(response: { status: number; data?: any }): boolean {
+  if (response.status === 404) return true;
+  const msg = typeof response.data?.message === 'string' ? response.data.message : '';
+  return response.status === 400 && /\b(controller|action) \S+ not found\b/i.test(msg);
+}
+
 export class OPNSenseAPIError extends Error {
   constructor(
     message: string,
@@ -309,7 +321,7 @@ export class OPNSenseAPIClient {
 
     const duration = Date.now() - startTime;
 
-    if (response.status === 404) {
+    if (isMissingEndpoint(response)) {
       this.recordCall('GET', path, undefined, undefined, response, duration, {
         code: 'NOT_FOUND',
         message: `Endpoint not found: ${path}`
@@ -359,7 +371,7 @@ export class OPNSenseAPIClient {
 
     const duration = Date.now() - startTime;
 
-    if (response.status === 404) {
+    if (isMissingEndpoint(response)) {
       this.recordCall('POST', path, undefined, data, response, duration, {
         code: 'NOT_FOUND',
         message: `Endpoint not found: ${path}`
@@ -407,7 +419,7 @@ export class OPNSenseAPIClient {
 
     const duration = Date.now() - startTime;
 
-    if (response.status === 404) {
+    if (isMissingEndpoint(response)) {
       this.recordCall('PUT', path, undefined, data, response, duration, {
         code: 'NOT_FOUND',
         message: `Endpoint not found: ${path}`
@@ -444,7 +456,7 @@ export class OPNSenseAPIClient {
 
     const duration = Date.now() - startTime;
 
-    if (response.status === 404) {
+    if (isMissingEndpoint(response)) {
       this.recordCall('DELETE', path, undefined, undefined, response, duration, {
         code: 'NOT_FOUND',
         message: `Endpoint not found: ${path}`

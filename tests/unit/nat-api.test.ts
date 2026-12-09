@@ -57,6 +57,16 @@ describe('NatApiResource', () => {
     await expect(bad.addOutbound({ interface: 'wan', source_net: 'lan' })).rejects.toThrow(/rule\.target/);
   });
 
+  it('leaves target out unless one is given (25.x and older require it, default wanip)', async () => {
+    const c = client({ '/firewall/source_nat/add_rule': { result: 'saved', uuid: MANUAL } });
+    const api = new NatApiResource(c as any);
+    await api.addOutbound({ interface: 'wan', source_net: '192.0.2.0/24', nonat: true });
+    await api.addOutbound({ interface: 'wan', source_net: 'lan', target: '198.51.100.7' });
+    const sent = c.post.mock.calls.filter(([p]) => p.endsWith('/add_rule')).map(([, b]: any) => b.rule);
+    expect('target' in sent[0]).toBe(false);
+    expect(sent[1].target).toBe('198.51.100.7');
+  });
+
   it('reports a dry run without applying', async () => {
     const c = client({ '/firewall/source_nat/add_rule': { result: 'dry-run', dryRun: true } });
     expect(await new NatApiResource(c as any).addOutbound({ interface: 'wan', source_net: 'lan' })).toEqual({ uuid: null, dryRun: true });

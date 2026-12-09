@@ -29,7 +29,7 @@ function mock(routes: Record<string, unknown>, opts: { dryRun?: boolean } = {}) 
 describe('GatewayResource', () => {
   const rows = { rows: [
     { uuid: GW, name: 'BACKUPWAN_DHCP', interface_descr: 'BackupWAN', ipprotocol: 'inet', gateway: '192.0.2.1', monitor: '', priority: '255', weight: '1', defaultgw: 'False', disabled: '0', status: 'Online', dynamic: 'True' },
-    { uuid: '', name: 'AUTO_GW', interface_descr: 'X' },
+    { uuid: 'AUTO_GW', name: 'AUTO_GW', interface_descr: 'X', virtual: true },
   ] };
 
   it('lists gateways in plain fields', async () => {
@@ -51,8 +51,21 @@ describe('GatewayResource', () => {
     expect(dry.calls.some(x => x[1].includes('reconfigure'))).toBe(false);
     const r = new GatewayResource(mock({ '/routing/settings/search_gateway': rows }) as any);
     await expect(r.update('nope', { priority: 1 })).rejects.toThrow(/No gateway "nope".*BACKUPWAN_DHCP/);
-    await expect(r.update('AUTO_GW', { priority: 1 })).rejects.toThrow(/no stored configuration/);
     await expect(r.update('BACKUPWAN_DHCP', {})).rejects.toThrow(/Nothing to change/);
+  });
+
+  it('stores a never-edited (virtual) gateway the way the GUI does: full item to set_gateway/<name>', async () => {
+    const c = mock({
+      '/routing/settings/search_gateway': rows,
+      '/routing/settings/get_gateway/AUTO_GW': { gateway_item: {
+        name: 'AUTO_GW', interface: { wan: { value: 'WAN', selected: 1 }, lan: { value: 'LAN', selected: 0 } },
+        ipprotocol: { inet: { value: 'IPv4', selected: 1 } }, priority: '254', gateway: 'dynamic' } },
+      '/routing/settings/set_gateway/': { result: 'saved' }, '/routing/settings/reconfigure': { status: 'ok' },
+    });
+    await new GatewayResource(c as any).update('auto_gw', { priority: 250 });
+    expect(c.calls.find(x => x[1].startsWith('/routing/settings/set_gateway/'))).toEqual(
+      ['POST', '/routing/settings/set_gateway/AUTO_GW',
+        { gateway_item: { name: 'AUTO_GW', interface: 'wan', ipprotocol: 'inet', priority: '250', gateway: 'dynamic' } }]);
   });
 
   it('maps gateway group tiers to item..item5 and back', async () => {

@@ -168,7 +168,9 @@ export class NatApiResource {
         protocol: rule.protocol ?? 'any',
         source_net: rule.source_net,
         destination_net: rule.destination_net ?? 'any',
-        target: rule.nonat ? '' : (rule.target ?? ''),
+        // Up to 25.x the model requires target (default 'wanip'): sending ''
+        // fails validation, so leave it out unless one is given.
+        ...(!rule.nonat && rule.target ? { target: rule.target } : {}),
         nonat: rule.nonat ? '1' : '0',
         log: rule.log ? '1' : '0',
         description: rule.description ?? '',
