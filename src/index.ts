@@ -24,7 +24,7 @@ const PACKAGE_VERSION: string = JSON.parse(
 ).version;
 import { listPrompts, getPrompt } from './prompts/index.js';
 
-import { flag } from './utils/flag.js';
+import { flag, strictFlag } from './utils/flag.js';
 import { logger } from './utils/logger.js';
 import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
@@ -303,8 +303,14 @@ class OPNSenseMCPServer {
     client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
 
     this.vlanResource = new VlanResource(client);
+    // SSH settings come from the OPNSENSE_SSH_* environment only and
+    // `configure` does not change them, so one executor serves every client
+    // and every resource that uses SSH (NAT before 26.1).
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
+
     this.firewallRuleResource = new FirewallRuleResource(client);
-    this.natResource = new NATResource(client);
+    this.natResource = new NATResource(client, this.sshExecutor);
     this.keaDhcpResource = new KeaDhcpResource(client);
     this.statusResource = new StatusResource(client);
     this.gatewayResource = new GatewayResource(client);
@@ -323,11 +329,6 @@ class OPNSenseMCPServer {
     this.interfaceConfigResource = new InterfaceConfigResource(client);
     this.monitResource = new MonitResource(client);
     this.acmeResource = new AcmeClientResource(client);
-
-    // SSH settings come from the OPNSENSE_SSH_* environment only and
-    // `configure` does not change them, so one executor serves every client.
-    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
-    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)
@@ -3517,17 +3518,19 @@ class OPNSenseMCPServer {
           
           try {
             const result = await this.firewallRuleResource!.create({
-              enabled: args.enabled !== false ? '1' : '0',
+              // Booleans arrive as "false"/"0" as often as false; truthiness
+              // would turn "false" into negation on.
+              enabled: args.enabled === undefined ? '1' : strictFlag(args.enabled, 'enabled'),
               action: args.action as string,
               interface: args.interface as string,
               direction: args.direction as string,
               ipprotocol: 'inet',  // Default to IPv4
               protocol: args.protocol as string,
               source_net: args.source as string,
-              source_not: args.sourceNot ? '1' : '0',
+              source_not: args.sourceNot === undefined ? '0' : strictFlag(args.sourceNot, 'sourceNot'),
               source_port: args.sourcePort as string || '',
               destination_net: args.destination as string,
-              destination_not: args.destinationNot ? '1' : '0',
+              destination_not: args.destinationNot === undefined ? '0' : strictFlag(args.destinationNot, 'destinationNot'),
               destination_port: args.destinationPort as string || '',
               description: args.description as string || ''
             });
@@ -3599,7 +3602,7 @@ class OPNSenseMCPServer {
             const updates: any = {};
             
             if (args.enabled !== undefined) {
-              updates.enabled = args.enabled ? '1' : '0';
+              updates.enabled = strictFlag(args.enabled, 'enabled');
             }
             if (args.description !== undefined) {
               updates.description = args.description;
@@ -3611,10 +3614,10 @@ class OPNSenseMCPServer {
               updates.destination_net = args.destination;
             }
             if (args.sourceNot !== undefined) {
-              updates.source_not = args.sourceNot ? '1' : '0';
+              updates.source_not = strictFlag(args.sourceNot, 'sourceNot');
             }
             if (args.destinationNot !== undefined) {
-              updates.destination_not = args.destinationNot ? '1' : '0';
+              updates.destination_not = strictFlag(args.destinationNot, 'destinationNot');
             }
             if (args.sourcePort !== undefined) {
               updates.source_port = args.sourcePort;
@@ -3623,7 +3626,7 @@ class OPNSenseMCPServer {
               updates.destination_port = args.destinationPort;
             }
             if (args.log !== undefined) {
-              updates.log = args.log ? '1' : '0';
+              updates.log = strictFlag(args.log, 'log');
             }
 
             await this.firewallRuleResource!.update(args.uuid as string, updates);
@@ -3706,6 +3709,7 @@ class OPNSenseMCPServer {
 
           try {
             if (args.enable !== undefined) {
+              args.enable = strictFlag(args.enable, 'enable') === '1';
               await this.firewallRuleResource!.setLog(args.uuid as string, args.enable as boolean);
               return {
                 content: [{
