@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: 7-day hold on dependency releases
+- `bun install` and Dependabot take only package versions published at least 7 days ago (`bunfig.toml`, `.github/dependabot.yml`); `CONTRIBUTING.md` lists what to check in a dependency update (#131).
+
 ### Changed: Docker image uses the lockfile
 - The Docker image installs exactly the dependency versions in `bun.lock`, for the build and in the image, instead of resolving the ranges fresh on each build. Dev dependencies are not in the image (#25).
 
