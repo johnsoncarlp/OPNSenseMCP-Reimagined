@@ -310,26 +310,6 @@ export class ArpTableResource {
     return `${entry.ip.padEnd(15)} ${entry.mac} (${vendor}) on ${entry.interface} - ${hostname} [${type}]`;
   }
 
-  /**
-   * Clear ARP entry (requires specific permissions)
-   */
-  async clearEntry(ip: string, interfaceName?: string): Promise<boolean> {
-    try {
-      const data: any = { address: ip };
-      if (interfaceName) {
-        data.interface = interfaceName;
-      }
-      
-      await this.client.post('/diagnostics/interface/flushArp', data);
-      return true;
-    } catch (error) {
-      if (this.debugMode) {
-        logger.error('[ARP] Failed to clear entry:', error);
-      }
-      throw new Error(`Failed to clear ARP entry: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
-
 }
 
 export default ArpTableResource;

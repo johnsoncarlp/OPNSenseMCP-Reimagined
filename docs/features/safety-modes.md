@@ -12,9 +12,9 @@ Both variables are read once from `process.env` and applied *after* any
 config supplied through the `configure` tool is parsed, so a tool call can
 widen nothing.
 
-## Why two chokepoints, not 147 tools
+## Why two chokepoints, not one per tool
 
-This server exposes 147 MCP tools, and a growing list at that. Gating
+This server exposes over 160 MCP tools, and a growing list at that. Gating
 safety mode inside each tool's handler would mean re-auditing all of them
 every time a new one is added, and one miss is a real router change. Instead
 mode enforcement lives at the two places every mutation actually has to pass
@@ -22,13 +22,13 @@ through to reach the router, regardless of which tool triggered it:
 
 ```
 MCP Tool → (validation, resource logic) → OPNSenseAPIClient.post/put/delete → axios → router
-MCP Tool → (validation, resource logic) → SSHExecutor.execute            → ssh2  → router
+MCP Tool → (validation, resource logic) → SSHExecutor.execute/runScript  → ssh2  → router
 ```
 
-Every `create_*`, `update_*`, `delete_*`, `toggle_*`, `apply_*`, `restore_*`,
-and `fix_*`-style tool bottoms out in one of those two calls (directly, or
+Every `create_*`, `update_*`, `delete_*`, `toggle_*`, `apply_*` and `restore_*`
+tool bottoms out in one of those two calls (directly, or
 via a resource class like `VlanResource`/`FirewallRuleResource`/
-`CLIExecutorResource`, all of which themselves call back into
+`NATResource`, all of which themselves call back into
 `OPNSenseAPIClient`). Gate the two chokepoints once, and every tool built on
 top of them is covered automatically — including any added later.
 
@@ -67,7 +67,7 @@ ever needs to branch on mode explicitly.
 ## SSHExecutor (`src/resources/ssh/executor.ts`)
 
 The SSH path is a second, separate blast-radius surface: `ssh_execute`
-and several targeted fix/reload tools ultimately call
+and the other `ssh_*` tools ultimately call
 `SSHExecutor.execute(command)`, which runs a whitelisted shell command
 directly on the router (`configctl`, `pfctl`, `service`, `rm`, `cp`, `kill`,
 ...). There's no structured payload here to simulate the way there is for a
@@ -96,6 +96,14 @@ differently:
 
 Anything not explicitly recognized as read-only is treated as a potential
 mutation by default — the allowlist is deliberately narrow.
+
+`runScript(interpreter, script, { mutating })` is the internal path the NAT
+tools use on releases before 26.1, where the API cannot edit port forwards or
+the NAT mode: it pipes a fixed PHP helper to `/usr/local/bin/php` on the
+router. No tool exposes it, so it skips the whitelist, and the caller says
+whether the script changes state. A mutating script is refused under
+`readOnly` and not run under `dryRun` (stdout `DRY RUN: script was not
+executed`), without connecting.
 
 ## Tool-list filtering (defense in depth)
 

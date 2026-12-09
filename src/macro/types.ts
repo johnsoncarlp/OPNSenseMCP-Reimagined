@@ -99,15 +99,6 @@ export interface RecorderState {
   startTime?: number;
 }
 
-export type RecorderEvent = 
-  | { type: 'START_RECORDING'; name: string; description: string }
-  | { type: 'STOP_RECORDING' }
-  | { type: 'API_CALL'; call: APICall }
-  | { type: 'PAUSE_RECORDING' }
-  | { type: 'RESUME_RECORDING' }
-  | { type: 'ADD_PARAMETER'; parameter: MacroParameter }
-  | { type: 'CLEAR_RECORDING' };
-
 export interface IMacroRecorder {
   // Recording control
   startRecording(name: string, description: string): void;

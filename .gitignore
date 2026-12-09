@@ -134,3 +134,6 @@ consolidated/
 
 # npm pack output (CI packs a tarball for the node-compat smoke test)
 *.tgz
+
+# bun.lock is the lockfile
+package-lock.json

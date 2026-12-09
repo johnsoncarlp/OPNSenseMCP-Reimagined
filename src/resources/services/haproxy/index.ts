@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { OPNSenseAPIClient, OPNSenseAPIError } from '../../../api/client.js';
 
 // ==================== Custom Error Types ====================

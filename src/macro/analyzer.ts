@@ -51,7 +51,6 @@ export class MacroAnalyzer {
     // Detect resource types and operations
     if (pathParts.length >= 3) {
       const resource = pathParts[2]; // e.g., 'haproxy', 'firewall', etc.
-      const operation = pathParts[3]; // e.g., 'settings', 'service', etc.
       
       // Categorize by HTTP method and path patterns
       if (call.method === 'POST') {

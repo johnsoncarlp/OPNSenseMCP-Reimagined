@@ -130,25 +130,11 @@ export class InterfaceMapper {
   }
 
   /**
-   * Map OPNsense internal key to user-friendly name
-   */
-  mapInterfaceReverse(internalKey: string): string {
-    return this.reverseMap[internalKey] || internalKey;
-  }
-
-  /**
    * Map protocol to OPNsense format
    */
   static mapProtocol(protocol: string): string {
     const lower = protocol.toLowerCase();
     return PROTOCOL_MAPPINGS[lower] || protocol;
-  }
-
-  /**
-   * Get all available mappings
-   */
-  getMappings(): InterfaceMapping {
-    return { ...this.interfaceMap };
   }
 }
 

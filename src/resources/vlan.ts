@@ -130,28 +130,6 @@ export class VlanResource {
     }
     return {};
   }
-
-  /**
-   * Validate VLAN configuration
-   */
-  validateConfig(config: VlanConfig): string[] {
-    const errors: string[] = [];
-
-    if (!config.if) {
-      errors.push('Interface is required');
-    }
-
-    if (!config.tag) {
-      errors.push('VLAN tag is required');
-    } else {
-      const tag = parseInt(config.tag);
-      if (isNaN(tag) || tag < 1 || tag > 4094) {
-        errors.push('VLAN tag must be between 1 and 4094');
-      }
-    }
-
-    return errors;
-  }
 }
 
 export default VlanResource;

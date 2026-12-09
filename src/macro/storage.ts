@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
 import { MacroRecording, IMacroStorage } from './types.js';
 
@@ -6,7 +7,7 @@ export class MacroStorage implements IMacroStorage {
   private storagePath: string;
   
   constructor(storagePath?: string) {
-    this.storagePath = storagePath || path.join(process.cwd(), '.opnsense-macros');
+    this.storagePath = storagePath || path.join(os.homedir(), '.opnsense-mcp', 'macros');
   }
   
   async ensureStorageExists(): Promise<void> {
@@ -178,48 +179,5 @@ export class MacroStorage implements IMacroStorage {
     macros.sort((a, b) => b.updated.getTime() - a.updated.getTime());
     
     return macros;
-  }
-  
-  /**
-   * Export all macros to a single file
-   */
-  async exportAll(exportPath: string): Promise<void> {
-    const macros = await this.list();
-    const exportData = {
-      version: '1.0',
-      exported: new Date().toISOString(),
-      macros
-    };
-    
-    await fs.writeFile(exportPath, JSON.stringify(exportData, null, 2), 'utf8');
-  }
-  
-  /**
-   * Import macros from an export file
-   */
-  async importAll(importPath: string, overwrite: boolean = false): Promise<number> {
-    const data = await fs.readFile(importPath, 'utf8');
-    const importData = JSON.parse(data);
-    
-    let imported = 0;
-    
-    for (const macro of importData.macros) {
-      // Check if macro already exists
-      if (!overwrite) {
-        const existing = await this.load(macro.id);
-        if (existing) {
-          continue;
-        }
-      }
-      
-      // Convert date strings back to Date objects
-      macro.created = new Date(macro.created);
-      macro.updated = new Date(macro.updated);
-      
-      await this.save(macro);
-      imported++;
-    }
-    
-    return imported;
   }
 }

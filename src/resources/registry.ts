@@ -79,59 +79,6 @@ export class ResourceRegistry {
   }
 
   /**
-   * Get resource types by category
-   */
-  getResourcesByCategory(category: string): ResourceTypeDefinition[] {
-    return Array.from(this.resources.values()).filter(
-      def => def.category === category
-    );
-  }
-
-  /**
-   * Get all categories
-   */
-  getCategories(): string[] {
-    const categories = new Set<string>();
-    this.resources.forEach(def => categories.add(def.category));
-    return Array.from(categories);
-  }
-
-  /**
-   * Validate properties for a resource type
-   */
-  validateProperties(
-    type: string,
-    properties: Record<string, any>
-  ): { valid: boolean; errors?: Array<{ path: string; message: string }> } {
-    const definition = this.getDefinition(type);
-    if (!definition) {
-      return {
-        valid: false,
-        errors: [{ path: '', message: `Unknown resource type: ${type}` }]
-      };
-    }
-
-    try {
-      definition.schema.parse(properties);
-      return { valid: true };
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return {
-          valid: false,
-          errors: error.issues.map((e) => ({
-            path: e.path.join('.'),
-            message: e.message
-          }))
-        };
-      }
-      return {
-        valid: false,
-        errors: [{ path: '', message: 'Unknown validation error' }]
-      };
-    }
-  }
-
-  /**
    * Export registry as JSON for documentation
    */
   exportDefinitions(): Record<string, any> {
@@ -145,13 +92,6 @@ export class ResourceRegistry {
       };
     });
     return definitions;
-  }
-
-  /**
-   * Clear all registrations (mainly for testing)
-   */
-  clear(): void {
-    this.resources.clear();
   }
 }
 

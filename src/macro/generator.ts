@@ -91,7 +91,6 @@ import { OPNSenseAPIClient } from './api/client.js';`;
   
   private generateToolHandler(recording: MacroRecording, toolName: string): string {
     const hasParams = recording.parameters.length > 0;
-    const paramTypeName = hasParams ? this.toPascalCase(recording.name) + 'Params' : 'any';
     
     let code = `case '${toolName}': {\n`;
     
@@ -357,41 +356,5 @@ import { OPNSenseAPIClient } from './api/client.js';`;
       default:
         return 'any';
     }
-  }
-  
-  /**
-   * Generate a complete tool module file
-   */
-  generateToolModule(recording: MacroRecording): string {
-    const tool = this.generateTool(recording);
-    const className = this.toPascalCase(recording.name) + 'Tool';
-    
-    return `/**
- * Generated MCP tool from macro: ${recording.name}
- * Created: ${new Date().toISOString()}
- * Description: ${recording.description}
- */
-
-import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
-import { OPNSenseAPIClient } from '../api/client.js';
-
-${tool.implementation}
-
-export const ${className}Definition = ${JSON.stringify(tool, null, 2)};
-
-export class ${className} {
-  constructor(private client: OPNSenseAPIClient) {}
-  
-  async execute(args: any): Promise<any> {
-    ${this.extractToolBody(tool.implementation || '')}
-  }
-}
-`;
-  }
-  
-  private extractToolBody(implementation: string): string {
-    // Extract the body of the case statement
-    const match = implementation.match(/case '[^']+': \{([\s\S]+)\}/);
-    return match ? match[1].trim() : '';
   }
 }

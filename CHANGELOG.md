@@ -7,11 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.12.0] - 2026-12-09
+## [1.0.0] - 2026-12-09
+
+First release of this fork. Everything under this heading is what changed from the upstream project.
 
 ### Added: install with npx from a GitHub release
-- Each release carries the built package: `npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz`. The release workflow builds, tests and packs it; nothing goes to npm.
+- Each release carries the built package: `npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.0.0/opnsense-mcp-reimagined-1.0.0.tgz`. The release workflow builds, tests and packs it; nothing goes to npm.
+
+### Removed: code the server never used (breaking for anyone importing internals)
+- The unfinished "v2" architecture: plugin system, SSE event bus, `server-v2.ts`, the dashboard, the database/network-query layer and its migrations.
+- The Redis/Postgres cache manager: it was built when `ENABLE_CACHE=true`, but no tool read from it. `ENABLE_CACHE`, `CACHE_TTL`, `REDIS_*` and `POSTGRES_*` are gone, with `ioredis`, `pg`, `drizzle-orm`, `express`, `cors` and `dotenv`.
+- Unused API-client helpers (ISC DHCP static mappings, Unbound access lists and others), unused methods across the resources, and scripts for one particular network (DMZ/NFS fixes).
+- Upstream docs that described tools or behaviour that no longer exist. `CONFIGURATION.md` is rewritten from the settings the code reads (the old one described `{{keychain:…}}` placeholders that were never implemented).
+- `tsconfig.json` now has `noUnusedLocals`.
+
+### Changed (breaking)
 - Node.js 20 or newer (18 is end of life).
+- The SSE / Streamable HTTP transports listen on 127.0.0.1 unless `--host`/`MCP_SSE_HOST` says otherwise (they have no authentication). The Docker image passes `--host 0.0.0.0`, and `docker-compose.sse.yml` publishes it on localhost only.
+- Macros are kept in `~/.opnsense-mcp/macros` (was `./.opnsense-macros` in the working directory) and IaC deployment state in `~/.opnsense-mcp/state` (was `./state`, which was never created, so saving failed).
+
+### Fixed
+- The server reported version 0.9.0; it now reports package.json's.
+- The Dockerfile could not build (no lockfile, and it skipped the compiler); it now builds the release package.
 
 ### Added: supported releases and the support matrix
 - Supported: the four most recent community releases, rolling (today 25.1, 25.7, 26.1, 26.7), and the Business Edition releases built on them (25.4, 25.10, 26.4, 26.10). `SUPPORTED_RELEASES` and friends in `src/utils/opnsense-version.ts`.

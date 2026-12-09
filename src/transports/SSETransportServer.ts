@@ -24,7 +24,8 @@ export class SSETransportServer {
 
   constructor(options: TransportOptions = {}) {
     this.port = options.port || 3000;
-    this.host = options.host || "0.0.0.0";
+    // Loopback unless asked otherwise: these transports have no authentication.
+    this.host = options.host || "127.0.0.1";
     this.corsOrigin = options.corsOrigin || "*";
   }
 
@@ -295,52 +296,5 @@ export class SSETransportServer {
   // for when new connections are established
   onConnection(callback: (transport: Transport) => Promise<void>): void {
     this.onConnectionCallback = callback;
-  }
-
-  // Get the first available transport (for backward compatibility)
-  getTransport(): Transport {
-    const firstConnection = this.connections.values().next().value;
-    if (!firstConnection) {
-      throw new Error(
-        "No SSE connections available. Waiting for client connection...",
-      );
-    }
-    return firstConnection.transport;
-  }
-
-  async stop(): Promise<void> {
-    return new Promise((resolve) => {
-      // Close all SSE connections
-      for (const connection of this.connections.values()) {
-        try {
-          (connection.transport as any).close();
-        } catch (error) {
-          logger.error("Error closing SSE connection:", error);
-        }
-      }
-      this.connections.clear();
-
-      // Close all Streamable HTTP sessions
-      for (const [sessionId, transport] of this.streamableTransports.entries()) {
-        try {
-          transport.close();
-        } catch (error) {
-          logger.error(
-            `Error closing Streamable HTTP session ${sessionId}:`,
-            error,
-          );
-        }
-      }
-      this.streamableTransports.clear();
-
-      if (this.server) {
-        this.server.close(() => {
-          logger.info("MCP Server stopped");
-          resolve();
-        });
-      } else {
-        resolve();
-      }
-    });
   }
 }

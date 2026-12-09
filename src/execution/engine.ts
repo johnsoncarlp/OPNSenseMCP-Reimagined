@@ -4,7 +4,7 @@
  */
 
 import { DeploymentPlan, ExecutionWave, ResourceChange } from '../deployment/planner';
-import { IaCResource, ResourceStatus } from '../resources/base';
+import { IaCResource } from '../resources/base';
 import { OPNSenseAPIClient } from '../api/client';
 
 export interface ExecutionResult {

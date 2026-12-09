@@ -271,16 +271,6 @@ export class DnsBlocklistResource {
   }
 
   /**
-   * Get blocklist entries for a specific interface
-   * Note: This requires domain-based access control lists which may need additional configuration
-   */
-  async getInterfaceBlocklist(interfaceName: string): Promise<DnsBlocklistResult> {
-    const allBlocked = await this.list();
-    logger.warn(`Interface-specific filtering for ${interfaceName} requires ACL configuration`);
-    return allBlocked;
-  }
-
-  /**
    * Block common adult content domains
    */
   async blockAdultContent(): Promise<{ blocked: string[], failed: string[] }> {

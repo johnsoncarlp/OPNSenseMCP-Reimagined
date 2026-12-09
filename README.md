@@ -38,7 +38,7 @@ It parted ways for three reasons:
    changed behaviour, and tools are now hidden when the connected firewall cannot
    serve them (release too old, plugin not installed). That is a lot to put
    through upstream review at once, so the changes are collected here.
-   [CHANGELOG.md](CHANGELOG.md) lists every one under *Unreleased*.
+   [CHANGELOG.md](CHANGELOG.md) lists every one under 1.0.0.
 
 Fixes that are not specific to this fork are offered upstream as pull requests
 too. If the original project picks them up, so much the better.
@@ -183,7 +183,7 @@ project). Each [GitHub release](https://github.com/johnsoncarlp/OPNSenseMCP-Reim
 carries a built package that `npx` runs directly, with nothing to clone or build:
 
 ```bash
-npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz
+npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.0.0/opnsense-mcp-reimagined-1.0.0.tgz
 ```
 
 Add it to Claude Code (read-only to start with; see Safety Modes below):
@@ -193,10 +193,10 @@ claude mcp add opnsense \
   -e OPNSENSE_HOST=https://your-opnsense-host \
   -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
   -e OPNSENSE_VERIFY_SSL=false -e OPNSENSE_READ_ONLY=true \
-  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz
+  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.0.0/opnsense-mcp-reimagined-1.0.0.tgz
 ```
 
-For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop-node).
+For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
 
 #### From source
 
@@ -208,28 +208,10 @@ npm install
 npm run build
 ```
 
-2. Create a `.env` file with your credentials:
+2. Run it with your settings in the environment, e.g. from a `.env` file (see
+   [CONFIGURATION.md](CONFIGURATION.md) for every setting):
 ```bash
-# Required
-OPNSENSE_HOST=https://your-opnsense-host:port
-OPNSENSE_API_KEY=your-api-key
-OPNSENSE_API_SECRET=your-api-secret
-OPNSENSE_VERIFY_SSL=false
-
-# Optional - for SSH features
-OPNSENSE_SSH_HOST=your-opnsense-host
-OPNSENSE_SSH_USERNAME=root
-OPNSENSE_SSH_PASSWORD=your-password
-# Or use SSH key
-# OPNSENSE_SSH_KEY_PATH=~/.ssh/id_rsa
-
-# Recommended for a new/production router — see "Safety Modes" below
-# OPNSENSE_READ_ONLY=true
-```
-
-3. Start the MCP server:
-```bash
-node dist/index.js
+node --env-file=.env dist/index.js
 ```
 
 ### ⚠️ Safety Modes (read this before pointing at a production router)
@@ -263,53 +245,7 @@ See [CONFIGURATION.md](CONFIGURATION.md#safety-modes) for the config
 reference, or [docs/features/safety-modes.md](docs/features/safety-modes.md)
 for how it works under the hood.
 
-### Quick Start with Bun (Faster)
-
-[Bun](https://bun.sh) provides significantly faster startup times and better performance.
-
-1. Install Bun (if not already installed):
-```bash
-curl -fsSL https://bun.sh/install | bash
-```
-
-2. Clone and install:
-```bash
-git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
-cd OPNSenseMCP-Reimagined
-bun install
-```
-
-3. Create your `.env` file (same as above)
-
-4. Run with Bun:
-```bash
-# Development with hot reload
-bun run dev:bun
-
-# Production
-bun run start:bun
-```
-
-### Using Bun with Claude Desktop
-
-```json
-{
-  "mcpServers": {
-    "opnsense": {
-      "command": "bun",
-      "args": ["run", "/path/to/OPNSenseMCP-Reimagined/src/index.ts"],
-      "env": {
-        "OPNSENSE_HOST": "https://your-opnsense:port",
-        "OPNSENSE_API_KEY": "your-key",
-        "OPNSENSE_API_SECRET": "your-secret",
-        "OPNSENSE_VERIFY_SSL": "false"
-      }
-    }
-  }
-}
-```
-
-## Usage with Claude Desktop (Node)
+## Usage with Claude Desktop
 
 Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 
@@ -318,7 +254,7 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "opnsense": {
       "command": "npx",
-      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v0.12.0/opnsense-mcp-reimagined-0.12.0.tgz"],
+      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.0.0/opnsense-mcp-reimagined-1.0.0.tgz"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
@@ -407,13 +343,10 @@ automatically. Main groups:
 
 ## Documentation
 
-- [Quick Start Guide](docs/guides/quick-start.md)
-- [Configuration Guide](docs/guides/configuration.md)
-- [NAT Management](docs/features/nat.md)
-- [SSH/CLI Execution](docs/features/ssh.md)
-- [Firewall Rules](docs/features/firewall.md)
-- [Safety Modes (Dry-Run & Read-Only)](docs/features/safety-modes.md)
-- [Troubleshooting](docs/guides/troubleshooting.md)
+- [docs/TOOLS.md](docs/TOOLS.md): every tool, its inputs and what it needs (generated from the source)
+- [CONFIGURATION.md](CONFIGURATION.md): every setting
+- [docs/features/safety-modes.md](docs/features/safety-modes.md): how read-only and dry-run are enforced
+- [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Testing
 
@@ -509,16 +442,19 @@ The lockfile is `bun.lock`; there is no `package-lock.json`. CI runs
 ### Project Structure
 ```
 OPNSenseMCP-Reimagined/
-├── src/                 # Source code
-│   ├── api/            # API client
-│   ├── resources/      # Resource implementations
-│   └── index.ts        # MCP server entry
-├── docs/               # Documentation
-├── scripts/            # Utility scripts
-│   ├── test/          # Test scripts
-│   ├── debug/         # Debug utilities
-│   └── fixes/         # Fix scripts
-└── dist/               # Build output
+├── src/
+│   ├── index.ts          # MCP server: tool definitions and handlers
+│   ├── api/              # OPNsense API client (safety modes enforced here)
+│   ├── resources/        # One module per OPNsense area (firewall, NAT, Kea, …)
+│   ├── deployment/, execution/, state/   # iac_* tools
+│   ├── macro/            # macro_* tools
+│   ├── prompts/          # MCP prompts
+│   ├── transports/       # stdio, SSE, Streamable HTTP
+│   └── utils/            # version gates, logger, helpers
+├── tests/                # Jest unit tests
+├── scripts/api-audit/    # checks every API path against the OPNsense source
+├── scripts/docs/         # generates docs/TOOLS.md and the support matrix
+└── docs/
 ```
 
 ## Troubleshooting
@@ -529,7 +465,7 @@ OPNSenseMCP-Reimagined/
 - Check firewall rules allow API access
 
 ### SSH Connection Failed
-- Verify SSH credentials in `.env`
+- Verify the `OPNSENSE_SSH_*` settings
 - Ensure SSH is enabled on OPNsense
 - Check user has appropriate privileges
 
@@ -570,7 +506,6 @@ notice, must stay with any copy or substantial portion of this software.
 
 - **Issues with this fork**: [GitHub Issues](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues)
 - **The original project**: [vespo92/OPNSenseMCP](https://github.com/vespo92/OPNSenseMCP)
-- **Documentation**: [Full Documentation](docs/)
 
 ## Acknowledgments
 

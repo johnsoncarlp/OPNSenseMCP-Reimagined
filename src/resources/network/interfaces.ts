@@ -344,35 +344,6 @@ export class InterfaceConfigResource {
     if (!id) throw new Error(`Interface '${interfaceName}' not found`);
     return this.updateInterfaces({ [id]: change });
   }
-
-  /**
-   * Get interface statistics with fallback for OPNsense 25.7+
-   */
-  async getInterfaceStatistics(interfaceName: string): Promise<any> {
-    // Try the legacy endpoint first
-    try {
-      const response = await this.client.get(`/interfaces/overview/getInterface/${interfaceName}`);
-      if (response?.statistics || (response && !response.message)) {
-        return response?.statistics || response;
-      }
-    } catch (error) {
-      if (this.debugMode) {
-        logger.debug(`[InterfaceConfig] Legacy stats endpoint failed for ${interfaceName}, trying diagnostics`);
-      }
-    }
-
-    // Fallback to diagnostics endpoint
-    try {
-      const response = await this.client.get('/diagnostics/interface/getInterfaceStatistics');
-      if (response && response[interfaceName]) {
-        return response[interfaceName];
-      }
-    } catch (error) {
-      logger.error(`Error getting statistics for ${interfaceName}:`, error);
-    }
-
-    return null;
-  }
 }
 
 export default InterfaceConfigResource;

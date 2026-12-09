@@ -1,7 +1,6 @@
 // NAT Rule Resource Implementation for OPNsense
 // Uses the MVC API (nat-api.ts) where the firewall has it; SSH + config.xml otherwise.
 import { OPNSenseAPIClient } from '../../api/client.js';
-import { InterfaceMapper } from '../../utils/interface-mapper.js';
 import SSHExecutor from '../ssh/executor.js';
 import { logger } from '../../utils/logger.js';
 import { NatApiResource, ApiNatMode } from './nat-api.js';
@@ -74,23 +73,17 @@ export interface NPTRule {
 export type NATMode = 'automatic' | 'hybrid' | 'manual' | 'disabled';
 
 export class NATResource {
-  private client: OPNSenseAPIClient;
-  private interfaceMapper: InterfaceMapper;
   private sshExecutor: SSHExecutor | null = null;
   private debugMode: boolean = process.env.MCP_DEBUG === 'true' || process.env.DEBUG_NAT === 'true';
-  private useSSH: boolean = false;
   private api: NatApiResource;
   private legacy: LegacyNat;
 
   constructor(client: OPNSenseAPIClient) {
-    this.client = client;
     this.api = new NatApiResource(client);
-    this.interfaceMapper = new InterfaceMapper();
     
     // Check if SSH is configured
     if (process.env.OPNSENSE_SSH_HOST && process.env.OPNSENSE_SSH_USERNAME) {
       this.sshExecutor = new SSHExecutor();
-      this.useSSH = true;
       if (this.debugMode) {
         logger.debug('[NATResource] SSH configured, using SSH/CLI for NAT management');
       }
@@ -210,18 +203,6 @@ export class NATResource {
     return true;
   }
 
-  async updateOutboundRule(_uuid: string, _updates: Partial<OutboundNATRule>): Promise<boolean> {
-    throw new Error('Updating outbound NAT rules is not supported; delete the rule and create it again.');
-  }
-
-  async toggleOutboundRule(_uuid: string, _enabled?: string): Promise<boolean> {
-    throw new Error('Toggling outbound NAT rules is not supported; delete the rule and create it again.');
-  }
-
-  async getOutboundRule(uuid: string): Promise<OutboundNATRule | null> {
-    return (await this.listOutboundRules()).find(r => r.uuid === uuid) ?? null;
-  }
-
   // ==================== Port forwards ====================
 
   /** Port forwards: the d_nat API from 26.1, config.xml before. */
@@ -287,10 +268,6 @@ export class NATResource {
   async listOneToOneRules(): Promise<OneToOneNATRule[]> {
     if (await this.api.has('one_to_one')) return this.api.listOneToOne();
     return [];
-  }
-
-  async createOneToOneRule(rule: OneToOneNATRule): Promise<{ uuid: string; success: boolean }> {
-    throw new Error('One-to-One NAT via SSH not yet implemented');
   }
 
   // ==================== NPT Methods (Placeholders) ====================
@@ -395,82 +372,6 @@ export class NATResource {
     // Before source_nat (24.1) there is no NAT apply endpoint; the SSH helper
     // applies each change itself.
     return { success: true, message: 'Nothing to apply: changes made over SSH are applied when made' };
-  }
-
-  /**
-   * Normalize outbound NAT rule data from API
-   */
-  private normalizeOutboundRule(uuid: string, rule: any): OutboundNATRule {
-    return {
-      uuid,
-      enabled: rule.enabled || '0',
-      sequence: rule.sequence,
-      interface: this.extractSelectedValue(rule.interface) || rule.interface,
-      source_net: this.extractNetworkValue(rule.source),
-      source_port: rule.source_port || rule.sourceport,
-      destination_net: this.extractNetworkValue(rule.destination),
-      destination_port: rule.destination_port || rule.dstport,
-      target: rule.target || '',
-      targetip: rule.targetip,
-      targetip_subnet: rule.targetip_subnet,
-      poolopts: rule.poolopts,
-      sourceHash: rule.sourcehash || rule.sourceHash,
-      nonat: rule.nonat || (rule.target === '' ? '1' : '0'),
-      log: rule.log || '0',
-      description: rule.description || ''
-    };
-  }
-
-  /**
-   * Extract port forward data
-   */
-  private extractPortForwardData(rule: any): Partial<PortForwardRule> {
-    return {
-      enabled: rule.enabled || '0',
-      interface: this.extractSelectedValue(rule.interface) || rule.interface,
-      protocol: this.extractSelectedValue(rule.protocol) || rule.protocol,
-      source_net: this.extractNetworkValue(rule.source),
-      source_port: rule.source?.port || rule.source_port,
-      destination_net: this.extractNetworkValue(rule.destination),
-      destination_port: rule.destination?.port || rule.destination_port,
-      target: rule.target,
-      local_port: rule.local_port || rule.localport,
-      description: rule.description || '',
-      associated_rule: rule.associated_rule,
-      log: rule.log || '0'
-    };
-  }
-
-  /**
-   * Extract network value from complex object
-   */
-  private extractNetworkValue(obj: any): string {
-    if (!obj || typeof obj !== 'object') {
-      return obj || 'any';
-    }
-
-    if (obj.any === '1' || obj.any === true || obj.any === '') {
-      return 'any';
-    }
-
-    return obj.network || obj.address || 'any';
-  }
-
-  /**
-   * Extract selected value from option object
-   */
-  private extractSelectedValue(optionObj: any): string {
-    if (!optionObj || typeof optionObj !== 'object') {
-      return optionObj || '';
-    }
-
-    for (const [key, value] of Object.entries(optionObj)) {
-      if (value && typeof value === 'object' && (value as any).selected === 1) {
-        return key;
-      }
-    }
-
-    return '';
   }
 
 }

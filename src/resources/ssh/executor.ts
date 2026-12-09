@@ -118,14 +118,6 @@ export class SSHExecutor extends EventEmitter {
   private isConnected: boolean = false;
   private connectionPromise: Promise<void> | null = null;
   private lastActivity: number = Date.now();
-  private reconnectAttempts: number = 0;
-  private maxReconnectAttempts: number = 3;
-  private commandQueue: Array<{
-    command: string;
-    resolve: (result: CommandResult) => void;
-    reject: (error: Error) => void;
-  }> = [];
-  private isProcessingQueue: boolean = false;
   private debugMode: boolean = process.env.MCP_DEBUG === 'true' || process.env.DEBUG_SSH === 'true';
   private readonly dryRun: boolean = process.env.OPNSENSE_DRY_RUN === 'true';
   private readonly readOnly: boolean = process.env.OPNSENSE_READ_ONLY === 'true';
@@ -222,7 +214,6 @@ export class SSHExecutor extends EventEmitter {
         // Set up event handlers
         this.client.on('ready', () => {
           this.isConnected = true;
-          this.reconnectAttempts = 0;
           this.emit('connected');
           logger.info(`[SSH] Connected to ${this.config.host}:${this.config.port}`);
           resolve();
@@ -274,14 +265,6 @@ export class SSHExecutor extends EventEmitter {
     this.isConnected = false;
     this.client = null;
     this.emit('disconnected');
-    
-    // Process any queued commands with error
-    while (this.commandQueue.length > 0) {
-      const item = this.commandQueue.shift();
-      if (item) {
-        item.reject(new Error('SSH connection lost'));
-      }
-    }
   }
 
   /**
@@ -493,55 +476,6 @@ export class SSHExecutor extends EventEmitter {
   }
 
   /**
-   * Execute a command with retries
-   */
-  async executeWithRetry(command: string, maxRetries: number = 3, retryDelay: number = 1000): Promise<CommandResult> {
-    let lastError: Error | null = null;
-    
-    for (let i = 0; i <= maxRetries; i++) {
-      try {
-        const result = await this.execute(command);
-        if (result.success) {
-          return result;
-        }
-        
-        // If command failed but executed, don't retry
-        if (result.exitCode !== -1) {
-          return result;
-        }
-        
-        lastError = new Error(result.stderr || 'Command failed');
-      } catch (err) {
-        lastError = err instanceof Error ? err : new Error('Unknown error');
-      }
-      
-      if (i < maxRetries) {
-        logger.warn(`[SSH] Retry ${i + 1}/${maxRetries} for command: ${command}`);
-        await new Promise(resolve => setTimeout(resolve, retryDelay));
-        
-        // Reconnect if not connected
-        if (!this.isConnected) {
-          try {
-            await this.connect();
-          } catch (connectErr) {
-            logger.error('[SSH] Failed to reconnect:', connectErr);
-          }
-        }
-      }
-    }
-    
-    return {
-      success: false,
-      stdout: '',
-      stderr: lastError?.message || 'Max retries exceeded',
-      exitCode: -1,
-      duration: 0,
-      command,
-      timestamp: new Date().toISOString()
-    };
-  }
-
-  /**
    * Check if command is safe to execute
    */
   /**
@@ -707,51 +641,6 @@ export class SSHExecutor extends EventEmitter {
       exitCode: batch.success ? 0 : 1,
       duration: batch.totalDuration,
       command: 'restore_config',
-      timestamp: batch.timestamp
-    };
-  }
-
-  /**
-   * Parse NFS exports output
-   */
-  private parseNFSExports(output: string): any[] {
-    const lines = output.split('\n');
-    const exports = [];
-    
-    for (const line of lines) {
-      if (line.includes('/')) {
-        const match = line.match(/^(\/[^\s]+)\s+(.+)$/);
-        if (match) {
-          exports.push({
-            path: match[1],
-            allowed: match[2]
-          });
-        }
-      }
-    }
-    
-    return exports;
-  }
-
-  /**
-   * Modify config.xml directly via SSH
-   */
-  async modifyConfigXML(xpath: string, value: string): Promise<CommandResult> {
-    const commands = [
-      'cp /conf/config.xml /conf/config.xml.backup',
-      `sed -i '' 's|${xpath}|${value}|g' /conf/config.xml`,
-      'configctl firmware reload'
-    ];
-    
-    const batch = await this.executeBatch(commands, { stopOnError: true });
-    
-    return {
-      success: batch.success,
-      stdout: batch.success ? 'Configuration modified successfully' : 'Modification failed',
-      stderr: batch.results.map(r => r.stderr).filter(s => s).join('\n'),
-      exitCode: batch.success ? 0 : 1,
-      duration: batch.totalDuration,
-      command: 'modify_config_xml',
       timestamp: batch.timestamp
     };
   }

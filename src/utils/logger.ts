@@ -209,37 +209,9 @@ export class Logger {
   debug(message: string, ...args: any[]): void {
     this.log(LogLevel.DEBUG, 'DEBUG', message, ...args);
   }
-
-  // Create a child logger with additional context (shares file stream)
-  child(context: string): Logger {
-    const child = new Logger({
-      ...this.config,
-      prefix: `${this.config.prefix} [${context}]`,
-      logFile: undefined // Don't re-init file stream
-    });
-    // Share the parent's file stream
-    child.fileStream = this.fileStream;
-    child.currentFileSize = this.currentFileSize;
-    return child;
-  }
-
-  // Flush and close the file stream
-  close(): Promise<void> {
-    return new Promise((resolve) => {
-      if (this.fileStream) {
-        this.fileStream.end(() => resolve());
-      } else {
-        resolve();
-      }
-    });
-  }
 }
 
 // Default logger instance
 export const logger = new Logger();
 
 // Convenience exports
-export const error = logger.error.bind(logger);
-export const warn = logger.warn.bind(logger);
-export const info = logger.info.bind(logger);
-export const debug = logger.debug.bind(logger);

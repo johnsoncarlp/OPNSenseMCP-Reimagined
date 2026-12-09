@@ -21,20 +21,6 @@ export interface DhcpLease {
   man?: string;             // Manufacturer
 }
 
-export interface DhcpStaticMapping {
-  uuid?: string;
-  mac: string;              // MAC address
-  ipaddr: string;           // IP address
-  hostname?: string;        // Hostname
-  descr?: string;           // Description
-  winsserver?: string;      // WINS server
-  dnsserver?: string;       // DNS server
-  gateway?: string;         // Gateway
-  domain?: string;          // Domain
-  domainsearchlist?: string; // Domain search list
-  ntpserver?: string;       // NTP server
-}
-
 export class DhcpLeaseResource {
   private client: OPNSenseAPIClient;
   private debugMode: boolean;
@@ -42,13 +28,6 @@ export class DhcpLeaseResource {
   constructor(client: OPNSenseAPIClient, debugMode: boolean = false) {
     this.client = client;
     this.debugMode = debugMode;
-  }
-
-  /**
-   * Enable/disable debug mode
-   */
-  setDebugMode(enabled: boolean): void {
-    this.debugMode = enabled;
   }
 
   /**
@@ -273,34 +252,6 @@ export class DhcpLeaseResource {
     }
     
     return grouped;
-  }
-
-  /**
-   * Debug method to test API endpoints
-   */
-  async debugApiEndpoints(): Promise<void> {
-    logger.debug('Debugging DHCP API Endpoints');
-
-    // Test various endpoints
-    const endpoints = [
-      { method: 'POST', path: '/dhcpv4/leases/searchLease', data: { current: 1, rowCount: 10 } },
-      { method: 'GET', path: '/dhcpv4/leases/get' },
-      { method: 'GET', path: '/dhcpv4/leases' },
-      { method: 'GET', path: '/dhcpv4/service/status' },
-    ];
-
-    for (const endpoint of endpoints) {
-      logger.debug(`Testing ${endpoint.method} ${endpoint.path}...`);
-      try {
-        const response = endpoint.method === 'POST'
-          ? await this.client.post(endpoint.path, endpoint.data || {})
-          : await this.client.get(endpoint.path);
-
-        logger.debug('Success! Response structure:', JSON.stringify(response, null, 2).substring(0, 500));
-      } catch (error: any) {
-        logger.debug('Failed:', error.message);
-      }
-    }
   }
 }
 

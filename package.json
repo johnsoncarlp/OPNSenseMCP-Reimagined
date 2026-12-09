@@ -1,6 +1,6 @@
 {
   "name": "opnsense-mcp-reimagined",
-  "version": "0.12.0",
+  "version": "1.0.0",
   "description": "Model Context Protocol server for OPNSense firewall management with inter-VLAN routing diagnostics, ARP table, DNS filtering and HAProxy support via Claude Desktop",
   "main": "dist/index.js",
   "type": "module",
@@ -14,7 +14,6 @@
   "homepage": "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined#readme",
   "scripts": {
     "build": "tsc && chmod +x dist/index.js",
-    "build:bun": "bun build src/index.ts --outdir dist --target node",
     "prepublishOnly": "npm run build",
     "start": "node dist/index.js",
     "start:bun": "bun run src/index.ts",
@@ -22,20 +21,6 @@
     "dev:bun": "bun run --watch src/index.ts",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "prepare": "npm run build",
-    "db:generate": "drizzle-kit generate:pg",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "db:push": "drizzle-kit push:pg",
-    "db:studio": "drizzle-kit studio",
-    "setup:cache": "node setup-enhanced-cache.js",
-    "debug:dhcp": "node debug-dhcp-comprehensive.js",
-    "debug:firewall": "tsx scripts/debug/debug-persistence.ts",
-    "enable:intervlan": "tsx scripts/fixes/enable-intervlan.ts",
-    "diagnose:routing": "tsx scripts/test/test-routing.ts",
-    "fix:dmz": "tsx scripts/fixes/fix-dmz-nat.ts",
-    "ssh:dmz-fix": "tsx scripts/fixes/ssh-dmz-fix.ts",
-    "nat:analyze": "tsx scripts/test/test-nat.ts",
-    "nat:fix": "tsx scripts/fixes/fix-dmz-nat.ts",
-    "nat:fix-dmz": "tsx scripts/fixes/fix-dmz-nat.ts",
     "audit:api": "tsx scripts/api-audit/audit.ts",
     "docs:tools": "tsx scripts/docs/gen-tool-docs.ts",
     "test:coverage": "NODE_OPTIONS=--experimental-vm-modules jest --coverage"
@@ -58,18 +43,8 @@
   ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.24.3",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/uuid": "^11.0.0",
-    "@types/xml2js": "^0.4.14",
     "axios": "^1.6.0",
-    "cors": "^2.8.5",
-    "dotenv": "^17.2.1",
-    "drizzle-orm": "^0.45.0",
-    "express": "^5.2.1",
-    "ioredis": "^5.6.1",
     "jsonpath-plus": "^10.4.0",
-    "pg": "^8.16.0",
     "ssh2": "^1.15.0",
     "uuid": "^14.0.0",
     "xml2js": "^0.6.2",
@@ -77,15 +52,10 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/jsonpath": "^0.2.4",
     "@types/node": "^25.0.2",
-    "@types/pg": "^8.11.0",
     "@types/ssh2": "^1.11.0",
-    "drizzle-kit": "^0.31.8",
-    "eslint": "^10.1.0",
+    "@types/xml2js": "^0.4.14",
     "jest": "^30.2.0",
-    "prettier": "^3.7.4",
-    "rimraf": "^6.0.1",
     "ts-jest": "^29.4.15",
     "tsx": "^4.21.0",
     "typescript": "^6.0.3"
@@ -95,5 +65,8 @@
   },
   "contributors": [
     "Carl Johnson (fork maintainer)"
-  ]
+  ],
+  "engines": {
+    "node": ">=20"
+  }
 }

@@ -632,16 +632,6 @@ export class FirewallRuleResource {
     await this.applyChanges();
   }
 
-
-  /**
-   * Get available options for rule creation
-   */
-  async getOptions(): Promise<any> {
-    // This endpoint provides dropdowns for interfaces, protocols, etc.
-    const response = await this.client.get('/firewall/filter/getRule');
-    return response?.rule || {};
-  }
-
   /**
    * Validate firewall rule
    */
@@ -738,44 +728,6 @@ export class FirewallRuleResource {
       default:
         throw new Error(`Unknown preset: ${preset}`);
     }
-  }
-
-  /**
-   * Validate NFS connectivity
-   */
-  async validateNFSConnectivity(): Promise<{
-    rulesExist: boolean;
-    details: any;
-  }> {
-    logger.info('[FirewallRuleResource] Validating NFS connectivity rules...');
-    
-    const rules = await this.list();
-    const nfsRules = rules.filter(r => 
-      r.description?.toLowerCase().includes('nfs') ||
-      (r.destination_port && (r.destination_port.includes('111') || r.destination_port.includes('2049')))
-    );
-    
-    logger.info(`Found ${nfsRules.length} NFS-related rules`);
-    
-    const details = {
-      totalRules: rules.length,
-      nfsRules: nfsRules.length,
-      rules: nfsRules.map(r => ({
-        uuid: r.uuid,
-        interface: r.interface,
-        protocol: r.protocol,
-        source: r.source_net,
-        destination: r.destination_net,
-        ports: r.destination_port,
-        enabled: r.enabled === '1',
-        description: r.description
-      }))
-    };
-    
-    return {
-      rulesExist: nfsRules.length > 0,
-      details
-    };
   }
 }
 

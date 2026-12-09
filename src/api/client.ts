@@ -181,13 +181,6 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * Remove the recorder
-   */
-  removeRecorder(): void {
-    this.recorder = undefined;
-  }
-
-  /**
    * Whether this client is running in dry-run mode (mutations simulated, not sent).
    */
   isDryRun(): boolean {
@@ -544,55 +537,6 @@ export class OPNSenseAPIClient {
     return this.post('/firewall/filter/searchRule', searchParams);
   }
 
-  /**
-   * Get firewall rule by UUID
-   */
-  async getFirewallRule(uuid: string): Promise<any> {
-    return this.get(`/firewall/filter/getRule/${uuid}`);
-  }
-
-  /**
-   * Get firewall rule options (for dropdowns)
-   */
-  async getFirewallRuleOptions(): Promise<any> {
-    return this.get('/firewall/filter/getRule');
-  }
-
-  /**
-   * Add firewall rule
-   */
-  async addFirewallRule(ruleData: any): Promise<any> {
-    return this.post('/firewall/filter/addRule', { rule: ruleData });
-  }
-
-  /**
-   * Update firewall rule
-   */
-  async setFirewallRule(uuid: string, ruleData: any): Promise<any> {
-    return this.post(`/firewall/filter/setRule/${uuid}`, { rule: ruleData });
-  }
-
-  /**
-   * Delete firewall rule
-   */
-  async delFirewallRule(uuid: string): Promise<any> {
-    return this.post(`/firewall/filter/delRule/${uuid}`);
-  }
-
-  /**
-   * Apply firewall changes
-   */
-  async applyFirewallChanges(): Promise<any> {
-    return this.post('/firewall/filter/apply', {});
-  }
-
-  /**
-   * Get all firewall filter settings
-   */
-  async getFirewallFilterSettings(): Promise<any> {
-    return this.get('/firewall/filter/get');
-  }
-
   // ===== BACKUP METHODS =====
 
   /**
@@ -602,87 +546,6 @@ export class OPNSenseAPIClient {
   async getBinary(path: string): Promise<Buffer> {
     const response = await this.axios.get(path, { responseType: 'arraybuffer', headers: { Accept: '*/*' } });
     return Buffer.from(response.data);
-  }
-
-  async downloadConfig(): Promise<any> {
-    return this.get('/core/backup/download/this');
-  }
-
-  /**
-   * Firewall config history, newest first (core/backup/backups/this, 23.7.6+).
-   */
-  async listBackups(): Promise<any> {
-    return this.get('/core/backup/backups/this');
-  }
-
-  /**
-   * Get system information for backups
-   */
-  async getSystemInfo(): Promise<any> {
-    return this.get('/core/system/status');
-  }
-
-  // ===== DHCP METHODS =====
-
-  /**
-   * Search DHCP leases
-   */
-  async searchDhcpLeases(params: any = {}): Promise<any> {
-    const searchParams = {
-      current: params.current || 1,
-      rowCount: params.rowCount || 1000,
-      sort: params.sort || {},
-      searchPhrase: params.searchPhrase || ''
-    };
-    return this.post('/dhcpv4/leases/searchLease', searchParams);
-  }
-
-  /**
-   * Get DHCP settings
-   */
-  async getDhcpSettings(): Promise<any> {
-    return this.get('/dhcpv4/settings/get');
-  }
-
-  /**
-   * Search static mappings
-   */
-  async searchStaticMappings(params: any = {}): Promise<any> {
-    const searchParams = {
-      current: params.current || 1,
-      rowCount: params.rowCount || 1000,
-      sort: params.sort || {},
-      searchPhrase: params.searchPhrase || ''
-    };
-    return this.post('/dhcpv4/settings/searchStaticMap', searchParams);
-  }
-
-  /**
-   * Add static mapping
-   */
-  async addStaticMapping(mappingData: any): Promise<any> {
-    return this.post('/dhcpv4/settings/addStaticMap', { staticmap: mappingData });
-  }
-
-  /**
-   * Update static mapping
-   */
-  async setStaticMapping(uuid: string, mappingData: any): Promise<any> {
-    return this.post(`/dhcpv4/settings/setStaticMap/${uuid}`, { staticmap: mappingData });
-  }
-
-  /**
-   * Delete static mapping
-   */
-  async delStaticMapping(uuid: string): Promise<any> {
-    return this.post(`/dhcpv4/settings/delStaticMap/${uuid}`);
-  }
-
-  /**
-   * Apply DHCP changes
-   */
-  async applyDhcpChanges(): Promise<any> {
-    return this.post('/dhcpv4/service/reconfigure');
   }
 
   // ===== DNS/UNBOUND METHODS =====
@@ -723,19 +586,6 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * Search Unbound host overrides
-   */
-  async searchUnboundHosts(params: any = {}): Promise<any> {
-    const searchParams = {
-      current: params.current || 1,
-      rowCount: params.rowCount || 1000,
-      sort: params.sort || {},
-      searchPhrase: params.searchPhrase || ''
-    };
-    return this.post('/unbound/settings/searchHostOverride', searchParams);
-  }
-
-  /**
    * Get a specific DNSBL entry
    */
   async getDnsbl(uuid: string): Promise<any> {
@@ -770,34 +620,6 @@ export class OPNSenseAPIClient {
     return this.post('/unbound/service/reconfigure');
   }
 
-  /**
-   * Get Unbound access lists (for interface-specific DNS)
-   */
-  async getUnboundAccessLists(): Promise<any> {
-    return this.get('/unbound/settings/get');
-  }
-
-  /**
-   * Add Unbound access list
-   */
-  async addUnboundAccessList(aclData: any): Promise<any> {
-    return this.post('/unbound/settings/addAcl', { acl: aclData });
-  }
-
-  /**
-   * Update Unbound access list
-   */
-  async setUnboundAccessList(uuid: string, aclData: any): Promise<any> {
-    return this.post(`/unbound/settings/setAcl/${uuid}`, { acl: aclData });
-  }
-
-  /**
-   * Delete Unbound access list
-   */
-  async delUnboundAccessList(uuid: string): Promise<any> {
-    return this.post(`/unbound/settings/delAcl/${uuid}`);
-  }
-
   // ===== ACME CLIENT METHODS =====
 
   /**
@@ -817,24 +639,10 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * Get ACME service status
-   */
-  async getAcmeServiceStatus(): Promise<any> {
-    return this.get('/acmeclient/service/status');
-  }
-
-  /**
    * Apply ACME configuration changes
    */
   async applyAcmeChanges(): Promise<any> {
     return this.post('/acmeclient/service/reconfigure');
-  }
-
-  /**
-   * Get action template/schema for creating new actions
-   */
-  async getAcmeActionSchema(): Promise<any> {
-    return this.get('/acmeclient/actions/get');
   }
 
   /**
@@ -989,42 +797,6 @@ export class OPNSenseAPIClient {
     return this.post('/monit/service/reconfigure');
   }
 
-  // ===== ARP TABLE METHODS =====
-
-  /**
-   * Get ARP table entries
-   */
-  async getArpTable(): Promise<any> {
-    return this.get('/diagnostics/interface/getArp');
-  }
-
-  /**
-   * Get network interfaces
-   */
-  async getInterfaces(): Promise<any> {
-    return this.get('/interfaces/overview/interfaces_info');
-  }
-
-  /**
-   * Search ARP table entries
-   */
-  async searchArpTable(params: any = {}): Promise<any> {
-    const searchParams = {
-      current: params.current || 1,
-      rowCount: params.rowCount || 10000,
-      sort: params.sort || {},
-      searchPhrase: params.searchPhrase || ''
-    };
-    return this.post('/diagnostics/interface/searchArp', searchParams);
-  }
-
-  /**
-   * Clear/flush ARP entry
-   */
-  async flushArpEntry(data: { address: string; interface?: string }): Promise<any> {
-    return this.post('/diagnostics/interface/flushArp', data);
-  }
-
   // ===== COMMON UTILITY METHODS =====
 
   /**
@@ -1083,69 +855,6 @@ export class OPNSenseAPIClient {
       return error instanceof OPNSenseAPIError && error.statusCode === 404 ? 'absent' : 'unknown';
     }
   }
-
-  /**
-   * Get service status
-   */
-  async getServiceStatus(serviceName: string): Promise<{ status: 'running' | 'stopped' | 'unknown'; description?: string }> {
-    // core/service has no status action: search lists every service with a
-    // `running` flag (core 23.1.5+).
-    const res = await this.post<any>('/core/service/search', { current: 1, rowCount: -1, searchPhrase: serviceName });
-    const row = (Array.isArray(res?.rows) ? res.rows : []).find((r: any) => r.name === serviceName || r.id === serviceName);
-    if (!row) return { status: 'unknown' };
-    return { status: Number(row.running) === 1 ? 'running' : 'stopped', description: row.description };
-  }
-
-  /**
-   * Control service (start/stop/restart)
-   */
-  async controlService(serviceName: string, action: 'start' | 'stop' | 'restart'): Promise<{ response: string }> {
-    // The service name (and optional id) are URL parameters, not body fields.
-    return this.post(`/core/service/${action}/${encodeURIComponent(serviceName)}`, {});
-  }
-}
-
-// Type definitions for common API patterns
-export interface SearchParams {
-  current?: number;
-  rowCount?: number;
-  sort?: Record<string, string>;
-  searchPhrase?: string;
-}
-
-export interface SearchResult<T> {
-  total: number;
-  rowCount: number;
-  current: number;
-  rows: T[];
-}
-
-export interface AddItemResult {
-  result: string;
-  uuid?: string;
-  validations?: Record<string, string>;
-}
-
-export interface SetItemResult {
-  result: string;
-  validations?: Record<string, string>;
-}
-
-export interface DeleteResult {
-  result: string;
-  message?: string;
-}
-
-export interface ApplyResult {
-  status: string;
-}
-
-export interface ReconfigureResult {
-  status: string;
-}
-
-export interface ToggleResult {
-  result: string;
 }
 
 // Export for both TypeScript and JavaScript usage

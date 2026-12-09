@@ -3,7 +3,7 @@ import { KeaDhcpResource, cidrContains } from '../../src/resources/services/dhcp
 
 const SUB_IOT = { uuid: 'sub-iot', subnet: '192.0.2.0/24', description: 'IoT', pools: '192.0.2.100-192.0.2.199', 'option_data.routers': '192.0.2.1' };
 const SUB_LAN = { uuid: 'sub-lan', subnet: '198.51.100.0/24', description: '', pools: '' };
-const RES = { uuid: 'res-1', subnet: 'sub-iot', '%subnet': '192.0.2.0/24', ip_address: '192.0.2.62', hw_address: '00:18:61:4B:78:95', hostname: 'phone', description: 'Phone' };
+const RES = { uuid: 'res-1', subnet: 'sub-iot', '%subnet': '192.0.2.0/24', ip_address: '192.0.2.62', hw_address: '00:00:5E:00:53:01', hostname: 'phone', description: 'Phone' };
 
 function fakeClient(overrides: Record<string, any> = {}) {
   return {
@@ -28,7 +28,7 @@ describe('KeaDhcpResource reads', () => {
 
   it('lists reservations, filterable by subnet uuid or CIDR', async () => {
     const r = new KeaDhcpResource(fakeClient() as any);
-    expect(await r.listReservations()).toEqual([{ uuid: 'res-1', subnetUuid: 'sub-iot', subnet: '192.0.2.0/24', ip: '192.0.2.62', mac: '00:18:61:4B:78:95', hostname: 'phone', description: 'Phone' }]);
+    expect(await r.listReservations()).toEqual([{ uuid: 'res-1', subnetUuid: 'sub-iot', subnet: '192.0.2.0/24', ip: '192.0.2.62', mac: '00:00:5E:00:53:01', hostname: 'phone', description: 'Phone' }]);
     expect(await r.listReservations('', '192.0.2.0/24')).toHaveLength(1);
     expect(await r.listReservations('', 'sub-lan')).toHaveLength(0);
   });
@@ -48,7 +48,7 @@ describe('createReservation', () => {
   it('refuses an IP or MAC that is already reserved in that subnet', async () => {
     const r = new KeaDhcpResource(fakeClient() as any);
     await expect(r.createReservation({ ip: '192.0.2.62', mac: 'aa:bb:cc:dd:ee:ff' })).rejects.toThrow(/IP 192.0.2.62.*phone/);
-    await expect(r.createReservation({ ip: '192.0.2.71', mac: '00:18:61:4b:78:95' })).rejects.toThrow(/MAC/);
+    await expect(r.createReservation({ ip: '192.0.2.71', mac: '00:00:5e:00:53:01' })).rejects.toThrow(/MAC/);
   });
 
   it('rejects an IP outside every subnet, or outside the named one', async () => {
@@ -73,7 +73,7 @@ describe('createReservation', () => {
 });
 
 describe('deleteReservation', () => {
-  it.each(['res-1', '192.0.2.62', '00-18-61-4b-78-95'])('finds the reservation by %s', async (m) => {
+  it.each(['res-1', '192.0.2.62', '00-00-5e-00-53-01'])('finds the reservation by %s', async (m) => {
     const c = fakeClient();
     const out = await new KeaDhcpResource(c as any).deleteReservation(m);
     expect(out.deleted.uuid).toBe('res-1');
@@ -98,7 +98,7 @@ describe('normalizeMac', () => {
     expect(KeaDhcpResource.normalizeMac(input)).toBe(out);
   });
 
-  it.each(['192.168.10.100', 'aa:bb:cc:dd:ee', 'zz:bb:cc:dd:ee:ff', 'aa:bb-cc:dd:ee:ff:00:11'])('rejects %s', (input) => {
+  it.each(['192.0.2.100', 'aa:bb:cc:dd:ee', 'zz:bb:cc:dd:ee:ff', 'aa:bb-cc:dd:ee:ff:00:11'])('rejects %s', (input) => {
     expect(KeaDhcpResource.normalizeMac(input)).toBeNull();
   });
 });

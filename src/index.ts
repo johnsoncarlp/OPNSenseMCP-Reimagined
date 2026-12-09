@@ -2,7 +2,6 @@
 
 // OPNsense MCP Server - Phase 3 Implementation with Dual Transport Support
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   CallToolRequestSchema,
   GetPromptRequestSchema,
@@ -73,7 +72,6 @@ import { VlanResource } from './resources/vlan.js';
 import { FirewallRuleResource } from './resources/firewall/rule.js';
 import { NATResource } from './resources/firewall/nat.js';
 import { BackupManager } from './resources/backup/manager.js';
-import { MCPCacheManager } from './cache/manager.js';
 import { DhcpLeaseResource } from './resources/services/dhcp/leases.js';
 import { DnsBlocklistResource } from './resources/services/dns/blocklist.js';
 import { HAProxyResource } from './resources/services/haproxy/index.js';
@@ -207,7 +205,6 @@ class OPNSenseMCPServer {
   private ruleOrderResource: RuleOrderResource | null = null;
   private wireGuardResource: WireGuardResource | null = null;
   private backupManager: BackupManager | null = null;
-  private cacheManager: MCPCacheManager | null = null;
   private dhcpResource: DhcpLeaseResource | null = null;
   private dnsBlocklistResource: DnsBlocklistResource | null = null;
   private interfaceGroupResource: InterfaceGroupResource | null = null;
@@ -363,27 +360,7 @@ class OPNSenseMCPServer {
       if (process.env.BACKUP_ENABLED !== 'false') {
         this.backupManager = new BackupManager(this.client, process.env.BACKUP_PATH);
       }
-      
-      // Initialize cache manager (optional)
-      if (process.env.ENABLE_CACHE === 'true') {
-        try {
-          this.cacheManager = new MCPCacheManager(this.client, {
-            redisHost: process.env.REDIS_HOST,
-            redisPort: parseInt(process.env.REDIS_PORT || '6379'),
-            postgresHost: process.env.POSTGRES_HOST,
-            postgresPort: parseInt(process.env.POSTGRES_PORT || '5432'),
-            postgresDb: process.env.POSTGRES_DB,
-            postgresUser: process.env.POSTGRES_USER,
-            postgresPassword: process.env.POSTGRES_PASSWORD,
-            cacheTTL: parseInt(process.env.CACHE_TTL || '300'),
-            enableCache: true
-          });
-          logger.info('Cache manager initialized');
-        } catch (error) {
-          logger.warn('Cache manager disabled:', error instanceof Error ? error.message : 'Unknown error');
-        }
-      }
-      
+
       // Initialize IaC components if enabled
       if (this.iacEnabled) {
         logger.info('Initializing IaC components...');
@@ -3400,26 +3377,7 @@ class OPNSenseMCPServer {
               if (process.env.BACKUP_ENABLED !== 'false') {
                 this.backupManager = new BackupManager(this.client, process.env.BACKUP_PATH);
               }
-              
-              // Optional cache manager
-              if (process.env.ENABLE_CACHE === 'true') {
-                try {
-                  this.cacheManager = new MCPCacheManager(this.client, {
-                    redisHost: process.env.REDIS_HOST,
-                    redisPort: parseInt(process.env.REDIS_PORT || '6379'),
-                    postgresHost: process.env.POSTGRES_HOST,
-                    postgresPort: parseInt(process.env.POSTGRES_PORT || '5432'),
-                    postgresDb: process.env.POSTGRES_DB,
-                    postgresUser: process.env.POSTGRES_USER,
-                    postgresPassword: process.env.POSTGRES_PASSWORD,
-                    cacheTTL: parseInt(process.env.CACHE_TTL || '300'),
-                    enableCache: true
-                  });
-                } catch (error) {
-                  logger.debug('Cache not available');
-                }
-              }
-              
+
               // Re-initialize IaC components if enabled
               if (this.iacEnabled) {
                 this.stateStore = new ResourceStateStore();

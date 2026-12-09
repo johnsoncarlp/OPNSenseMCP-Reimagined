@@ -69,25 +69,6 @@ export class VlanResource extends IaCResource {
   getRequiredPermissions(): string[] {
     return ['interfaces:vlan:edit'];
   }
-
-  /**
-   * Helper method to get the VLAN interface name
-   */
-  getInterfaceName(): string {
-    const props = this._properties as VlanProperties;
-    return this._outputs.device || `${props.interface}_vlan${props.tag}`;
-  }
-
-  /**
-   * Helper method to check if this VLAN conflicts with another
-   */
-  conflictsWith(other: VlanResource): boolean {
-    const thisProps = this._properties as VlanProperties;
-    const otherProps = other._properties as VlanProperties;
-    
-    return thisProps.interface === otherProps.interface && 
-           thisProps.tag === otherProps.tag;
-  }
 }
 
 // Register the VLAN resource type
@@ -119,12 +100,3 @@ resourceRegistry.register({
     }
   ]
 });
-
-// Export for convenience
-export const createVlan = (
-  id: string,
-  name: string,
-  properties: VlanProperties
-): VlanResource => {
-  return new VlanResource(id, name, properties);
-};
