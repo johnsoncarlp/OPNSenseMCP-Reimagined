@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: write declarations
+- Every tool declares what it changes (`firewall`, `ssh`, `local` or `none`) in `src/tools/writes.ts`. Read-only mode, dry-run and `docs/TOOLS.md` use the `firewall` set, which is unchanged; the contract test requires a declaration for every tool instead of guessing from tool names (#27).
+- Unit tests for the IaC state store and macro storage.
+
 ### Changed: contributing rules
 - `CONTRIBUTING.md` now sets the workflow: an issue for every change, one problem per pull request, branch naming, Conventional Commits for commits and PR titles, squash merge, and private reporting for security issues (#2).
 - Issue forms for bug reports and feature requests (blank issues are off) and a pull request template with the checklist.
