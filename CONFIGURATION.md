@@ -62,12 +62,15 @@ secret unencrypted; the server logs a warning for it.
 
 Needed only for the `ssh_*` tools, and for changing port forwards before 26.1
 and the NAT mode before 26.1.11, which the API cannot do on those releases.
+SSH is on only when `OPNSENSE_SSH_HOST` and a key or password are set;
+otherwise the `ssh_*` tools are hidden. Nothing falls back to
+`OPNSENSE_HOST` or to a key in `~/.ssh`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `OPNSENSE_SSH_HOST` | | Firewall address; SSH is off when unset |
-| `OPNSENSE_SSH_USERNAME` | | Usually `root` |
-| `OPNSENSE_SSH_KEY_PATH` | | Private key (preferred) |
+| `OPNSENSE_SSH_HOST` | | Firewall address; required for SSH |
+| `OPNSENSE_SSH_USERNAME` | `root` | |
+| `OPNSENSE_SSH_KEY_PATH` | | Private key (preferred); `~/` is expanded. This or the password is required for SSH |
 | `OPNSENSE_SSH_PASSPHRASE` | | Passphrase for the key |
 | `OPNSENSE_SSH_PASSWORD` | | Password, if not using a key |
 | `OPNSENSE_SSH_PORT` | `22` | |
