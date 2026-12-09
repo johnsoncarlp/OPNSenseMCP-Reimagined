@@ -306,8 +306,14 @@ class OPNSenseMCPServer {
     client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
 
     this.vlanResource = new VlanResource(client);
+    // SSH settings come from the OPNSENSE_SSH_* environment only and
+    // `configure` does not change them, so one executor serves every client
+    // and every resource that uses SSH (NAT before 26.1).
+    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
+
     this.firewallRuleResource = new FirewallRuleResource(client);
-    this.natResource = new NATResource(client);
+    this.natResource = new NATResource(client, this.sshExecutor);
     this.keaDhcpResource = new KeaDhcpResource(client);
     this.statusResource = new StatusResource(client);
     this.gatewayResource = new GatewayResource(client);
@@ -326,11 +332,6 @@ class OPNSenseMCPServer {
     this.interfaceConfigResource = new InterfaceConfigResource(client);
     this.monitResource = new MonitResource(client);
     this.acmeResource = new AcmeClientResource(client);
-
-    // SSH settings come from the OPNSENSE_SSH_* environment only and
-    // `configure` does not change them, so one executor serves every client.
-    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
-    this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
 
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)
@@ -407,7 +408,7 @@ class OPNSenseMCPServer {
           inputSchema: {
             type: 'object',
             properties: {
-              host: { type: 'string', description: 'OPNsense hostname or IP' },
+              host: { type: 'string', description: 'OPNsense hostname or IP, optionally with port; https:// is assumed unless a URL is given' },
               apiKey: { type: 'string', description: 'API key' },
               apiSecret: { type: 'string', description: 'API secret' },
               verifySsl: { type: 'boolean', description: 'Verify SSL certificate', default: true }
@@ -3271,7 +3272,10 @@ class OPNSenseMCPServer {
           }
           
           try {
-            const config = { ...ConfigSchema.parse(args), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
+            // The schema asks for a hostname or IP; add https:// the way the
+            // environment path does, so a bare host is not rejected as a URL.
+            const configArgs = typeof args.host === 'string' ? { ...args, host: this.formatHostUrl(args.host) } : args;
+            const config = { ...ConfigSchema.parse(configArgs), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
             if (config.readOnly) {
               logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
             } else if (config.dryRun) {
@@ -5354,7 +5358,11 @@ class OPNSenseMCPServer {
           await this.ensureInitialized();
           
           try {
-            const result = await this.sshExecutor!.execute('configctl filter reload && pfctl -f /tmp/rules.debug');
+            // configctl filter reload regenerates the ruleset and loads it.
+            // No separate `pfctl -f /tmp/rules.debug`: that could load a
+            // stale file if the reload failed partway or ran asynchronously.
+            const result = await this.sshExecutor!.execute('configctl filter reload');
+            const output = [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
             
             return {
               content: [{
@@ -5362,8 +5370,8 @@ class OPNSenseMCPServer {
                 text: result.dryRun
                   ? `DRY RUN: nothing was sent to the firewall. Would have reloaded the firewall via SSH:\n${result.stdout}`
                   : result.success
-                    ? `✅ Firewall reloaded successfully via SSH`
-                    : `❌ Failed to reload firewall: ${result.stderr}`
+                    ? `✅ Firewall reloaded via SSH (configctl filter reload)${output ? `:\n${output}` : ''}`
+                    : `❌ Failed to reload firewall: ${output || `exit code ${result.exitCode}`}`
               }]
             };
           } catch (error: any) {
