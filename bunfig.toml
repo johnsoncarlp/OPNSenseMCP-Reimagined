@@ -1,0 +1,5 @@
+# Supply-chain hold: install only package versions published at least
+# 7 days ago (604800 s). For an urgent security fix, override once with
+# `bun install --minimum-release-age=0` and say so in the PR.
+[install]
+minimumReleaseAge = 604800
