@@ -7,6 +7,16 @@ import os from 'os';
 import path from 'path';
 import { MacroRecording, IMacroStorage } from './types.js';
 
+/**
+ * Macro ids are UUIDs (uuidv4) when the server creates them. Accept those and
+ * other plain slugs, never anything with a path separator or a dot.
+ */
+const MACRO_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+
+export function isValidMacroId(id: unknown): id is string {
+  return typeof id === 'string' && MACRO_ID.test(id) && id !== 'index';
+}
+
 export class MacroStorage implements IMacroStorage {
   private storagePath: string;
   
@@ -14,6 +24,19 @@ export class MacroStorage implements IMacroStorage {
     this.storagePath = storagePath || path.join(os.homedir(), '.opnsense-mcp', 'macros');
   }
   
+  /** The file for macro `id`, always directly inside the storage directory. */
+  private fileFor(id: unknown): string {
+    if (!isValidMacroId(id)) {
+      throw new Error(`Invalid macro id: ${JSON.stringify(id)}`);
+    }
+    const root = path.resolve(this.storagePath);
+    const file = path.resolve(root, `${id}.json`);
+    if (path.dirname(file) !== root) {
+      throw new Error(`Invalid macro id: ${JSON.stringify(id)}`);
+    }
+    return file;
+  }
+
   async ensureStorageExists(): Promise<void> {
     try {
       await fs.access(this.storagePath);
@@ -29,9 +52,9 @@ export class MacroStorage implements IMacroStorage {
   }
   
   async save(macro: MacroRecording): Promise<void> {
+    const filePath = this.fileFor(macro.id);
     await this.ensureStorageExists();
-    
-    const filePath = path.join(this.storagePath, `${macro.id}.json`);
+
     const data = JSON.stringify(macro, null, 2);
     
     await this.writePrivate(filePath, data);
@@ -41,8 +64,9 @@ export class MacroStorage implements IMacroStorage {
   }
   
   async load(id: string): Promise<MacroRecording | null> {
+    if (!isValidMacroId(id)) return null;
     try {
-      const filePath = path.join(this.storagePath, `${id}.json`);
+      const filePath = this.fileFor(id);
       const data = await fs.readFile(filePath, 'utf8');
       const macro = JSON.parse(data);
       
@@ -81,7 +105,7 @@ export class MacroStorage implements IMacroStorage {
   }
   
   async delete(id: string): Promise<void> {
-    const filePath = path.join(this.storagePath, `${id}.json`);
+    const filePath = this.fileFor(id);
     
     try {
       await fs.unlink(filePath);
