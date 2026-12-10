@@ -69,3 +69,47 @@ describe('ResourceStateStore', () => {
     expect(await fs.readdir(dir)).toEqual([]);
   });
 });
+
+describe('ResourceStateStore deployment names stay inside the state directory', () => {
+  // State dir is <tmp>/a/state; settings.json sits two levels up, as
+  // ~/.claude/settings.json does from ~/.opnsense-mcp/state.
+  let stateDir: string;
+  let outside: string;
+  beforeEach(async () => {
+    stateDir = path.join(dir, 'a', 'state');
+    await fs.mkdir(stateDir, { recursive: true });
+    outside = path.join(dir, 'settings.json');
+    await fs.writeFile(outside, '{"keep":true}');
+  });
+
+  const traversal = ['../../settings', '../settings', '/tmp/x', 'a/b', '..', '.hidden', '', 'x'.repeat(65)];
+
+  it.each(traversal)('createDeployment(%j) refuses to write outside the directory', async (name) => {
+    const store = new ResourceStateStore({ directory: stateDir });
+    await expect(store.createDeployment(name, name)).rejects.toThrow(/Invalid deployment name/);
+    expect(await fs.readFile(outside, 'utf8')).toBe('{"keep":true}');
+  });
+
+  it.each(traversal)('deleteDeployment(%j) refuses to delete outside the directory', async (name) => {
+    const store = new ResourceStateStore({ directory: stateDir });
+    await expect(store.deleteDeployment(name)).rejects.toThrow(/Invalid deployment name/);
+    expect(await fs.readFile(outside, 'utf8')).toBe('{"keep":true}');
+  });
+
+  it('loadDeployment of a traversal name reads nothing', async () => {
+    const store = new ResourceStateStore({ directory: stateDir });
+    expect(await store.loadDeployment('../../settings')).toBeNull();
+  });
+
+  it('updateDeploymentState with a traversal name (apply path) writes nothing outside', async () => {
+    const store = new ResourceStateStore({ directory: stateDir });
+    await expect(store.updateDeploymentState('../../settings', { resources: [] })).rejects.toThrow(/Invalid deployment name/);
+    expect(await fs.readFile(outside, 'utf8')).toBe('{"keep":true}');
+  });
+
+  it('accepts ordinary names', async () => {
+    const store = new ResourceStateStore({ directory: stateDir });
+    await store.createDeployment('lab-vlans_2026.1', 'lab-vlans_2026.1');
+    expect(await store.listDeployments()).toEqual(['lab-vlans_2026.1']);
+  });
+});

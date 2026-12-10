@@ -56,6 +56,17 @@ export interface StateStoreOptions {
   directory?: string;
 }
 
+/** Deployment names: letters, digits, ".", "_", "-"; no leading dot; at most 64. */
+const DEPLOYMENT_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/;
+
+/** True if `name` can be used as a deployment name (and state file name). */
+export function isValidDeploymentName(name: unknown): name is string {
+  return typeof name === 'string' && DEPLOYMENT_NAME.test(name);
+}
+
+export const DEPLOYMENT_NAME_RULE =
+  'Deployment names are 1-64 letters, digits, ".", "_" or "-", and do not start with a dot.';
+
 /**
  * Resource State Store - Manages persistent state for deployments
  */
@@ -74,6 +85,7 @@ export class ResourceStateStore {
    * Load deployment state from disk
    */
   async loadDeployment(deploymentId: string): Promise<DeploymentState | null> {
+    if (!isValidDeploymentName(deploymentId)) return null; // no such file can exist
     try {
       const filePath = this.getStateFilePath(deploymentId);
       const state = JSON.parse(await fs.readFile(filePath, 'utf-8')) as DeploymentState;
@@ -153,7 +165,15 @@ export class ResourceStateStore {
    * Get state file path
    */
   private getStateFilePath(deploymentId: string): string {
-    return path.join(this.options.directory, `${deploymentId}.json`);
+    if (!isValidDeploymentName(deploymentId)) {
+      throw new Error(`Invalid deployment name ${JSON.stringify(deploymentId)}. ${DEPLOYMENT_NAME_RULE}`);
+    }
+    const root = path.resolve(this.options.directory);
+    const file = path.resolve(root, `${deploymentId}.json`);
+    if (path.dirname(file) !== root) {
+      throw new Error(`Invalid deployment name ${JSON.stringify(deploymentId)}. ${DEPLOYMENT_NAME_RULE}`);
+    }
+    return file;
   }
 
   /**
