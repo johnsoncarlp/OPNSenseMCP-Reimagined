@@ -16,6 +16,7 @@ import {
   MacroPlaybackOptions
 } from './types.js';
 import { MacroStorage } from './storage.js';
+import { redactSecrets, containsRedacted } from './redact.js';
 import { MacroAnalyzer } from './analyzer.js';
 import { ToolGenerator } from './generator.js';
 import { OPNSenseAPIClient } from '../api/client.js';
@@ -117,8 +118,18 @@ export class MacroRecorder implements IMacroRecorder {
       return; // Silently ignore if not recording
     }
     
+    // Recordings are saved and shown to the model: redact secret fields. GET
+    // response bodies are not needed for playback and are dropped; other
+    // bodies keep their non-secret fields (e.g. a new uuid). Headers are dropped.
     const recordedCall: APICall = {
       ...call,
+      params: call.params === undefined ? undefined : redactSecrets(call.params),
+      payload: call.payload === undefined ? undefined : redactSecrets(call.payload),
+      response: call.response === undefined ? undefined : (
+        call.method === 'GET'
+          ? { status: call.response.status, data: undefined }
+          : { status: call.response.status, data: redactSecrets(call.response.data) }
+      ),
       id: randomUUID(),
       timestamp: Date.now()
     };
@@ -175,6 +186,13 @@ export class MacroRecorder implements IMacroRecorder {
           : processedCall;
         
         if (!finalCall) continue; // Skip if beforeCall returns null
+
+        // A secret was redacted when the macro was recorded and no parameter
+        // supplied it: sending the placeholder would overwrite the real value.
+        if (!options?.dryRun && containsRedacted(finalCall.payload)) {
+          throw new Error(`${finalCall.method} ${finalCall.path}: the recording does not keep secret values. ` +
+            'Edit the recording so those fields are {{parameters}} and pass the values, or make this change with the regular tool.');
+        }
         
         // Execute if not dry run
         if (!options?.dryRun) {

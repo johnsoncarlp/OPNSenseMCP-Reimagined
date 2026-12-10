@@ -18,8 +18,14 @@ export class MacroStorage implements IMacroStorage {
     try {
       await fs.access(this.storagePath);
     } catch {
-      await fs.mkdir(this.storagePath, { recursive: true });
+      await fs.mkdir(this.storagePath, { recursive: true, mode: 0o700 });
     }
+  }
+
+  /** Write a file readable by the owner only (also tightens an existing file). */
+  private async writePrivate(filePath: string, data: string): Promise<void> {
+    await fs.writeFile(filePath, data, { encoding: 'utf8', mode: 0o600 });
+    await fs.chmod(filePath, 0o600);
   }
   
   async save(macro: MacroRecording): Promise<void> {
@@ -28,7 +34,7 @@ export class MacroStorage implements IMacroStorage {
     const filePath = path.join(this.storagePath, `${macro.id}.json`);
     const data = JSON.stringify(macro, null, 2);
     
-    await fs.writeFile(filePath, data, 'utf8');
+    await this.writePrivate(filePath, data);
     
     // Also update the index
     await this.updateIndex(macro);
@@ -145,7 +151,7 @@ export class MacroStorage implements IMacroStorage {
       new Date(b.updated).getTime() - new Date(a.updated).getTime()
     );
     
-    await fs.writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+    await this.writePrivate(indexPath, JSON.stringify(index, null, 2));
   }
   
   private async removeFromIndex(id: string): Promise<void> {
@@ -157,7 +163,7 @@ export class MacroStorage implements IMacroStorage {
       
       index.macros = index.macros.filter((m: any) => m.id !== id);
       
-      await fs.writeFile(indexPath, JSON.stringify(index, null, 2), 'utf8');
+      await this.writePrivate(indexPath, JSON.stringify(index, null, 2));
     } catch {
       // No index to update
     }
