@@ -12,6 +12,7 @@ import { homedir } from 'os';
 import { join } from 'path';
 import { logger } from '../../utils/logger.js';
 import { EventEmitter } from 'events';
+import { isReadOnlyCommand } from './read-only-commands.js';
 
 export interface SSHConfig {
   host: string;
@@ -105,38 +106,6 @@ const COMMAND_WHITELIST = [
   'xmllint',
   '/usr/local/etc/rc.reload_all',
   '/usr/local/opnsense/scripts/'
-];
-
-// Command prefixes that are read-only even though their binary is
-// whitelisted above (e.g. `pfctl -s` shows state, but `pfctl -d`/`-e`/`-f`
-// disables/enables/reloads the firewall). Used to gate execute() when
-// OPNSENSE_DRY_RUN or OPNSENSE_READ_ONLY is set, so diagnostics keep
-// working while anything that could change router state is stopped.
-const READ_ONLY_COMMAND_PATTERNS: RegExp[] = [
-  /^(sudo\s+)?netstat\b/,
-  /^(sudo\s+)?ifconfig\b(?!.*\b(up|down|destroy|create)\b)/,
-  /^(sudo\s+)?route\s+(-n\s+)?(get|show)\b/,
-  /^(sudo\s+)?arp\s+-a\b/,
-  /^(sudo\s+)?ping\b/,
-  /^(sudo\s+)?traceroute\b/,
-  /^(sudo\s+)?showmount\b/,
-  /^(sudo\s+)?cat\b/,
-  /^(sudo\s+)?grep\b/,
-  /^(sudo\s+)?ls\b/,
-  /^(sudo\s+)?pwd\b/,
-  /^(sudo\s+)?whoami\b/,
-  /^(sudo\s+)?date\b/,
-  /^(sudo\s+)?uptime\b/,
-  /^(sudo\s+)?df\b/,
-  /^(sudo\s+)?du\b/,
-  /^(sudo\s+)?ps\b/,
-  /^(sudo\s+)?top\b/,
-  /^(sudo\s+)?sysctl\b(?!.*[-=]w\b)/,
-  /^(sudo\s+)?pfctl\s+-s\b/,
-  /^(sudo\s+)?service\s+\S+\s+status\b/,
-  // Only the --noout form: it validates and prints nothing. `xmllint --output`
-  // writes a file, so it must stay outside the read-only set.
-  /^(sudo\s+)?xmllint\s+--noout\b/,
 ];
 
 /** Appended to a timeout result: what was done, and what may still happen. */
@@ -603,11 +572,12 @@ export class SSHExecutor extends EventEmitter {
 
   /**
    * Check if a command is known to be read-only (safe to run even in
-   * dry-run/read-only mode). Conservative by design: anything not
-   * explicitly matched here is treated as a potential mutation.
+   * dry-run/read-only mode): one simple command, no shell metacharacters,
+   * and only flags and operands that show state (see read-only-commands.ts).
+   * Anything not explicitly recognized is treated as a potential mutation.
    */
   private isReadOnlyCommand(command: string): boolean {
-    return READ_ONLY_COMMAND_PATTERNS.some(pattern => pattern.test(command));
+    return isReadOnlyCommand(command);
   }
 
   // ===== HIGH-LEVEL OPNSENSE OPERATIONS =====
@@ -735,15 +705,18 @@ export class SSHExecutor extends EventEmitter {
    * Get system status via SSH
    */
   async getSystemStatus(): Promise<CommandResult> {
+    // No pipes: read-only mode accepts only single simple commands, so long
+    // outputs are cut to 20 lines here instead of with `| head -20`.
     const commands = [
       'uptime',
       'df -h',
-      'top -b -n 1 | head -20',
+      'top -b -n 1',
       'pfctl -s info',
-      'netstat -s | head -20'
+      'netstat -s'
     ];
     
     const batch = await this.executeBatch(commands);
+    const head20 = (text?: string) => (text || '').split('\n').slice(0, 20).join('\n');
     
     const sections = [
       '=== System Uptime ===',
@@ -751,11 +724,11 @@ export class SSHExecutor extends EventEmitter {
       '\n=== Disk Usage ===',
       batch.results[1]?.stdout || '',
       '\n=== Process Status ===',
-      batch.results[2]?.stdout || '',
+      head20(batch.results[2]?.stdout),
       '\n=== Firewall Status ===',
       batch.results[3]?.stdout || '',
       '\n=== Network Statistics ===',
-      batch.results[4]?.stdout || ''
+      head20(batch.results[4]?.stdout)
     ];
     
     return {

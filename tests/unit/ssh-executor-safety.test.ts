@@ -88,6 +88,142 @@ describe('SSHExecutor read-only mode', () => {
   });
 });
 
+describe('SSHExecutor read-only mode: commands that only look read-only', () => {
+  // Each starts with an allowed command but changes state: extra flags,
+  // a value assignment, or a second command through shell metacharacters.
+  const bypasses = [
+    'pfctl -s info -d',
+    'pfctl -s rules -F all',
+    'pfctl -sr -e',
+    'pfctl -t blocklist -T flush',
+    'sysctl net.inet.ip.forwarding=0',
+    'sysctl -f /tmp/x.conf',
+    'date 202601010000',
+    'arp -a -d',
+    'ifconfig igb0 mtu 1280',
+    'ifconfig igb0 inet 192.0.2.1/24',
+    'ifconfig igb0 up',
+    'netstat -s -z',
+    'ping -f 192.0.2.1',
+    'route get default; route flush',
+    'cat /dev/null; configctl filter reload',
+    'ls && rm /conf/config.xml',
+    'grep x $(pfctl -d)',
+    'grep x `pfctl -d`',
+    'cat /tmp/x > /conf/config.xml',
+    'cat /tmp/x | sh',
+    'cat x\npfctl -d',
+    'cat x\nrm /conf/config.xml',
+    "pfctl -s info '-d'",
+    'service unbound restart',
+    'xmllint --noout --output /conf/config.xml /tmp/x.xml',
+    // Loads the if_vxlan kernel module if it is missing (no -n).
+    'ifconfig vxlan0',
+    'ifconfig -n igb0 -m',
+    // Unbounded or flooding.
+    'ping 192.0.2.1',
+    'ping -c 100 192.0.2.1',
+    'ping -c 3 -i 0.001 192.0.2.1',
+    'ping -c 3 -s 65000 192.0.2.1',
+    'netstat -w 1',
+    'top',
+    'top -s 1 -d 1000',
+    'top -b -d 100',
+    'traceroute -m 255 192.0.2.1',
+    'cat /dev/zero',
+    'grep x /dev/random',
+    'cat',
+    // Globs and anchors.
+    'ls *',
+    'pfctl -s rules -a /*',
+    'pfctl -s rules -a ../x',
+    'cat /conf/config.xm?',
+    // xmllint without --nonet, or fetching a URL.
+    'xmllint --noout /tmp/x.xml',
+    'xmllint --noout --nonet http://192.0.2.1/x.xml',
+    'sudo pfctl -s info -d',
+  ];
+
+  it.each(bypasses)('blocks %s', async (command) => {
+    process.env.OPNSENSE_READ_ONLY = 'true';
+    const { SSHExecutor } = await import('../../src/resources/ssh/executor.js');
+    const executor = new SSHExecutor();
+
+    const result = await executor.execute(command);
+
+    expect(result.success).toBe(false);
+    expect(result.stderr).toMatch(/read-only mode/i);
+  });
+
+  it.each(bypasses)('simulates %s in dry-run mode instead of running it', async (command) => {
+    process.env.OPNSENSE_DRY_RUN = 'true';
+    const { SSHExecutor } = await import('../../src/resources/ssh/executor.js');
+    const executor = new SSHExecutor();
+
+    const result = await executor.execute(command);
+
+    expect(result.stdout).toMatch(/^DRY RUN/);
+  });
+
+  const reads = [
+    'pfctl -s info',
+    'pfctl -sr',
+    'pfctl -s rules -v',
+    'pfctl -vvs states',
+    'pfctl -t blocklist -T show',
+    'sysctl -n net.inet.ip.forwarding',
+    'sysctl -a',
+    'date',
+    'date -u +%s',
+    'arp -an',
+    'arp -a -n',
+    'ifconfig',
+    'ifconfig -n igb0',
+    'ifconfig -nv igb0',
+    'ifconfig -l',
+    'ifconfig -a',
+    'route -n get default',
+    'route get 192.0.2.1',
+    'netstat -rn',
+    'netstat -s',
+    'ping -c 3 192.0.2.1',
+    'traceroute -i igb0 -m 5 192.0.2.1',
+    'cat /conf/config.xml',
+    "grep 'inet ' /tmp/x",
+    'service unbound status',
+    'xmllint --noout --nonet /tmp/config_nat_123.xml',
+    'sudo pfctl -s info',
+    'top -b -n 1',
+    'top -b -d 2 -s 1 20',
+    'pfctl -s rules -a openvpn/sub',
+    'route -n get ::1',
+    'ping -c 10 -i 1 -s 1472 192.0.2.1',
+    'cat /tmp/x',
+  ];
+
+  it.each(reads)('still runs %s', async (command) => {
+    process.env.OPNSENSE_READ_ONLY = 'true';
+    const { SSHExecutor } = await import('../../src/resources/ssh/executor.js');
+    const executor = new SSHExecutor();
+
+    const result = await executor.execute(command);
+
+    expect(result.success).toBe(true);
+    expect(result.stdout).toBe('ok');
+  });
+
+  it('keeps ssh_system_status working in read-only mode (no pipes)', async () => {
+    process.env.OPNSENSE_READ_ONLY = 'true';
+    const { SSHExecutor } = await import('../../src/resources/ssh/executor.js');
+    const executor = new SSHExecutor();
+
+    const result = await executor.getSystemStatus();
+
+    expect(result.success).toBe(true);
+    expect(result.stderr).not.toMatch(/read-only mode/i);
+  });
+});
+
 describe('SSHExecutor dry-run mode', () => {
   it('simulates a mutating command instead of running it', async () => {
     process.env.OPNSENSE_DRY_RUN = 'true';
@@ -126,12 +262,12 @@ describe('SSHExecutor xmllint whitelisting (issue #96)', () => {
     expect(result.stderr).not.toMatch(/not in whitelist/i);
   });
 
-  it('treats xmllint --noout as read-only, so it survives read-only mode', async () => {
+  it('treats xmllint --noout --nonet as read-only, so it survives read-only mode', async () => {
     process.env.OPNSENSE_READ_ONLY = 'true';
     const { SSHExecutor } = await import('../../src/resources/ssh/executor.js');
     const executor = new SSHExecutor();
 
-    const result = await executor.execute('xmllint --noout /tmp/config_nat_123.xml');
+    const result = await executor.execute('xmllint --noout --nonet /tmp/config_nat_123.xml');
 
     expect(result.success).toBe(true);
     expect(result.stderr).not.toMatch(/read-only mode/i);

@@ -10,7 +10,7 @@
  *   OPNSENSE_READ_ONLY=true, simulated when OPNSENSE_DRY_RUN=true.
  * - `ssh`: runs shell commands over SSH that may change the firewall. Listed
  *   in read-only mode; SSHExecutor checks each command instead
- *   (READ_ONLY_COMMAND_PATTERNS in src/resources/ssh/executor.ts).
+ *   (src/resources/ssh/read-only-commands.ts).
  * - `local`: changes only this server's own state (connection settings,
  *   backups, macros, plans and other files on this machine) or starts
  *   temporary diagnostic jobs on the firewall (packet captures). Not hidden
