@@ -185,7 +185,7 @@ export const sshTools: ToolEntry[] = [
         properties: {
           backupName: {
             type: 'string',
-            description: 'Optional backup filename'
+            description: 'Optional file name in /conf/backup, ending in .xml (letters, digits, ".", "_", "-")'
           }
         }
       }
@@ -225,7 +225,7 @@ export const sshTools: ToolEntry[] = [
         properties: {
           backupPath: {
             type: 'string',
-            description: 'Path to backup file to restore'
+            description: 'Backup to restore: a .xml file directly in /conf/backup, as a file name or full path'
           }
         },
         required: ['backupPath']
@@ -302,11 +302,11 @@ export const sshTools: ToolEntry[] = [
         properties: {
           sourceInterface: {
             type: 'string',
-            description: 'Source interface name'
+            description: 'Source interface name (OS name, e.g. igb0 or vlan0.10)'
           },
           targetIP: {
             type: 'string',
-            description: 'Target IP to test connectivity to'
+            description: 'Target IPv4 address to test connectivity to'
           }
         },
         required: ['sourceInterface', 'targetIP']
