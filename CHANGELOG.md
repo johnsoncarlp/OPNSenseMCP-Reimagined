@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.1.0]
+## [1.1.0] - 2026-12-09
 
 Fixes from a full code review of 1.0.0, plus dependency updates. A minor release rather than a patch, because a few behaviours change: see "Upgrade notes".
 
@@ -17,6 +17,11 @@ Fixes from a full code review of 1.0.0, plus dependency updates. A minor release
 - **Yes/no arguments are checked.** On the firewall-rule tools, `"false"` and `"0"` now mean no, and a value that is neither yes nor no is rejected instead of counted as yes (#12).
 - **IaC plans apply once, against recorded state.** Plan again after an apply (#9, #95). Deployments applied with 1.0.0 recorded no state, so destroying them deletes nothing: remove what they created by hand.
 - **A fatal error stops the server.** After an uncaught exception the server exits; reconnect it from the MCP client (#28).
+- **SSH checks the host key.** Set `OPNSENSE_SSH_HOST_KEY`, or have the firewall in known_hosts; an unknown key is refused. If known_hosts lists the host, any other key is refused, even with `OPNSENSE_SSH_INSECURE_ACCEPT_ANY_HOSTKEY=true`.
+- **HTTP transports need a token off loopback.** Set `MCP_AUTH_TOKEN` to listen on a non-loopback address (including the Docker image), and `MCP_CORS_ORIGIN` for browser clients; CORS is off by default.
+- **`download_packet_capture` takes `fileName`, not `path`.** Captures are saved in `CAPTURE_PATH`.
+- **SSH read-only commands are stricter.** In read-only and dry-run mode, `ifconfig <interface>` needs `-n`, `ping` needs `-c` (1-10), `top` needs `-b`, and `xmllint` needs `--noout --nonet`.
+- **Macros recorded with 1.0.0 may hold secrets** in files other local users can read: delete them from `~/.opnsense-mcp/macros` (or `MACRO_STORAGE_PATH`), or `chmod 600` the files and `chmod 700` the directory.
 
 ### Added
 - `OPNSENSE_CA_PATH` names a PEM file with the CA (or the self-signed certificate) of the firewall's web GUI, so a firewall without a public certificate can be verified instead of turning verification off. The README, `.env.example` and `docker-compose.sse.yml` use it; `OPNSENSE_VERIFY_SSL=false` is no longer in any example (#15).
@@ -63,6 +68,19 @@ Fixes from a full code review of 1.0.0, plus dependency updates. A minor release
 - `macro_play` encodes parameter values it puts into an API path, so a value containing `/` or `?` stays one path segment, and refuses `.` and `..` there (#97).
 - An HTTP redirect from the firewall now says where it points and to set that URL as the host, instead of a bare "API error: 301" (#99).
 - The safety-modes doc names `src/tools/writes.ts` as the list of write tools (#100).
+
+### Security
+Fixes for the advisories published with this release.
+
+- SSH read-only and dry-run modes: stricter command checks. A command now counts as read-only only if it is one simple command with no shell metacharacters, and every flag and operand is on a per-command allowlist. Commands that read, such as `ifconfig <interface>` (now with `-n`), `ping` (now with `-c` 1-10), `top` (now with `-b`) and `xmllint` (now with `--nonet`), must be written in a form that only reads and ends on its own. `ssh_system_status` no longer uses pipes, so it keeps working in read-only mode.
+- `ssh_test_vlan_connectivity`, `ssh_backup_config` and `ssh_restore_config`: arguments are validated and quoted. The interface must be an interface name and the target an IPv4 address; backup names must be `.xml` file names, and restores only read `.xml` files directly in `/conf/backup`.
+- SSH: the firewall's host key is verified before any credential is sent. It must match `OPNSENSE_SSH_HOST_KEY` (new) or the host's entry in known_hosts (`OPNSENSE_SSH_KNOWN_HOSTS`, default `~/.ssh/known_hosts`). An unknown key is refused unless `OPNSENSE_SSH_INSECURE_ACCEPT_ANY_HOSTKEY=true`; the error shows the fingerprint to pin. Setups that connected to an unknown key before need one of these (see `CONFIGURATION.md`).
+- HTTP transports (`sse`, `streamable-http`): no CORS header unless the origin is listed in `MCP_CORS_ORIGIN` (default is now none, was `*`); requests from unlisted browser origins and, without a token, with a non-loopback `Host` header are refused. New `MCP_AUTH_TOKEN` (bearer token) is required to listen on a non-loopback address, including the Docker image; new `MCP_ALLOWED_HOSTS`. See `CONFIGURATION.md`.
+- API requests: paths with dot segments, encoded or back slashes and similar are refused before they are sent, and firewall-rule and HAProxy tools accept only UUIDs as ids.
+- Macro recordings: fields whose names suggest a secret (password, key, token, certificate and private key, PSK, seed, content and similar) are stored as `[REDACTED]` in requests and responses, response bodies of reads and response headers are not stored, and macro files are written readable by the owner only. Replaying a call with a redacted field is refused unless the recording is edited to take the value as a `{{parameter}}`.
+- IaC tools: deployment names are validated (1-64 letters, digits, `.`, `_`, `-`; no leading dot), and deployment state files are only read, written or deleted inside the state directory.
+- Macro tools: macro ids are validated (UUIDs or plain slugs), and macro files are only read, written or deleted inside the macro directory.
+- `download_packet_capture` saves only into the captures directory (`CAPTURE_PATH`, default `~/.opnsense-mcp/captures`), never replaces an existing file, and writes it readable by the owner only. Its `path` argument is replaced by `fileName`, a plain file name; a call that still passes `path` is refused with a message saying so.
 
 ### Security: dependencies
 - Updated `follow-redirects`, `zod`, `@modelcontextprotocol/sdk` and the SDK's transitive dependencies to releases with published advisories fixed (in range; `bun audit --prod` is clean) (#14).
