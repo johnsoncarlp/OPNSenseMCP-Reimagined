@@ -77,6 +77,38 @@ otherwise the `ssh_*` tools are hidden. Nothing falls back to
 | `OPNSENSE_SSH_TIMEOUT` | `30000` | Command timeout (ms) |
 | `OPNSENSE_SSH_READY_TIMEOUT` | `20000` | Connection timeout (ms) |
 | `OPNSENSE_SSH_KEEPALIVE` | `10000` | Keepalive interval (ms) |
+| `OPNSENSE_SSH_HOST_KEY` | | The firewall's host key fingerprint, `SHA256:...` as `ssh-keygen -lf` prints it (several: comma-separated). When set, only a matching key is accepted |
+| `OPNSENSE_SSH_KNOWN_HOSTS` | `~/.ssh/known_hosts` | known_hosts file used when no fingerprint is pinned |
+| `OPNSENSE_SSH_INSECURE_ACCEPT_ANY_HOSTKEY` | `false` | `true` accepts an unverified host key, with a warning, when no fingerprint is pinned and known_hosts has no entry for the host. Not recommended |
+
+### Host key
+
+The server checks the firewall's SSH host key before it sends any credential:
+
+1. If `OPNSENSE_SSH_HOST_KEY` is set, the key must match it.
+2. Otherwise the key must match the host's entry in known_hosts (plain or
+   hashed entries, `[host]:port` for a port other than 22). If known_hosts
+   lists the host, any other key is refused, also one of another type, and
+   also with the opt-out below.
+3. A key that nothing vouches for is refused, unless
+   `OPNSENSE_SSH_INSECURE_ACCEPT_ANY_HOSTKEY=true` and known_hosts has no
+   entry for the host.
+
+Which key the firewall presents depends on the algorithms offered. Like
+OpenSSH, the server offers Ed25519 first, then ECDSA, then RSA (rsa-sha2-512
+and rsa-sha2-256; SHA-1 `ssh-rsa` signatures are not offered). When known_hosts
+lists the host, its key types are offered first, so the key there is the one
+presented. A pinned fingerprint is therefore normally the Ed25519 key's:
+
+```bash
+ssh-keyscan -t ed25519 <firewall> | ssh-keygen -lf -
+```
+
+Compare that with the firewall's own copy on its console
+(`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) before pinning it; the
+error message also shows the fingerprint the firewall presented. If you have
+already connected with `ssh` from this machine, known_hosts usually holds the
+key and nothing needs to change.
 
 ## Local files
 

@@ -14,6 +14,7 @@ import { isIP } from 'net';
 import { logger } from '../../utils/logger.js';
 import { EventEmitter } from 'events';
 import { isReadOnlyCommand } from './read-only-commands.js';
+import { parsePins, verifyHostKey, hostKeyAlgorithmsFor } from './host-key.js';
 
 export interface SSHConfig {
   host: string;
@@ -27,6 +28,12 @@ export interface SSHConfig {
   keepaliveInterval?: number;
   readyTimeout?: number;
   algorithms?: any; // SSH2 algorithm configuration
+  /** Pinned host key fingerprint(s), `SHA256:...`, comma-separated. */
+  hostKey?: string;
+  /** known_hosts file consulted when no fingerprint is pinned. */
+  knownHostsPath?: string;
+  /** Accept a host key nothing vouches for (insecure; warns). */
+  acceptAnyHostKey?: boolean;
 }
 
 /**
@@ -193,10 +200,14 @@ export class SSHExecutor extends EventEmitter {
       timeout: parseInt(process.env.OPNSENSE_SSH_TIMEOUT || '30000'),
       keepaliveInterval: parseInt(process.env.OPNSENSE_SSH_KEEPALIVE || '10000'),
       readyTimeout: parseInt(process.env.OPNSENSE_SSH_READY_TIMEOUT || '20000'),
+      hostKey: process.env.OPNSENSE_SSH_HOST_KEY,
+      knownHostsPath: expandHome(process.env.OPNSENSE_SSH_KNOWN_HOSTS) || join(homedir(), '.ssh', 'known_hosts'),
+      acceptAnyHostKey: process.env.OPNSENSE_SSH_INSECURE_ACCEPT_ANY_HOSTKEY === 'true',
       algorithms: {
-        kex: ['ecdh-sha2-nistp256', 'ecdh-sha2-nistp384', 'ecdh-sha2-nistp521', 'diffie-hellman-group-exchange-sha256'],
+        kex: ['curve25519-sha256', 'curve25519-sha256@libssh.org', 'ecdh-sha2-nistp256', 'ecdh-sha2-nistp384', 'ecdh-sha2-nistp521', 'diffie-hellman-group-exchange-sha256'],
         cipher: ['aes128-gcm', 'aes128-gcm@openssh.com', 'aes256-gcm', 'aes256-gcm@openssh.com'],
-        serverHostKey: ['ssh-rsa', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521'],
+        // Replaced per connection by hostKeyAlgorithmsFor() (known types first).
+        serverHostKey: hostKeyAlgorithmsFor(undefined, '', 22),
         hmac: ['hmac-sha2-256', 'hmac-sha2-512', 'hmac-sha1']
       }
     };
@@ -228,8 +239,11 @@ export class SSHExecutor extends EventEmitter {
     // The body awaits the key file and catches its own errors (reject).
     // eslint-disable-next-line no-async-promise-executor
     return new Promise(async (resolve, reject) => {
+      // This attempt's client. Events of an earlier, failed client can still
+      // arrive (its 'close' after this one started); they must not touch it.
+      const client = new Client();
       try {
-        this.client = new Client();
+        this.client = client;
         
         // Load private key if configured
         let privateKey: Buffer | undefined;
@@ -241,6 +255,30 @@ export class SSHExecutor extends EventEmitter {
           }
         }
 
+        // Host key policy: pinned fingerprint, else known_hosts, else refuse
+        // unless the operator opted out. Checked before authentication.
+        let knownHosts: string | undefined;
+        if (!this.config.hostKey && this.config.knownHostsPath) {
+          knownHosts = await fs.readFile(this.config.knownHostsPath, 'utf8').catch(() => undefined);
+        }
+        let hostKeyError: Error | null = null;
+        const verifyHost = (key: Buffer): boolean => {
+          const decision = verifyHostKey(key, {
+            host: this.config.host,
+            port: this.config.port ?? 22,
+            pins: parsePins(this.config.hostKey),
+            knownHosts,
+            acceptAny: this.config.acceptAnyHostKey === true,
+          });
+          if (!decision.ok) {
+            hostKeyError = new Error(decision.message);
+            logger.error(`[SSH] ${decision.message}`);
+          } else if (decision.message) {
+            logger.warn(`[SSH] ${decision.message}`);
+          }
+          return decision.ok;
+        };
+
         const connectConfig: ConnectConfig = {
           host: this.config.host,
           port: this.config.port,
@@ -251,42 +289,49 @@ export class SSHExecutor extends EventEmitter {
           timeout: this.config.timeout,
           keepaliveInterval: this.config.keepaliveInterval,
           readyTimeout: this.config.readyTimeout,
-          algorithms: this.config.algorithms,
-          // Accept any host key on first connect (like ssh -o StrictHostKeyChecking=no)
-          hostVerifier: () => true
+          algorithms: {
+            ...this.config.algorithms,
+            serverHostKey: this.config.hostKey
+              ? this.config.algorithms?.serverHostKey
+              : hostKeyAlgorithmsFor(knownHosts, this.config.host, this.config.port ?? 22),
+          },
+          hostVerifier: verifyHost
         };
 
         // Set up event handlers
-        this.client.on('ready', () => {
+        client.on('ready', () => {
+          if (this.client !== client) { client.end(); return; }
           this.isConnected = true;
           this.emit('connected');
           logger.info(`[SSH] Connected to ${this.config.host}:${this.config.port}`);
           resolve();
         });
 
-        this.client.on('error', (err: Error) => {
+        client.on('error', (err: Error) => {
           try {
             logger.error('[SSH] Connection error:', err);
-            this.emit('error', err);
-            if (!this.isConnected) {
-              reject(err);
-            } else {
-              this.handleDisconnect();
-            }
+            // Without a listener, emit('error') throws and hides the real cause.
+            if (this.listenerCount('error') > 0) this.emit('error', err);
+            // Rejecting a settled promise is a no-op, so this only reports a
+            // failure of this attempt's handshake.
+            reject(hostKeyError ?? err);
+            if (this.client === client) this.handleDisconnect();
           } catch (handlerErr) {
             logger.error('[SSH] Error in connection error handler:', handlerErr);
             reject(handlerErr);
           }
         });
 
-        this.client.on('end', () => {
+        client.on('end', () => {
           logger.info('[SSH] Connection ended');
-          this.handleDisconnect();
+          if (this.client === client) this.handleDisconnect();
         });
 
-        this.client.on('close', () => {
+        client.on('close', () => {
           logger.info('[SSH] Connection closed');
-          this.handleDisconnect();
+          if (this.client === client) this.handleDisconnect();
+          // Closed before 'ready' without an error event: fail this attempt.
+          reject(hostKeyError ?? new Error('SSH connection closed before it was ready'));
         });
 
         // Connect
@@ -294,10 +339,11 @@ export class SSHExecutor extends EventEmitter {
           logger.debug(`[SSH] Connecting to ${this.config.host}:${this.config.port} as ${this.config.username}`);
         }
         
-        this.client.connect(connectConfig);
+        client.connect(connectConfig);
         
       } catch (err) {
         logger.error('[SSH] Failed to initiate connection:', err);
+        if (this.client === client) this.client = null;
         reject(err);
       }
     });
