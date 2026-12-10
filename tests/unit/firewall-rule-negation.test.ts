@@ -73,9 +73,9 @@ describe('update(): sends only the changed fields', () => {
       destination_not: '0',
       audit: '',   // returned by getRule since 26.x; setRule answers HTTP 500 if it is sent back
     });
-    await new FirewallRuleResource(client as any).update('rule-uuid', { destination_not: '1' });
+    await new FirewallRuleResource(client as any).update('0b5c6f2e-1d1a-4c3e-9f00-0000000000a1', { destination_not: '1' });
 
-    const set = client.post.mock.calls.find(([p]) => p === '/firewall/filter/setRule/rule-uuid')!;
+    const set = client.post.mock.calls.find(([p]) => p === '/firewall/filter/setRule/0b5c6f2e-1d1a-4c3e-9f00-0000000000a1')!;
     expect(set[1]).toEqual({ rule: { destination_not: '1' } });
   });
 });

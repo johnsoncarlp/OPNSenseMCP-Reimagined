@@ -4,6 +4,16 @@
 
 import { OPNSenseAPIClient, OPNSenseAPIError, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Refuse anything but a UUID before it is put into an API path. */
+function requireUuid(uuid: string): void {
+  if (typeof uuid !== 'string' || !UUID_RE.test(uuid)) {
+    throw new HAProxyError(`Not a UUID: ${JSON.stringify(uuid)}`, HAProxyErrorCode.MISSING_REQUIRED_FIELD, { field: 'uuid' });
+  }
+}
+
+
 // ==================== Custom Error Types ====================
 
 /**
@@ -450,6 +460,7 @@ export class HAProxyResource {
   }
 
   async getBackend(uuid: string): Promise<HAProxyBackend | null> {
+    requireUuid(uuid);
     try {
       const response = await this.client.get(`/haproxy/settings/getBackend/${uuid}`);
       if (!response.backend) {
@@ -489,6 +500,7 @@ export class HAProxyResource {
   }
 
   async updateBackend(uuid: string, updates: Partial<HAProxyBackend>): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const payload = this.buildBackendPayload(updates as HAProxyBackend);
       const response = await this.client.post(`/haproxy/settings/setBackend/${uuid}`, payload);
@@ -505,6 +517,7 @@ export class HAProxyResource {
   }
 
   async deleteBackend(uuid: string): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const response = await this.client.post(`/haproxy/settings/delBackend/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {
@@ -593,6 +606,7 @@ export class HAProxyResource {
   }
 
   async updateServer(uuid: string, updates: Partial<HAProxyServer>): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const payload = this.buildServerPayload(updates as HAProxyServer);
       const response = await this.client.post(`/haproxy/settings/setServer/${uuid}`, payload);
@@ -609,6 +623,7 @@ export class HAProxyResource {
   }
 
   async deleteServer(uuid: string): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const response = await this.client.post(`/haproxy/settings/delServer/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {
@@ -640,6 +655,7 @@ export class HAProxyResource {
   }
 
   async getFrontend(uuid: string): Promise<HAProxyFrontend | null> {
+    requireUuid(uuid);
     try {
       const response = await this.client.get(`/haproxy/settings/getFrontend/${uuid}`);
       if (!response.frontend) {
@@ -687,6 +703,7 @@ export class HAProxyResource {
   }
 
   async updateFrontend(uuid: string, updates: Partial<HAProxyFrontend>): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const payload = this.buildFrontendPayload(updates as HAProxyFrontend);
       const response = await this.client.post(`/haproxy/settings/setFrontend/${uuid}`, payload);
@@ -703,6 +720,7 @@ export class HAProxyResource {
   }
 
   async deleteFrontend(uuid: string): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const response = await this.client.post(`/haproxy/settings/delFrontend/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {
@@ -790,6 +808,7 @@ export class HAProxyResource {
   }
 
   async updateACL(uuid: string, updates: Partial<HAProxyACL>): Promise<boolean> {
+    requireUuid(uuid);
     // Validate expression type if provided
     if (updates.expression && !validateACLExpression(updates.expression)) {
       throw new HAProxyError(
@@ -840,6 +859,7 @@ export class HAProxyResource {
   }
 
   async deleteACL(uuid: string): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const response = await this.client.post(`/haproxy/settings/delAcl/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {
@@ -946,6 +966,7 @@ export class HAProxyResource {
   }
 
   async updateAction(uuid: string, updates: Partial<HAProxyAction>): Promise<boolean> {
+    requireUuid(uuid);
     // Validate action type if provided
     if (updates.type && !validateActionType(updates.type)) {
       throw new HAProxyError(
@@ -998,6 +1019,7 @@ export class HAProxyResource {
   }
 
   async deleteAction(uuid: string): Promise<boolean> {
+    requireUuid(uuid);
     try {
       const response = await this.client.post(`/haproxy/settings/delAction/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {

@@ -269,6 +269,26 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * Refuse a path the HTTP layer would rewrite into another endpoint: dot
+   * segments (`..` is collapsed by URL parsing, so `/a/b/../../x` reaches
+   * `/x`), their percent-encoded forms, encoded or back slashes, fragments,
+   * whitespace and control characters. Every request checks this first, so
+   * an id argument can never reach a different endpoint than the one its
+   * tool calls, and the safety-mode checks always see the real endpoint.
+   */
+  static assertSafePath(path: string): void {
+    const pathPart = String(path).split('?')[0];
+    const bad =
+      /[\\#\s]/.test(pathPart) ||
+      [...pathPart].some(ch => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f) ||
+      /%(2e|2f|5c|00)/i.test(pathPart) ||
+      pathPart.split('/').some(seg => seg === '.' || seg === '..');
+    if (bad) {
+      throw new OPNSenseAPIError(`Refused API path ${JSON.stringify(path)}: it contains a dot segment, an encoded or back slash, or other characters not allowed in an endpoint path.`, 400);
+    }
+  }
+
+  /**
    * Whether a POST is a read in disguise. OPNsense serves its list/search
    * endpoints as POST (the bootgrid body carries paging, sort and the search
    * phrase), e.g. `firewall/filter/searchRule`, `kea/leases4/search`,
@@ -380,6 +400,7 @@ export class OPNSenseAPIClient {
    * GET request - NO Content-Type header for OPNsense compatibility
    */
   async get<T = any>(path: string): Promise<T> {
+    OPNSenseAPIClient.assertSafePath(path);
     const startTime = Date.now();
     const response = await this.axios.get(path, {
       headers: {
@@ -425,6 +446,7 @@ export class OPNSenseAPIClient {
    * POST request - WITH Content-Type header
    */
   async post<T = any>(path: string, data: any = {}): Promise<T> {
+    OPNSenseAPIClient.assertSafePath(path);
     const guarded = OPNSenseAPIClient.isReadOnlyPost(path)
       ? undefined
       : this.guardMutation('POST', path, data);
@@ -475,6 +497,7 @@ export class OPNSenseAPIClient {
    * PUT request - WITH Content-Type header
    */
   async put<T = any>(path: string, data: any = {}): Promise<T> {
+    OPNSenseAPIClient.assertSafePath(path);
     const guarded = this.guardMutation('PUT', path, data);
     if (guarded) return guarded as unknown as T;
 
@@ -513,6 +536,7 @@ export class OPNSenseAPIClient {
    * DELETE request
    */
   async delete<T = any>(path: string): Promise<T> {
+    OPNSenseAPIClient.assertSafePath(path);
     const guarded = this.guardMutation('DELETE', path);
     if (guarded) return guarded as unknown as T;
 
@@ -623,6 +647,7 @@ export class OPNSenseAPIClient {
    * OPNSenseAPIError, as get() does, instead of being returned as the file.
    */
   async getBinary(path: string): Promise<Buffer> {
+    OPNSenseAPIClient.assertSafePath(path);
     const response = await this.axios.get(path, { responseType: 'arraybuffer', headers: { Accept: '*/*' } });
     const data = Buffer.from(response.data ?? []);
     if (response.status < 200 || response.status >= 300) {
