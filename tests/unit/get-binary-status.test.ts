@@ -48,24 +48,32 @@ describe('OPNSenseAPIClient.getBinary', () => {
 });
 
 describe('PacketCaptureResource.download', () => {
+  // Captures are saved by file name in CAPTURE_PATH; point it at the temp dir.
+  const ORIGINAL_CAPTURE_PATH = process.env.CAPTURE_PATH;
+  beforeEach(() => { process.env.CAPTURE_PATH = dir; });
+  afterEach(() => {
+    if (ORIGINAL_CAPTURE_PATH === undefined) delete process.env.CAPTURE_PATH;
+    else process.env.CAPTURE_PATH = ORIGINAL_CAPTURE_PATH;
+  });
+
   it('writes nothing when the capture is gone (404)', async () => {
     mockAxiosInstance.get.mockResolvedValue(answer(404, JSON.stringify({ message: 'job not found' })) as never);
     const dest = path.join(dir, 'capture.zip');
-    await expect(new PacketCaptureResource(client).download(JOB, dest)).rejects.toThrow(/404/);
+    await expect(new PacketCaptureResource(client).download(JOB, 'capture.zip')).rejects.toThrow(/404/);
     expect(fs.existsSync(dest)).toBe(false);
   });
 
   it('refuses a 200 answer that is not a zip', async () => {
     mockAxiosInstance.get.mockResolvedValue(answer(200, '{"status":"failed"}') as never);
     const dest = path.join(dir, 'capture.zip');
-    await expect(new PacketCaptureResource(client).download(JOB, dest)).rejects.toThrow(/not return a zip/);
+    await expect(new PacketCaptureResource(client).download(JOB, 'capture.zip')).rejects.toThrow(/not return a zip/);
     expect(fs.existsSync(dest)).toBe(false);
   });
 
   it('saves a zip', async () => {
     mockAxiosInstance.get.mockResolvedValue(answer(200, 'PK\x03\x04data') as never);
     const dest = path.join(dir, 'capture.zip');
-    expect(await new PacketCaptureResource(client).download(JOB, dest)).toBe(dest);
+    expect(await new PacketCaptureResource(client).download(JOB, 'capture.zip')).toBe(dest);
     expect(fs.readFileSync(dest).subarray(0, 2).toString()).toBe('PK');
   });
 });
