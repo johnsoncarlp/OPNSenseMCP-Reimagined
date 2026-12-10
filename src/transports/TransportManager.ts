@@ -68,7 +68,10 @@ export class TransportManager {
       options.host = process.env.MCP_SSE_HOST;
     }
 
-    options.corsOrigin = process.env.MCP_CORS_ORIGIN || "*";
+    // No browser origin is allowed unless the operator names one.
+    options.corsOrigin = process.env.MCP_CORS_ORIGIN || "";
+    options.authToken = process.env.MCP_AUTH_TOKEN || undefined;
+    options.allowedHosts = process.env.MCP_ALLOWED_HOSTS || "";
 
     return options;
   }

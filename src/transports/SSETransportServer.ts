@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 import { createServer, Server, IncomingMessage, ServerResponse } from "http";
+import { createHash, timingSafeEqual } from "crypto";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -30,7 +31,9 @@ export class SSETransportServer {
   private server: Server | null = null;
   private port: number;
   private host: string;
-  private corsOrigin: string;
+  private allowedOrigins: Set<string>;
+  private allowedHosts: Set<string>;
+  private authToken: string | undefined;
   private connections: Map<string, SSEConnection> = new Map();
   private streamableTransports: Map<string, StreamableHTTPServerTransport> =
     new Map();
@@ -40,34 +43,126 @@ export class SSETransportServer {
 
   constructor(options: TransportOptions = {}) {
     this.port = options.port || 3000;
-    // Loopback unless asked otherwise: these transports have no authentication.
+    // Loopback unless asked otherwise; anything else needs MCP_AUTH_TOKEN.
     this.host = options.host || "127.0.0.1";
-    this.corsOrigin = options.corsOrigin || "*";
+    this.authToken = options.authToken || undefined;
+    this.allowedOrigins = new Set(
+      (options.corsOrigin || "")
+        .split(",")
+        .map((o) => o.trim().replace(/\/+$/, "").toLowerCase())
+        .filter(Boolean),
+    );
+    // Host header values a browser sends for this server on loopback. Any
+    // other name (e.g. one an attacker re-points at 127.0.0.1) is refused
+    // unless the operator lists it in MCP_ALLOWED_HOSTS.
+    const p = this.port;
+    this.allowedHosts = new Set(
+      [`127.0.0.1:${p}`, `localhost:${p}`, `[::1]:${p}`, `${this.host}:${p}`]
+        .concat((options.allowedHosts || "").split(","))
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean),
+    );
+  }
+
+  /** Loopback listen addresses: the only ones allowed without MCP_AUTH_TOKEN. */
+  static isLoopback(host: string): boolean {
+    return /^(127\.\d+\.\d+\.\d+|::1|\[::1\]|localhost)$/i.test(host);
+  }
+
+  /** Refuse unsafe combinations before listening. */
+  private checkStartupConfig(): void {
+    if (this.authToken) return;
+    if (!SSETransportServer.isLoopback(this.host)) {
+      throw new Error(
+        `Refusing to listen on ${this.host} without authentication. ` +
+          "Set MCP_AUTH_TOKEN to a long random string (clients then send " +
+          "\"Authorization: Bearer <token>\"), or listen on 127.0.0.1.",
+      );
+    }
+    if (this.allowedOrigins.has("*")) {
+      throw new Error(
+        "MCP_CORS_ORIGIN=* lets any web page call this server. Set " +
+          "MCP_AUTH_TOKEN as well, or list the origins that need access.",
+      );
+    }
+  }
+
+  private tokenMatches(header: string | undefined): boolean {
+    if (!this.authToken) return true;
+    const m = /^Bearer\s+(.+)$/i.exec(header || "");
+    if (!m) return false;
+    const digest = (s: string) => createHash("sha256").update(s).digest();
+    return timingSafeEqual(digest(m[1].trim()), digest(this.authToken));
+  }
+
+  private originAllowed(origin: string): boolean {
+    return (
+      this.allowedOrigins.has("*") ||
+      this.allowedOrigins.has(origin.replace(/\/+$/, "").toLowerCase())
+    );
+  }
+
+  /**
+   * Set CORS headers and check Host, Origin and the bearer token. Returns
+   * false (after answering the request) if the request must not go further.
+   */
+  private guardRequest(req: IncomingMessage, res: ServerResponse): boolean {
+    const origin = req.headers.origin;
+    const deny = (status: number, error: string) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error }));
+      logger.warn(`[HTTP] Refused ${req.method} ${req.url}: ${error}`);
+      return false;
+    };
+
+    // CORS: only for origins the operator allowed, never a blanket "*".
+    if (origin && this.originAllowed(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET, POST, DELETE, OPTIONS",
+      );
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, mcp-session-id, mcp-protocol-version",
+      );
+      res.setHeader("Access-Control-Expose-Headers", "mcp-session-id");
+    }
+
+    // A browser always sends Origin on cross-origin requests; refuse every
+    // origin that is not listed. Non-browser clients send none.
+    if (origin && !this.originAllowed(origin)) {
+      return deny(403, "Origin not allowed");
+    }
+
+    // Without a token, also pin the Host header (DNS rebinding).
+    const host = (req.headers.host || "").toLowerCase();
+    if (!this.authToken && !this.allowedHosts.has(host)) {
+      return deny(403, "Host not allowed");
+    }
+
+    if (req.method === "OPTIONS") {
+      res.writeHead(204);
+      res.end();
+      return false;
+    }
+
+    const path = (req.url || "/").split("?")[0];
+    if (path !== "/health" && !this.tokenMatches(req.headers.authorization)) {
+      res.setHeader("WWW-Authenticate", "Bearer");
+      return deny(401, "Missing or wrong bearer token (MCP_AUTH_TOKEN)");
+    }
+    return true;
   }
 
   async start(): Promise<void> {
+    this.checkStartupConfig();
     return new Promise((resolve, reject) => {
       this.server = createServer(async (req, res) => {
-        // Set CORS headers
-        res.setHeader("Access-Control-Allow-Origin", this.corsOrigin);
-        res.setHeader(
-          "Access-Control-Allow-Methods",
-          "GET, POST, DELETE, OPTIONS",
-        );
-        res.setHeader(
-          "Access-Control-Allow-Headers",
-          "Content-Type, mcp-session-id",
-        );
-        res.setHeader("Access-Control-Expose-Headers", "mcp-session-id");
+        if (!this.guardRequest(req, res)) return;
 
-        // Handle preflight
-        if (req.method === "OPTIONS") {
-          res.writeHead(204);
-          res.end();
-          return;
-        }
-
-        const url = new URL(req.url || "/", `http://${req.headers.host}`);
+        const url = new URL(req.url || "/", "http://localhost");
 
         // Handle Streamable HTTP endpoint (MCP 2025-03-26 spec)
         if (url.pathname === "/mcp") {
@@ -332,7 +427,7 @@ export class SSETransportServer {
     res: ServerResponse,
   ): Promise<void> {
     try {
-      const url = new URL(req.url || "/", `http://${req.headers.host}`);
+      const url = new URL(req.url || "/", "http://localhost");
       const sessionId = url.searchParams.get("sessionId");
 
       if (!sessionId) {
