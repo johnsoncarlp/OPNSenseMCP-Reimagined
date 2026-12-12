@@ -36,9 +36,9 @@ tags. Nothing contacts a firewall.
 
 ## Using the result
 
-- `TOOL_MIN_VERSIONS` in `src/utils/opnsense-version.ts` is the first core
+- `requires.minVersion` of a tool in `src/features/` is the first core
   release with every endpoint a tool needs on its main path.
-- `TOOL_PLUGINS` maps a tool to its plugin.
+- `requires.plugin` names the plugin a tool needs.
 
 Set both by hand from this report. The script sees endpoints, not which
 tool calls them, and a tool with an older fallback path should not be gated

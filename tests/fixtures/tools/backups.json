@@ -1,0 +1,91 @@
+{
+  "tools": [
+    {
+      "name": "create_backup",
+      "description": "Download the current OPNsense config.xml and keep a copy on this machine (BACKUP_PATH, default ~/.opnsense-mcp/backups). The file contains secrets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Backup description"
+          }
+        }
+      },
+      "writes": "local",
+      "requires": {
+        "minVersion": "23.7.6"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: Backup manager not enabled."
+        }
+      }
+    },
+    {
+      "name": "list_backups",
+      "description": "List the firewall config history (one revision per config change; restorable with restore_backup) and the local copies made by create_backup",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.7.6"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: Backup manager not enabled."
+        }
+      }
+    },
+    {
+      "name": "restore_backup",
+      "description": "Revert the firewall configuration to a config history revision from list_backups. Rewrites config.xml only: services keep running with their current settings until reconfigured or the firewall reboots. Local copies cannot be restored over the API.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "backupId": {
+            "type": "string",
+            "description": "Config history id from list_backups, e.g. config-1796493216.16.xml"
+          }
+        },
+        "required": [
+          "backupId"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "23.7.6"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'restore_backup' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: Backup manager not enabled."
+        }
+      }
+    }
+  ]
+}

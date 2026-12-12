@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { PROMPTS, listPrompts, getPrompt } from '../../src/prompts/index.js';
-import { TOOLS } from '../../src/tools/index.js';
+import { TOOLS } from '../../src/features/index.js';
 
 describe('prompts', () => {
   it('lists four prompts with their arguments', () => {

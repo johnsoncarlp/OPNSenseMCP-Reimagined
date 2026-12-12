@@ -58,7 +58,7 @@ export function featureHarness(feature: Feature, opts: HarnessOptions = {}) {
     async call(name: string, args: Record<string, unknown> = {}): Promise<CallToolResult> {
       const tool = tools.get(name);
       if (!tool) throw new Error(`Feature ${feature.name} has no tool ${name}`);
-      return tool.handler(ctx, args, name);
+      return tool.handler(ctx, args);
     },
     /** The text of a tool's answer, or the message of the error it threw. */
     async text(name: string, args: Record<string, unknown> = {}): Promise<string> {

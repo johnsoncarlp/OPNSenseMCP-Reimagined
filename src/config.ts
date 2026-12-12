@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Connection settings and safety mode, shared by the server's start-up
-// (src/index.ts) and the `configure` tool (src/tools/server.ts).
+// (src/index.ts) and the `configure` tool (src/features/server.ts).
 import { z } from 'zod';
 
 // Configuration schema

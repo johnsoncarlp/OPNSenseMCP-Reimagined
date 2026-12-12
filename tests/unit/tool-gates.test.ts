@@ -7,17 +7,15 @@ import {
   toolBlocker,
   filterTools,
   pluginsToProbe,
-  TOOL_MIN_VERSIONS,
-  TOOL_PLUGINS,
-  PLUGIN_PROBES,
 } from '../../src/utils/opnsense-version.js';
 
 import { sshConfigured } from '../../src/resources/ssh/executor.js';
-import { TOOLS } from '../../src/tools/index.js';
+import { PLUGIN_PROBES, TOOLS, TOOL_GATES } from '../../src/features/index.js';
 
 const tables = {
   minVersions: { rules: '24.1', kea: '24.1' },
   plugins: { rules: 'os-firewall', lb: 'os-haproxy' },
+  ssh: { ssh_execute: true },
 };
 
 describe('toolBlocker with plugins', () => {
@@ -53,13 +51,13 @@ describe('gate tables', () => {
   const tools = new Set(TOOLS.map(t => t.definition.name));
 
   it('only name tools that exist', () => {
-    const unknown = [...Object.keys(TOOL_MIN_VERSIONS), ...Object.keys(TOOL_PLUGINS)].filter(t => !tools.has(t));
+    const unknown = Object.values(TOOL_GATES).flatMap(table => Object.keys(table)).filter(t => !tools.has(t));
     expect(unknown).toEqual([]);
   });
 
   it('only use plugins that have a probe, and valid versions', () => {
-    for (const p of Object.values(TOOL_PLUGINS)) expect(PLUGIN_PROBES[p]).toBeDefined();
-    for (const m of Object.values(TOOL_MIN_VERSIONS)) expect(v(m)).not.toBeNull();
+    for (const p of Object.values(TOOL_GATES.plugins)) expect(PLUGIN_PROBES[p]).toBeDefined();
+    for (const m of Object.values(TOOL_GATES.minVersions)) expect(v(m)).not.toBeNull();
   });
 });
 

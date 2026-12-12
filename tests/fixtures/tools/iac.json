@@ -1,0 +1,180 @@
+{
+  "tools": [
+    {
+      "name": "iac_plan_deployment",
+      "description": "Plan infrastructure deployment changes",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Deployment name: 1-64 letters, digits, \".\", \"_\" or \"-\""
+          },
+          "resources": {
+            "type": "array",
+            "description": "Resources to deploy",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "name",
+                "properties"
+              ]
+            }
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": true,
+            "description": "Preview changes without applying"
+          }
+        },
+        "required": [
+          "name",
+          "resources"
+        ]
+      },
+      "writes": "local",
+      "requires": {},
+      "hidden": [
+        "noIac"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: IaC components not initialized"
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: IaC components not initialized"
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: Invalid deployment name undefined. Deployment names are 1-64 letters, digits, \".\", \"_\" or \"-\", and do not start with a dot."
+        }
+      }
+    },
+    {
+      "name": "iac_apply_deployment",
+      "description": "Apply a deployment plan",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "description": "Plan ID from plan_deployment"
+          },
+          "autoApprove": {
+            "type": "boolean",
+            "default": false,
+            "description": "Skip confirmation"
+          }
+        },
+        "required": [
+          "planId"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {},
+      "hidden": [
+        "readOnly",
+        "noIac"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: IaC components not initialized"
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'iac_apply_deployment' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Plan not found: undefined"
+        }
+      }
+    },
+    {
+      "name": "iac_destroy_deployment",
+      "description": "Destroy deployed resources",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "description": "Deployment to destroy"
+          },
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Force destruction"
+          }
+        },
+        "required": [
+          "deploymentId"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {},
+      "hidden": [
+        "readOnly",
+        "noIac"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: IaC components not initialized"
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'iac_destroy_deployment' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: Invalid deployment name undefined. Deployment names are 1-64 letters, digits, \".\", \"_\" or \"-\", and do not start with a dot."
+        }
+      }
+    },
+    {
+      "name": "iac_list_resource_types",
+      "description": "List available resource types",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Filter by category (network, firewall, services)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [
+        "noIac"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: IaC components not initialized"
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: IaC components not initialized"
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "opnsense:network:vlan\nopnsense:firewall:rule"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

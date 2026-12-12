@@ -1,0 +1,298 @@
+{
+  "tools": [
+    {
+      "name": "find_device_by_name",
+      "description": "Find devices by hostname pattern in the DHCP leases (ISC, Kea or dnsmasq)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Hostname pattern to search (case-insensitive)"
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: pattern parameter is required"
+        }
+      }
+    },
+    {
+      "name": "find_device_by_mac",
+      "description": "Find device by MAC address",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mac": {
+            "type": "string",
+            "description": "MAC address (with or without colons)"
+          }
+        },
+        "required": [
+          "mac"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: mac parameter is required"
+        }
+      }
+    },
+    {
+      "name": "get_devices_by_interface",
+      "description": "Group DHCP-leased devices by network interface",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "Devices by Interface:\n\n"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_arp_entries",
+      "description": "List all ARP table entries",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "find_arp_by_ip",
+      "description": "Find ARP entries by IP address or subnet",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ipPattern": {
+            "type": "string",
+            "description": "IP address, prefix, or subnet (e.g., \"192.168.1\", \"192.168.1.0/24\")"
+          }
+        },
+        "required": [
+          "ipPattern"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: ipPattern parameter is required"
+        }
+      }
+    },
+    {
+      "name": "find_arp_by_mac",
+      "description": "Find ARP entries by MAC address",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "macPattern": {
+            "type": "string",
+            "description": "MAC address or partial MAC (with or without colons)"
+          }
+        },
+        "required": [
+          "macPattern"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: macPattern parameter is required"
+        }
+      }
+    },
+    {
+      "name": "find_arp_by_interface",
+      "description": "Find ARP entries on specific interface",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Interface name (e.g., \"igc3_vlan6\", \"lan\")"
+          }
+        },
+        "required": [
+          "interface"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: interface parameter is required"
+        }
+      }
+    },
+    {
+      "name": "find_arp_by_hostname",
+      "description": "Find ARP entries by hostname pattern",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Hostname pattern to search"
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: pattern parameter is required"
+        }
+      }
+    },
+    {
+      "name": "get_arp_stats",
+      "description": "Get ARP table statistics",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "ARP Table Statistics:\n\nTotal entries: 0\nDynamic entries: 0\nStatic entries: 0\nInterfaces: "
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "find_devices_on_vlan",
+      "description": "Find devices on specific VLAN",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vlanTag": {
+            "type": "string",
+            "description": "VLAN tag number (e.g., \"6\" for DMZ)"
+          }
+        },
+        "required": [
+          "vlanTag"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: vlanTag parameter is required"
+        }
+      }
+    }
+  ]
+}

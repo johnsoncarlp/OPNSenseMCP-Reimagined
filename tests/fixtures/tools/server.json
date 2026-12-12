@@ -1,0 +1,74 @@
+{
+  "tools": [
+    {
+      "name": "configure",
+      "description": "Configure OPNsense connection",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "OPNsense hostname or IP, optionally with port; https:// is assumed unless a URL is given"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "API key"
+          },
+          "apiSecret": {
+            "type": "string",
+            "description": "API secret"
+          },
+          "verifySsl": {
+            "type": "boolean",
+            "description": "Verify SSL certificate",
+            "default": true
+          }
+        },
+        "required": [
+          "host",
+          "apiKey",
+          "apiSecret"
+        ]
+      },
+      "writes": "local",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Configuration failed: [\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"host\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiKey\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiSecret\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Configuration failed: [\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"host\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiKey\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiSecret\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+        }
+      }
+    },
+    {
+      "name": "test_connection",
+      "description": "Test API connection and authentication",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\"\n}"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

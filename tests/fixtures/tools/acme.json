@@ -1,0 +1,269 @@
+{
+  "tools": [
+    {
+      "name": "acme_get_settings",
+      "description": "Get full ACME/Let's Encrypt configuration — certificates, accounts, validations, automation actions",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: Failed to get ACME settings: No ACME client configuration found"
+        }
+      }
+    },
+    {
+      "name": "acme_update_certificate",
+      "description": "Update certificate settings (renewal interval, restart actions, enable/disable, description)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the certificate to update"
+          },
+          "renew_interval": {
+            "type": "string",
+            "description": "Renewal interval in days (e.g. \"30\")"
+          },
+          "restart_actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "UUIDs of automation actions to run after renewal"
+          },
+          "auto_renewal": {
+            "type": "boolean",
+            "description": "Enable or disable auto-renewal"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable or disable the certificate"
+          },
+          "description": {
+            "type": "string",
+            "description": "Certificate description"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'acme_update_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid is required"
+        }
+      }
+    },
+    {
+      "name": "acme_renew_certificate",
+      "description": "Trigger manual renewal of a specific certificate",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the certificate to renew"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'acme_renew_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid is required"
+        }
+      }
+    },
+    {
+      "name": "acme_sign_certificate",
+      "description": "Issue/sign a certificate (initial creation or re-issue)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the certificate to sign"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'acme_sign_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid is required"
+        }
+      }
+    },
+    {
+      "name": "acme_revoke_certificate",
+      "description": "Revoke a certificate",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the certificate to revoke"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'acme_revoke_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid is required"
+        }
+      }
+    },
+    {
+      "name": "acme_add_action",
+      "description": "Create a new ACME automation action (restart HAProxy, restart web UI, SFTP upload, SSH command, etc.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Action name"
+          },
+          "type": {
+            "type": "string",
+            "description": "Action type (e.g. configd_restart_haproxy, configd_restart_gui, configd_restart_nginx, configd_reload_caddy, configd_upload_sftp, configd_remote_ssh, configd_generic)"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable the action (default: true)",
+            "default": true
+          },
+          "description": {
+            "type": "string",
+            "description": "Action description"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'acme_add_action' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: name and type are required"
+        }
+      }
+    },
+    {
+      "name": "acme_delete_action",
+      "description": "Delete an ACME automation action",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the action to delete"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "plugin": "os-acme-client"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'acme_delete_action' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid is required"
+        }
+      }
+    }
+  ]
+}

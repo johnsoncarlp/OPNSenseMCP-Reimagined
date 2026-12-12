@@ -4,20 +4,17 @@
 // Basic contract for every tool the server advertises, read from a real
 // server over MCP (no firewall needed: without credentials it still lists
 // every tool). Cheap, and catches what breaks silently in an MCP server:
-// a tool with no handler, a tool that does not declare what it changes
-// (src/tools/writes.ts), a write tool that read-only mode would not hide, a
-// gate for a tool that no longer exists, a required argument the schema does
-// not declare.
+// a tool the server does not list, a tool that does not say what it changes, a
+// write tool that read-only mode would not hide, a required argument the
+// schema does not declare. Loops over the registry, so a new tool is covered
+// without editing this file.
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { TOOL_MIN_VERSIONS, TOOL_PLUGINS } from '../../src/utils/opnsense-version.js';
-import { TOOL_WRITES, FIREWALL_WRITE_TOOLS } from '../../src/tools/writes.js';
-import { TOOL_HANDLERS } from '../../src/tools/index.js';
+import { FEATURES, FIREWALL_WRITE_TOOLS, TOOLS, TOOL_WRITES } from '../../src/features/index.js';
 
 const repo = process.cwd();   // npm test runs from the repo root
-const handled = new Set(TOOL_HANDLERS.keys());
 const writes = FIREWALL_WRITE_TOOLS;
 
 // Names that read as changes. Such a tool may be declared anything but
@@ -62,8 +59,9 @@ describe('tool contract', () => {
     expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
 
-  it('has a handler for every tool', () => {
-    expect(tools.map(t => t.name).filter(n => !handled.has(n))).toEqual([]);
+  it('lists every registered tool, feature by feature', () => {
+    expect(tools.map(t => t.name)).toEqual(TOOLS.map(t => t.definition.name));
+    expect(tools.map(t => t.name)).toEqual(FEATURES.flatMap(f => f.tools.map(t => t.name)));
   });
 
   it('describes every tool', () => {
@@ -78,13 +76,6 @@ describe('tool contract', () => {
       for (const r of s.required ?? []) if (!(r in (s.properties ?? {}))) bad.push(`${t.name}.${r}`);
     }
     expect(bad).toEqual([]);
-  });
-
-  it('gates, plugins and write declarations only name real tools', () => {
-    const known = new Set(tools.map(t => t.name));
-    expect(Object.keys(TOOL_MIN_VERSIONS).filter(t => !known.has(t))).toEqual([]);
-    expect(Object.keys(TOOL_PLUGINS).filter(t => !known.has(t))).toEqual([]);
-    expect(Object.keys(TOOL_WRITES).filter(t => !known.has(t))).toEqual([]);
   });
 
   it('declares what every tool changes', () => {
@@ -112,6 +103,7 @@ describe('tool contract', () => {
   it('hides the ssh_* tools, and only those, when SSH is not configured', () => {
     const all = tools.map(t => t.name);
     expect(all.filter(n => n.startsWith('ssh_')).length).toBeGreaterThan(0);
+    expect(TOOLS.filter(t => t.requires.ssh).map(t => t.definition.name)).toEqual(all.filter(n => n.startsWith('ssh_')));
     expect(all.filter(n => !noSshTools.includes(n))).toEqual(all.filter(n => n.startsWith('ssh_')));
   });
 });

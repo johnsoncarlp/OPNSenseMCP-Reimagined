@@ -1,0 +1,350 @@
+{
+  "tools": [
+    {
+      "name": "capture_packets",
+      "description": "Capture packets on one or more interfaces for a few seconds (or until a packet count), then return them decoded (tcpdump -n -e) and delete the capture. For quick troubleshooting: is traffic arriving, from which MAC, is anything answering. Changes nothing in the firewall configuration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interfaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Interfaces to capture on: identifiers (lan, opt3) or names (IoT)"
+          },
+          "host": {
+            "type": "string",
+            "description": "Host filter, tcpdump style: \"192.0.2.5\", \"net 192.0.2.0/24\", \"192.0.2.5 and not 192.0.2.6\""
+          },
+          "port": {
+            "type": "number",
+            "description": "Only this port"
+          },
+          "portNot": {
+            "type": "boolean",
+            "description": "Everything except this port"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "any (default), TCP, UDP, ICMP, IPV6-ICMP, ..."
+          },
+          "protocolNot": {
+            "type": "boolean",
+            "description": "Everything except this protocol"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "any",
+              "ip",
+              "ip6",
+              "arp"
+            ],
+            "description": "Address family (default any)"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Capture time, 1-120 (default 10)"
+          },
+          "count": {
+            "type": "number",
+            "description": "Stop after this many packets (default 200)"
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "medium",
+              "high"
+            ],
+            "description": "Decode detail (default normal)"
+          },
+          "promiscuous": {
+            "type": "boolean",
+            "description": "Promiscuous mode (default off)"
+          },
+          "keep": {
+            "type": "boolean",
+            "description": "Keep the capture on the firewall to download it afterwards"
+          }
+        },
+        "required": [
+          "interfaces"
+        ]
+      },
+      "writes": "local",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: capture_packets failed: Give at least one interface to capture on."
+        }
+      }
+    },
+    {
+      "name": "start_packet_capture",
+      "description": "Start a packet capture that keeps running in the background (e.g. while waiting for an intermittent problem). Returns a job id for get_packet_capture, stop_packet_capture, download_packet_capture and delete_packet_capture.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interfaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Interfaces to capture on: identifiers (lan, opt3) or names (IoT)"
+          },
+          "host": {
+            "type": "string",
+            "description": "Host filter, tcpdump style"
+          },
+          "port": {
+            "type": "number",
+            "description": "Only this port"
+          },
+          "portNot": {
+            "type": "boolean",
+            "description": "Everything except this port"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "any (default), TCP, UDP, ICMP, IPV6-ICMP, ..."
+          },
+          "protocolNot": {
+            "type": "boolean",
+            "description": "Everything except this protocol"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "any",
+              "ip",
+              "ip6",
+              "arp"
+            ],
+            "description": "Address family (default any)"
+          },
+          "count": {
+            "type": "number",
+            "description": "Stop after this many packets; 0 runs until stopped (default 100)"
+          },
+          "snaplen": {
+            "type": "number",
+            "description": "Bytes captured per packet"
+          },
+          "promiscuous": {
+            "type": "boolean",
+            "description": "Promiscuous mode (default off)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Label for the job"
+          }
+        },
+        "required": [
+          "interfaces"
+        ]
+      },
+      "writes": "local",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: start_packet_capture failed: Give at least one interface to capture on."
+        }
+      }
+    },
+    {
+      "name": "list_packet_captures",
+      "description": "List packet capture jobs on the firewall and whether each is running",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_packet_capture",
+      "description": "Decoded packets of a capture job (running or stopped)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "Job id from start_packet_capture or list_packet_captures"
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "medium",
+              "high"
+            ],
+            "description": "Decode detail (default normal)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Most packets per interface (default 200; the firewall returns at most ~500)"
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: jobId is required"
+        }
+      }
+    },
+    {
+      "name": "stop_packet_capture",
+      "description": "Stop a running packet capture; the captured packets stay available",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "Job id"
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      },
+      "writes": "local",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: jobId is required"
+        }
+      }
+    },
+    {
+      "name": "download_packet_capture",
+      "description": "Save a capture as a zip of .pcap files (one per interface) in the captures directory on the machine running this server, for Wireshark. Returns the path. Stop the capture first: a running capture can download empty.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "Job id"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "File name for the zip, saved in the captures directory (CAPTURE_PATH, default ~/.opnsense-mcp/captures). Default: opnsense-capture-<job>-<time>.zip"
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      },
+      "writes": "local",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: jobId is required"
+        }
+      }
+    },
+    {
+      "name": "delete_packet_capture",
+      "description": "Stop a packet capture if running and delete it from the firewall",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "Job id"
+          }
+        },
+        "required": [
+          "jobId"
+        ]
+      },
+      "writes": "local",
+      "requires": {
+        "minVersion": "22.7.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: jobId is required"
+        }
+      }
+    }
+  ]
+}

@@ -10,8 +10,25 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { OPNSenseAPIClient } from '../api/client.js';
 import type { MacroRecorder } from '../macro/index.js';
 import type SSHExecutor from '../resources/ssh/executor.js';
-import type { ToolContext } from '../tools/types.js';
-import type { ToolWrites } from '../tools/writes.js';
+import type { ToolContext } from './context.js';
+
+/**
+ * What a tool changes. Required on every tool, so a new one cannot skip the
+ * decision.
+ *
+ * - `firewall`: changes the firewall. Hidden and refused when
+ *   OPNSENSE_READ_ONLY=true, simulated when OPNSENSE_DRY_RUN=true.
+ * - `ssh`: runs the caller's shell commands over SSH, which may or may not
+ *   change the firewall. Listed in read-only mode; SSHExecutor checks each
+ *   command instead (src/resources/ssh/read-only-commands.ts). An SSH tool
+ *   that always writes is `firewall`.
+ * - `local`: changes only this server's own state (connection settings,
+ *   backups, macros, plans and other files on this machine) or starts
+ *   temporary diagnostic jobs on the firewall (packet captures). Not hidden
+ *   in read-only mode.
+ * - `none`: reads only.
+ */
+export type ToolWrites = 'firewall' | 'ssh' | 'local' | 'none';
 
 /** What a feature's resources are built from. Rebuilt when `configure` connects to another firewall. */
 export interface FeatureEnv {
@@ -55,7 +72,8 @@ export interface FeatureTool<R> {
   /** What the tool changes; see ToolWrites. */
   writes: ToolWrites;
   requires?: ToolRequires;
-  /** Runs once the server is connected. */
+  /** false: the handler runs without connecting first, so `res` is null until something has connected. Default true. */
+  connect?: boolean;
   handler: (call: ToolCall<R>) => Promise<CallToolResult>;
 }
 
@@ -64,6 +82,8 @@ export interface Feature<R = unknown> {
   name: string;
   /** Heading in docs/TOOLS.md and the README support matrix. */
   title: string;
+  /** Why the whole feature is off, or null when it is on. Off: its tools are not listed, and calling one answers this. */
+  disabled?: () => string | null;
   /** Plugins the tools name in `requires`, each with a cheap GET endpoint that exists when it is installed. */
   plugins?: Readonly<Record<string, string>>;
   /** Builds the feature's resources for a connected client. */

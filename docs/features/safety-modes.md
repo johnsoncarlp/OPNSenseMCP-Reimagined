@@ -138,9 +138,9 @@ executed`), without connecting.
 
 `OPNSENSE_READ_ONLY=true` additionally:
 
-- Removes all statically-known write-capable tools (`FIREWALL_WRITE_TOOLS` in
-  `src/tools/writes.ts`: the tools whose `TOOL_WRITES` entry is `firewall`) from the `ListTools` response, so a model
-  never sees them as an option in the first place.
+- Removes all statically-known write-capable tools (those declared
+  `writes: 'firewall'` in `src/features/`) from the `ListTools` response, so a
+  model never sees them as an option in the first place.
 - Hard-rejects a call to one of those tools by name in the `CallTool`
   handler, even if a client cached an older tool list.
 

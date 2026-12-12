@@ -132,7 +132,6 @@ Every tool on every supported release:
 | **Server** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall rules** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall aliases** | ✅ | ✅ | ✅ | ✅ |
-| **Interface groups** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall log and states** | ✅ | ✅ | ✅ | ✅ |
 | **NAT**, other tools | ✅ | ✅ | ✅ | ✅ |
 | NAT: `nat_list_outbound`, `nat_list_port_forwards` | ✅ ¹ | ✅ ¹ | ✅ | ✅ |
@@ -140,16 +139,17 @@ Every tool on every supported release:
 | NAT: `nat_create_port_forward`, `nat_delete_port_forward` | SSH | SSH | ✅ | ✅ |
 | NAT: `nat_set_mode` | SSH | SSH | SSH < 26.1.11 | ✅ |
 | NAT: `nat_delete_outbound_rule` | ✅ / SSH ³ | ✅ / SSH ³ | ✅ | ✅ |
-| **Interfaces**, other tools | ✅ | ✅ | ✅ | ✅ |
-| Interfaces: `interface_get_config`, `interface_update_config` | — | — | — | ✅ |
+| **Interfaces and interface groups**, other tools | ✅ | ✅ | ✅ | ✅ |
+| Interfaces and interface groups: `interface_get_config`, `interface_update_config` | — | — | — | ✅ |
 | **VLANs** | ✅ | ✅ | ✅ | ✅ |
-| **Devices (ARP)** | ✅ | ✅ | ✅ | ✅ |
+| **Devices (ARP and DHCP)** | ✅ | ✅ | ✅ | ✅ |
 | **DHCP (Kea)** | ✅ | ✅ | ✅ | ✅ |
 | **DNS blocklist**, other tools | ✅ | ✅ | ✅ | ✅ |
 | DNS blocklist: `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
 | **Gateways and routing**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Gateways and routing: `list_gateway_groups`, `create_gateway_group`, `update_gateway_group`, `delete_gateway_group` | — | — | — | ✅ |
 | **Status and diagnostics** | ✅ | ✅ | ✅ | ✅ |
+| **Packet capture** | ✅ | ✅ | ✅ | ✅ |
 | **Firmware and snapshots** | ✅ | ✅ | ✅ | ✅ |
 | **Backups** | ✅ | ✅ | ✅ | ✅ |
 | **Monit** | ✅ | ✅ | ✅ | ✅ |
@@ -459,7 +459,8 @@ commit `bun.lock` alongside any `package.json` change.
 ```
 OPNSenseMCP-Reimagined/
 ├── src/
-│   ├── index.ts              # MCP server: tool definitions and handlers
+│   ├── index.ts              # MCP server: start-up, transports, dispatch
+│   ├── features/             # one module per area: its tools, what each needs and changes
 │   ├── api/client.ts         # OPNsense API client; read-only and dry-run are enforced here
 │   ├── resources/            # one module per OPNsense area
 │   │   ├── firewall/         #   rules, rule order, aliases, interface groups, NAT
@@ -478,7 +479,9 @@ OPNSenseMCP-Reimagined/
 │   ├── transports/           # stdio, SSE, Streamable HTTP
 │   └── utils/                # version gates and support matrix, logger, helpers
 ├── tests/
-│   ├── unit/                 # Jest, with a mocked OPNsense client
+│   ├── features/             # Jest, per feature, with a mocked OPNsense client
+│   ├── core/, unit/          # shared code and contract tests over every tool
+│   ├── fixtures/             # pinned tool definitions and answers, per feature
 │   └── integration/          # HTTP transports against a real firewall; skipped without OPNSENSE_* settings
 ├── scripts/
 │   ├── api-audit/            # checks every API path against the OPNsense source

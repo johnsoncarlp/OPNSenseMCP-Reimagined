@@ -73,18 +73,26 @@ Pull requests for new tools are welcome. A good tool:
   default them to values from your own network, and do not add tools that fix
   one particular setup; the agent combines general tools for that.
 - **Uses the API.** SSH is a fallback for what the API cannot do.
-- **Is gated.** Add the tool to `TOOL_MIN_VERSIONS` with the first OPNsense
-  release that has every endpoint it calls, and to `TOOL_PLUGINS` if a plugin
-  provides it (`src/utils/opnsense-version.ts`). `npm run audit:api` and the
+- **Lives in its feature.** Add it to `tools` in `src/features/<area>.ts`; the
+  fields are documented in `src/features/define.ts`. A new area is a new file
+  with `defineFeature({ ... })`, plus its line in `src/features/index.ts`.
+- **Is gated.** `requires.minVersion` is the first OPNsense release that has
+  every endpoint the tool calls, and `requires.plugin` the plugin that
+  provides it, if any. `npm run audit:api` and the
   release tags of opnsense/core and opnsense/plugins tell you which release.
 - **Respects the safety modes.** Declare what the tool changes in
-  `TOOL_WRITES` (`src/tools/writes.ts`): `firewall` (hidden in read-only mode,
+  `writes`: `firewall` (hidden in read-only mode,
   simulated in dry-run), `ssh`, `local` or `none`. Reads that POST must match
   `OPNSenseAPIClient.isReadOnlyPost`.
 - **Is documented.** Run `npm run docs:tools` to regenerate `docs/TOOLS.md`,
   and add a CHANGELOG entry.
-- **Passes the contract test.** `tests/unit/tool-contract.test.ts` starts the server and checks every tool: a handler exists, the schema is valid, required arguments are declared, it has a `TOOL_WRITES` entry, and read-only mode hides exactly the `firewall` tools.
-- **Is tested.** Unit tests with a mocked client, and say in the PR which
+- **Passes the contract tests.** They start the server and check every
+  registered tool: it is listed, the schema is valid, required arguments are
+  declared, and read-only mode hides exactly the `firewall` tools. Run
+  `UPDATE_TOOL_SNAPSHOT=1 npm test -- tool-snapshot` to add the tool to its
+  feature's fixture (`tests/fixtures/tools/<area>.json`), and review the diff.
+- **Is tested.** Tests go in `tests/features/<area>/`, with a mocked client or
+  `tests/helpers/feature-harness.ts`. Say in the PR which
   OPNsense release you ran it against. Use documentation addresses
   (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) in tests and examples.
 
@@ -100,8 +108,9 @@ Pull requests for new tools are welcome. A good tool:
 
 ## Project Structure
 
-The README has the layout. Most work happens in `src/index.ts` (tool
-definitions and handlers) and `src/resources/` (one module per OPNsense area).
+The README has the layout. Most work happens in `src/features/` (one module
+per area: its tools and handlers) and `src/resources/` (the API calls behind
+them).
 
 ## Adding an IaC resource type
 

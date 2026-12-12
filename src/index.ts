@@ -29,7 +29,6 @@ import { isProbeDeniedByPrivilege } from './utils/connection-probe.js';
 import {
   OpnsenseVersion,
   PluginState,
-  PLUGIN_PROBES,
   parseOpnsenseVersion,
   filterTools,
   toolBlocker,
@@ -83,25 +82,23 @@ import { ResourceStateStore } from './state/store.js';
 // Import IaC resource definitions to register them
 import './resources/network/vlan-iac.js';
 import './resources/firewall/rule-iac.js';
-import { FIREWALL_WRITE_TOOLS } from './tools/writes.js';
 import { ConfigSchema, getSafetyConfig } from './config.js';
-import { TOOLS, TOOL_HANDLERS, type ToolContext } from './tools/index.js';
-import { handleIaCTool } from './tools/iac.js';
-import { FEATURES } from './features/index.js';
+import { FEATURES, FIREWALL_WRITE_TOOLS, PLUGIN_PROBES, TOOLS, TOOLS_BY_NAME, TOOL_GATES } from './features/index.js';
+import type { ToolContext } from './features/context.js';
 import { buildFeatureResources, type FeatureResources } from './features/registry.js';
 import type { Feature } from './features/define.js';
 
 /**
  * Tools that change the firewall, used to hide them from ListTools and
  * hard-block them in CallTool when OPNSENSE_READ_ONLY=true. Each tool declares
- * what it changes in src/tools/writes.ts.
+ * what it changes (`writes`, src/features/define.ts).
  */
 const WRITE_TOOL_NAMES = FIREWALL_WRITE_TOOLS;
 
 class OPNSenseMCPServer implements ToolContext {
   private server: Server;
   // Members without `private` are what tool handlers use: ToolContext in
-  // src/tools/types.ts.
+  // src/features/context.ts.
   client: OPNSenseAPIClient | null = null;
   lastInitError: string | null = null;
   // The initialize() in progress, shared by concurrent first calls so they
@@ -307,9 +304,8 @@ class OPNSenseMCPServer implements ToolContext {
     }
   }
 
-  resourcesOf<R>(feature: Feature): R {
-    if (!this.featureResources?.has(feature)) throw new McpError(ErrorCode.InternalError, `${feature.name} is not initialized`);
-    return this.featureResources.get(feature) as R;
+  resourcesOf(feature: Feature): unknown {
+    return this.featureResources?.get(feature) ?? null;
   }
 
   async detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void> {
@@ -320,7 +316,7 @@ class OPNSenseMCPServer implements ToolContext {
       logger.warn('Could not determine the OPNsense version; version-gated tools stay available');
     }
     this.pluginStates = {};
-    for (const plugin of pluginsToProbe(this.firmwareVersion)) {
+    for (const plugin of pluginsToProbe(this.firmwareVersion, TOOL_GATES)) {
       this.pluginStates[plugin] = await client.probeEndpoint(PLUGIN_PROBES[plugin]);
     }
     const absent = Object.entries(this.pluginStates).filter(([, s]) => s === 'absent').map(([p]) => p);
@@ -368,10 +364,9 @@ class OPNSenseMCPServer implements ToolContext {
   private setupHandlers(server: Server) {
     // List available tools
     server.setRequestHandler(ListToolsRequestSchema, async () => {
-      // Every tool, in the order they have always been listed; the IaC tools
-      // only when IaC is enabled.
+      // Every tool, feature by feature, without the features that are off.
       const allTools = TOOLS
-        .filter(t => this.iacEnabled || !t.definition.name.startsWith('iac_'))
+        .filter(t => !t.feature.disabled?.())
         .map(t => t.definition);
 
       // In read-only mode, hide write-capable tools entirely so the model
@@ -385,7 +380,7 @@ class OPNSenseMCPServer implements ToolContext {
 
       // Hide tools whose API the connected firewall's release doesn't have,
       // and the ssh_* tools when SSH is not configured.
-      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() });
+      const tools = filterTools(safeTools, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() }, TOOL_GATES);
 
       return { tools };
     });
@@ -702,33 +697,26 @@ class OPNSenseMCPServer implements ToolContext {
       }
 
       // Same check at call time, for clients holding a stale tool list.
-      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() });
+      const versionBlocker = toolBlocker(name, { version: this.firmwareVersion, plugins: this.pluginStates, ssh: sshConfigured() }, TOOL_GATES);
       if (versionBlocker) {
         throw new McpError(ErrorCode.InvalidRequest, versionBlocker);
       }
 
-      // IaC tools need IaC enabled
-      if (name.startsWith('iac_') && !this.iacEnabled) {
+      const tool = TOOLS_BY_NAME.get(name);
+      if (!tool) {
         throw new McpError(
-          ErrorCode.InvalidRequest,
-          'IaC features are disabled. Set IAC_ENABLED=true to enable.'
+          ErrorCode.MethodNotFound,
+          `Unknown tool: ${name}`
         );
       }
+      const disabled = tool.feature.disabled?.();
+      if (disabled) {
+        throw new McpError(ErrorCode.InvalidRequest, disabled);
+      }
 
-      // Each tool's handler is in src/tools/<area>.ts; the server passes
-      // itself as the handler's context (ToolContext, src/tools/types.ts).
-      const handler = TOOL_HANDLERS.get(name);
-      if (handler) {
-        return handler(this, args, name);
-      }
-      // An unknown iac_* name gets the IaC dispatcher's own error.
-      if (name.startsWith('iac_')) {
-        return handleIaCTool(this, name, args);
-      }
-      throw new McpError(
-        ErrorCode.MethodNotFound,
-        `Unknown tool: ${name}`
-      );
+      // The handler is in src/features/<area>.ts; the server passes itself
+      // as its context (ToolContext, src/features/context.ts).
+      return tool.handler(this, args);
     })()));
   }
 
