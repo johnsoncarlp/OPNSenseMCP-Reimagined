@@ -87,6 +87,9 @@ import { FIREWALL_WRITE_TOOLS } from './tools/writes.js';
 import { ConfigSchema, getSafetyConfig } from './config.js';
 import { TOOLS, TOOL_HANDLERS, type ToolContext } from './tools/index.js';
 import { handleIaCTool } from './tools/iac.js';
+import { FEATURES } from './features/index.js';
+import { buildFeatureResources, type FeatureResources } from './features/registry.js';
+import type { Feature } from './features/define.js';
 
 /**
  * Tools that change the firewall, used to hide them from ListTools and
@@ -133,6 +136,9 @@ class OPNSenseMCPServer implements ToolContext {
   sshExecutor: SSHExecutor | null = null;
   monitResource: MonitResource | null = null;
   acmeResource: AcmeClientResource | null = null;
+
+  // Resources of the features in src/features, built with the rest.
+  private featureResources: FeatureResources | null = null;
 
   // IaC components
   planner: DeploymentPlanner | null = null;
@@ -288,6 +294,8 @@ class OPNSenseMCPServer implements ToolContext {
     this.monitResource = new MonitResource(client);
     this.acmeResource = new AcmeClientResource(client);
 
+    this.featureResources = buildFeatureResources(FEATURES, { client, ssh: this.sshExecutor, recorder: this.macroRecorder });
+
     this.backupManager = process.env.BACKUP_ENABLED !== 'false'
       ? new BackupManager(client, process.env.BACKUP_PATH)
       : null;
@@ -297,6 +305,11 @@ class OPNSenseMCPServer implements ToolContext {
       this.planner = new DeploymentPlanner();
       this.engine = new ExecutionEngine(client);
     }
+  }
+
+  resourcesOf<R>(feature: Feature): R {
+    if (!this.featureResources?.has(feature)) throw new McpError(ErrorCode.InternalError, `${feature.name} is not initialized`);
+    return this.featureResources.get(feature) as R;
   }
 
   async detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void> {

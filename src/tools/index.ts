@@ -28,6 +28,8 @@ import { macroTools } from './macro.js';
 import { iacTools } from './iac.js';
 import { sshTools } from './ssh.js';
 import { natTools } from './nat.js';
+import { FEATURES } from '../features/index.js';
+import { registerFeatures } from '../features/registry.js';
 import type { ToolEntry } from './types.js';
 
 export type { ToolArgs, ToolContext, ToolEntry, ToolHandler } from './types.js';
@@ -227,6 +229,8 @@ for (const t of [
   ...iacTools,
   ...sshTools,
   ...natTools,
+  // Areas already moved to src/features (#154).
+  ...registerFeatures(FEATURES),
 ]) {
   if (byName.has(t.definition.name)) throw new Error(`Tool ${t.definition.name} is defined twice`);
   byName.set(t.definition.name, t);

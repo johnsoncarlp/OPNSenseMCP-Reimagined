@@ -32,6 +32,7 @@ import type { WireGuardResource } from '../resources/services/vpn/wireguard.js';
 import type { DeploymentPlanner } from '../deployment/planner.js';
 import type { ExecutionEngine } from '../execution/engine.js';
 import type { ResourceStateStore } from '../state/store.js';
+import type { Feature } from '../features/define.js';
 
 /** A tool call's arguments, as the MCP request carries them. */
 export type ToolArgs = Record<string, unknown> | undefined;
@@ -82,6 +83,8 @@ export interface ToolContext {
   writeDone(message: string): string;
   formatHostUrl(host: string): string;
   detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void>;
+  /** The resources `feature` built for the connected client. */
+  resourcesOf<R>(feature: Feature): R;
   /** Builds every client-bound resource for `client`. */
   buildResources(client: OPNSenseAPIClient): void;
 }
