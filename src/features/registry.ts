@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import { ErrorCode, McpError, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { GateTables } from '../utils/opnsense-version.js';
 import type { ToolContext } from './context.js';
-import type { Feature, FeatureEnv, ToolRequires, ToolWrites } from './define.js';
+import type { Feature, FeatureEnv, FeatureMcpResource, FeatureTool, ToolCall, ToolRequires, ToolWrites } from './define.js';
 
-/** Every feature's resources for one connection, by feature. */
+/** The resources of every feature that is on, for one connection. */
 export type FeatureResources = ReadonlyMap<Feature, unknown>;
 
 export function buildFeatureResources(features: readonly Feature[], env: FeatureEnv): FeatureResources {
-  return new Map(features.map(f => [f, f.resources(env)]));
+  return new Map(features.filter(f => !f.disabled?.()).map(f => [f, f.resources(env)]));
 }
 
 /** A tool as the server uses it: what ListTools shows, what runs when it is called, and what it declares. */
@@ -20,6 +20,20 @@ export interface RegisteredTool {
   feature: Feature;
   writes: ToolWrites;
   requires: ToolRequires;
+}
+
+async function run(tool: FeatureTool<unknown>, call: ToolCall<unknown>): Promise<CallToolResult> {
+  if (!tool.json) return tool.handler(call);
+  try {
+    const result: any = await tool.json(call);
+    const text = result && typeof result === 'object' && result.dryRun === true
+      ? call.ctx.writeDone(`${tool.name} ${JSON.stringify(result.detail ?? call.args)}`)
+      : JSON.stringify(result, null, 2);
+    return { content: [{ type: 'text', text }] };
+  } catch (error: any) {
+    if (error instanceof McpError) throw error;
+    throw new McpError(ErrorCode.InternalError, `${tool.name} failed: ${error.message}`);
+  }
 }
 
 /** "26.1" or "26.1.11". */
@@ -51,7 +65,7 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
         definition: { name, description, inputSchema },
         handler: async (ctx, args) => {
           if (tool.connect !== false) await ctx.ensureInitialized();
-          return tool.handler({ res: ctx.resourcesOf(feature), args: args ?? {}, name, ctx });
+          return run(tool, { res: ctx.resourcesOf(feature), args: args ?? {}, ctx });
         },
       });
     }
@@ -76,6 +90,18 @@ export function gateTables(tools: readonly RegisteredTool[]): GateTables {
     partlySshBefore: table('partlySshBefore'),
     configReadBefore: table('configReadBefore'),
   };
+}
+
+/** Every `opnsense://` resource by URI, in order, with its feature. */
+export function mcpResources(features: readonly Feature[]): Map<string, FeatureMcpResource<unknown> & { feature: Feature }> {
+  const out = new Map<string, FeatureMcpResource<unknown> & { feature: Feature }>();
+  for (const feature of features) {
+    for (const r of feature.mcpResources ?? []) {
+      if (out.has(r.uri)) throw new Error(`Resource ${r.uri} is defined twice`);
+      out.set(r.uri, { ...r, feature });
+    }
+  }
+  return out;
 }
 
 /** Plugin -> the GET endpoint that tells whether it is installed. */

@@ -27,7 +27,7 @@ async function play(paths: string[], args: Record<string, unknown> = {}): Promis
   for (const p of paths) recorder.recordAPICall({ method: 'POST', path: p, payload: { a: 1 } });
   const recording = recorder.stopRecording()!;
   await recorder.saveMacro(recording);
-  const ctx: any = { ensureInitialized: async () => {}, resourcesOf: () => ({}), macroRecorder: recorder };
+  const ctx: any = { ensureInitialized: async () => {}, resourcesOf: () => ({ recorder }) };
   const r: any = await TOOLS_BY_NAME.get('macro_play')!.handler(ctx, { id: recording.id, ...args });
   return { isError: r.isError, text: r.content[0].text };
 }

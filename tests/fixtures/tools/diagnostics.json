@@ -1,4 +1,7 @@
 {
+  "plugins": {
+    "os-wireguard": "/wireguard/general/get"
+  },
   "tools": [
     {
       "name": "get_gateway_status",
@@ -161,5 +164,6 @@
         }
       }
     }
-  ]
+  ],
+  "resources": []
 }

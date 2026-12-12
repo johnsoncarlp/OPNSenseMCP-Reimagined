@@ -4,12 +4,17 @@
 
 // Tools: Firewall log and states.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { FirewallLogResource } from '../resources/diagnostics/firewall-log.js';
+import { StatusResource } from '../resources/diagnostics/status.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'firewall-log',
   title: 'Firewall log and states',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    log: new FirewallLogResource(client),
+    status: new StatusResource(client),
+  }),
   tools: [
     {
       name: 'get_firewall_log',
@@ -30,8 +35,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: async ({ ctx, args }) => {
-        const result = await ctx.firewallLogResource!.getLog((args || {}) as any);
+      handler: async ({ res, args }) => {
+        const result = await res.log.getLog((args || {}) as any);
         return {
           content: [{
             type: 'text',
@@ -53,8 +58,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '21.7' },
-      handler: async ({ ctx, args }) => {
-        const result = await ctx.firewallLogResource!.queryStates((args || {}) as any);
+      handler: async ({ res, args }) => {
+        const result = await res.log.queryStates((args || {}) as any);
         return {
           content: [{
             type: 'text',
@@ -75,15 +80,15 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '21.7' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args, ctx }) => {
         try {
-          const res = await ctx.statusResource!.killStates({
+          const result = await res.status.killStates({
             filter: args?.filter as string | undefined,
             ruleId: args?.ruleId as string | undefined,
           });
-          return { content: [{ type: 'text', text: res.dryRun
+          return { content: [{ type: 'text', text: result.dryRun
             ? ctx.writeDone('Dropped the matching firewall states')
-            : `Dropped ${res.dropped ?? 'the matching'} firewall state(s).` }] };
+            : `Dropped ${result.dropped ?? 'the matching'} firewall state(s).` }] };
         } catch (error: any) {
           throw new McpError(ErrorCode.InternalError, `clear_firewall_states failed: ${error.message}`);
         }

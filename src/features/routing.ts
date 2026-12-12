@@ -3,13 +3,17 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Tools: Gateways, gateway groups and routes.
-import { resourceToolsHandler } from './shared.js';
-import { defineFeature } from './define.js';
+import { GatewayResource } from '../resources/routing/gateways.js';
+import { defineFeature, required } from './define.js';
+
+function groupArgs(a: Record<string, any>) {
+  return { name: a.name, tiers: a.tiers, trigger: a.trigger, poolOptions: a.poolOptions, description: a.description };
+}
 
 export default defineFeature({
   name: 'routing',
   title: 'Gateways and routing',
-  resources: () => ({}),
+  resources: ({ client }) => ({ gateways: new GatewayResource(client) }),
   tools: [
     {
       name: 'list_gateways',
@@ -20,7 +24,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1' },
-      handler: resourceToolsHandler,
+      json: ({ res }) => res.gateways.list(),
     },
     {
       name: 'update_gateway',
@@ -87,7 +91,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.gateways.update(required(args, 'gateway'), args),
     },
     {
       name: 'list_gateway_groups',
@@ -98,7 +102,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '26.7' },
-      handler: resourceToolsHandler,
+      json: ({ res }) => res.gateways.listGroups(),
     },
     {
       name: 'create_gateway_group',
@@ -151,7 +155,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '26.7' },
-      handler: resourceToolsHandler,
+      json: ({ res, args }) => res.gateways.createGroup(groupArgs(args)),
     },
     {
       name: 'update_gateway_group',
@@ -207,7 +211,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '26.7' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.gateways.updateGroup(required(args, 'group'), groupArgs(args)),
     },
     {
       name: 'delete_gateway_group',
@@ -226,7 +230,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '26.7' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.gateways.deleteGroup(required(args, 'group')),
     },
     {
       name: 'list_routes',
@@ -254,7 +258,11 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: resourceToolsHandler,
+      json: ({ res, args }) => res.gateways.routes({
+        family: args.family as 'ipv4' | 'ipv6' | undefined,
+        interface: args.interface as string | undefined,
+        destination: args.destination as string | undefined,
+      }),
     },
     {
       name: 'delete_route',
@@ -286,7 +294,9 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '20.1' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.gateways.deleteRoute(
+        required(args, 'destination'), required(args, 'gateway'), args.family as 'ipv4' | 'ipv6' | undefined,
+      ),
     },
   ],
 });

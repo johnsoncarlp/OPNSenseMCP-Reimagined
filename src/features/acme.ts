@@ -4,6 +4,7 @@
 
 // Tools: ACME certificates (os-acme-client plugin).
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { AcmeClientResource } from '../resources/services/acme/client.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
@@ -12,7 +13,7 @@ export default defineFeature({
   plugins: {
     'os-acme-client': '/acmeclient/settings/get',
   },
-  resources: () => ({}),
+  resources: ({ client }) => ({ acme: new AcmeClientResource(client) }),
   tools: [
     {
       name: 'acme_get_settings',
@@ -23,9 +24,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const overview = await ctx.acmeResource!.getOverview();
+          const overview = await res.acme.getOverview();
           return {
             content: [{ type: 'text', text: JSON.stringify(overview, null, 2) }]
           };
@@ -51,12 +52,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.acmeResource!.updateCertificate(args.uuid as string, {
+          await res.acme.updateCertificate(args.uuid as string, {
             renewInterval: args.renew_interval as string | undefined,
             restartActions: args.restart_actions as string[] | undefined,
             autoRenewal: args.auto_renewal as boolean | undefined,
@@ -83,12 +84,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          const result = await ctx.acmeResource!.renewCertificate(args.uuid as string);
+          const result = await res.acme.renewCertificate(args.uuid as string);
           return {
             content: [{ type: 'text', text: `Certificate renewal triggered. Status: ${result.status}` }]
           };
@@ -109,12 +110,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          const result = await ctx.acmeResource!.signCertificate(args.uuid as string);
+          const result = await res.acme.signCertificate(args.uuid as string);
           return {
             content: [{ type: 'text', text: `Certificate signing triggered. Status: ${result.status}` }]
           };
@@ -135,12 +136,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          const result = await ctx.acmeResource!.revokeCertificate(args.uuid as string);
+          const result = await res.acme.revokeCertificate(args.uuid as string);
           return {
             content: [{ type: 'text', text: `Certificate revocation triggered. Status: ${result.status}` }]
           };
@@ -167,12 +168,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.name || !args?.type) {
           throw new McpError(ErrorCode.InvalidRequest, 'name and type are required');
         }
         try {
-          const result = await ctx.acmeResource!.addAction({
+          const result = await res.acme.addAction({
             name: args.name as string,
             type: args.type as string,
             enabled: args.enabled as boolean | undefined,
@@ -198,12 +199,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-acme-client' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.acmeResource!.deleteAction(args.uuid as string);
+          await res.acme.deleteAction(args.uuid as string);
           return {
             content: [{ type: 'text', text: `ACME action ${args.uuid} deleted` }]
           };

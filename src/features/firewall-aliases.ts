@@ -4,13 +4,13 @@
 
 // Tools: Firewall aliases.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { resourceToolsHandler } from './shared.js';
-import { defineFeature } from './define.js';
+import { FirewallAliasResource } from '../resources/firewall/alias.js';
+import { defineFeature, required } from './define.js';
 
 export default defineFeature({
   name: 'firewall-aliases',
   title: 'Firewall aliases',
-  resources: () => ({}),
+  resources: ({ client }) => ({ aliases: new FirewallAliasResource(client) }),
   tools: [
     {
       name: 'list_firewall_aliases',
@@ -23,8 +23,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: async ({ ctx, args }) => {
-        const aliases = await ctx.firewallAliasResource!.list((args?.search as string) || '');
+      handler: async ({ res, args }) => {
+        const aliases = await res.aliases.list((args?.search as string) || '');
         return {
           content: [{
             type: 'text',
@@ -45,11 +45,11 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.alias) {
           throw new McpError(ErrorCode.InvalidRequest, 'alias is required');
         }
-        const alias = await ctx.firewallAliasResource!.get(args.alias as string);
+        const alias = await res.aliases.get(args.alias as string);
         if (!alias) {
           throw new McpError(ErrorCode.InvalidRequest, `Alias ${args.alias} not found`);
         }
@@ -77,12 +77,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.name || !args.type || !Array.isArray(args.content)) {
           throw new McpError(ErrorCode.InvalidRequest, 'name, type and content (array) are required');
         }
         try {
-          const result = await ctx.firewallAliasResource!.create({
+          const result = await res.aliases.create({
             name: args.name as string,
             type: args.type as string,
             content: args.content as string[],
@@ -119,12 +119,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.alias) {
           throw new McpError(ErrorCode.InvalidRequest, 'alias is required');
         }
         try {
-          const alias = await ctx.firewallAliasResource!.update(args.alias as string, {
+          const alias = await res.aliases.update(args.alias as string, {
             content: args.content as string[] | undefined,
             addEntries: args.addEntries as string[] | undefined,
             removeEntries: args.removeEntries as string[] | undefined,
@@ -154,12 +154,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.alias) {
           throw new McpError(ErrorCode.InvalidRequest, 'alias is required');
         }
         try {
-          const result = await ctx.firewallAliasResource!.delete(args.alias as string);
+          const result = await res.aliases.delete(args.alias as string);
           return {
             content: [{
               type: 'text',
@@ -194,7 +194,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.aliases.liveContents(required(args, 'alias'), args.limit as number | undefined),
     },
     {
       name: 'find_aliases_for_ip',
@@ -213,7 +213,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.aliases.aliasesContaining(required(args, 'ip')),
     },
   ],
 });

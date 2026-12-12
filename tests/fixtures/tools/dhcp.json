@@ -231,5 +231,29 @@
         }
       }
     }
+  ],
+  "resources": [
+    {
+      "name": "DHCP Leases",
+      "uri": "opnsense://dhcp/leases",
+      "description": "Current DHCP leases",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://dhcp/leases",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    }
   ]
 }

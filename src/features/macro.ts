@@ -9,7 +9,7 @@ import { defineFeature } from './define.js';
 export default defineFeature({
   name: 'macro',
   title: 'Macros',
-  resources: () => ({}),
+  resources: ({ recorder }) => ({ recorder }),
   tools: [
     {
       name: 'macro_start_recording',
@@ -23,7 +23,7 @@ export default defineFeature({
         required: ['name', 'description']
       },
       writes: 'local',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.name || !args.description) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -32,7 +32,7 @@ export default defineFeature({
         }
 
         try {
-          ctx.macroRecorder!.startRecording(args.name as string, args.description as string);
+          res.recorder.startRecording(args.name as string, args.description as string);
           return {
             content: [{
               type: 'text',
@@ -55,14 +55,14 @@ export default defineFeature({
         properties: {}
       },
       writes: 'local',
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const recording = ctx.macroRecorder!.stopRecording();
+          const recording = res.recorder.stopRecording();
           if (!recording) {
             throw new Error('No recording in progress');
           }
 
-          await ctx.macroRecorder!.saveMacro(recording);
+          await res.recorder.saveMacro(recording);
 
           return {
             content: [{
@@ -86,9 +86,9 @@ export default defineFeature({
         properties: {}
       },
       writes: 'none',
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const macros = await ctx.macroRecorder!.listMacros();
+          const macros = await res.recorder.listMacros();
           return {
             content: [{
               type: 'text',
@@ -131,7 +131,7 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'firewall',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.id) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -140,7 +140,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.macroRecorder!.playMacro(args.id as string, {
+          const results = await res.recorder.playMacro(args.id as string, {
             parameters: args.parameters as Record<string, any>,
             dryRun: args.dryRun as boolean
           });
@@ -197,7 +197,7 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'local',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.id) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -206,7 +206,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.macroRecorder!.deleteMacro(args.id as string);
+          await res.recorder.deleteMacro(args.id as string);
           return {
             content: [{
               type: 'text',
@@ -232,7 +232,7 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.id) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -241,12 +241,12 @@ export default defineFeature({
         }
 
         try {
-          const macro = await ctx.macroRecorder!.loadMacro(args.id as string);
+          const macro = await res.recorder.loadMacro(args.id as string);
           if (!macro) {
             throw new Error(`Macro ${args.id} not found`);
           }
 
-          const analysis = ctx.macroRecorder!.analyzeMacro(macro);
+          const analysis = res.recorder.analyzeMacro(macro);
 
           return {
             content: [{
@@ -278,7 +278,7 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'local',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.id) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -287,12 +287,12 @@ export default defineFeature({
         }
 
         try {
-          const macro = await ctx.macroRecorder!.loadMacro(args.id as string);
+          const macro = await res.recorder.loadMacro(args.id as string);
           if (!macro) {
             throw new Error(`Macro ${args.id} not found`);
           }
 
-          const tool = ctx.macroRecorder!.generateTool(macro);
+          const tool = res.recorder.generateTool(macro);
 
           if (args.save) {
             // Save to a file
@@ -328,6 +328,14 @@ export default defineFeature({
           );
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://macros',
+      name: 'Recorded Macros',
+      description: 'List of recorded API macros',
+      read: ({ res }) => res.recorder.listMacros(),
     },
   ],
 });

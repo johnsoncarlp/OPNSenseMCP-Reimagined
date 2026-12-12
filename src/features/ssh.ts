@@ -9,7 +9,8 @@ import { defineFeature } from './define.js';
 export default defineFeature({
   name: 'ssh',
   title: 'Shell over SSH (needs SSH credentials)',
-  resources: () => ({}),
+  // null when SSH is not configured; the `ssh` gate then refuses the call first.
+  resources: ({ ssh }) => ({ ssh }),
   tools: [
     {
       name: 'ssh_execute',
@@ -36,7 +37,7 @@ export default defineFeature({
       },
       writes: 'ssh',
       requires: { ssh: true },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.command) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -45,7 +46,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.sshExecutor!.execute(
+          const result = await res.ssh!.execute(
             args.command as string,
             {
               timeout: args.timeout as number,
@@ -78,12 +79,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { ssh: true },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
           // configctl filter reload regenerates the ruleset and loads it.
           // No separate `pfctl -f /tmp/rules.debug`: that could load a
           // stale file if the reload failed partway or ran asynchronously.
-          const result = await ctx.sshExecutor!.execute('configctl filter reload');
+          const result = await res.ssh!.execute('configctl filter reload');
           const output = [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
 
           return {
@@ -113,9 +114,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { ssh: true },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const result = await ctx.sshExecutor!.getRoutingTable();
+          const result = await res.ssh!.getRoutingTable();
 
           return {
             content: [{
@@ -148,9 +149,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { ssh: true },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         try {
-          const result = await ctx.sshExecutor!.showPfRules({
+          const result = await res.ssh!.showPfRules({
             verbose: args?.verbose as boolean
           });
 
@@ -184,9 +185,9 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { ssh: true },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         try {
-          const result = await ctx.sshExecutor!.backupConfig(
+          const result = await res.ssh!.backupConfig(
             args?.backupName as string
           );
 
@@ -223,7 +224,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { ssh: true },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.backupPath) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -232,7 +233,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.sshExecutor!.restoreConfig(
+          const result = await res.ssh!.restoreConfig(
             args.backupPath as string
           );
 
@@ -261,9 +262,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { ssh: true },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const result = await ctx.sshExecutor!.getSystemStatus();
+          const result = await res.ssh!.getSystemStatus();
 
           return {
             content: [{
@@ -300,7 +301,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { ssh: true },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.sourceInterface || !args.targetIP) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -309,7 +310,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.sshExecutor!.testVLANConnectivity(
+          const result = await res.ssh!.testVLANConnectivity(
             args.sourceInterface as string,
             args.targetIP as string
           );
@@ -351,7 +352,7 @@ export default defineFeature({
       },
       writes: 'ssh',
       requires: { ssh: true },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.commands || !Array.isArray(args.commands)) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -360,7 +361,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.sshExecutor!.executeBatch(
+          const result = await res.ssh!.executeBatch(
             args.commands as string[],
             {
               stopOnError: args.stopOnError as boolean

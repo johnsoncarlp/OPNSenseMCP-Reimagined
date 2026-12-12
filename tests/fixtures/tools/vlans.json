@@ -183,5 +183,29 @@
         }
       }
     }
+  ],
+  "resources": [
+    {
+      "name": "VLANs",
+      "uri": "opnsense://vlans",
+      "description": "List of all configured VLANs",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://vlans",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    }
   ]
 }

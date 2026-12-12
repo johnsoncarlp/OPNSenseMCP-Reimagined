@@ -33,3 +33,8 @@ export function getSafetyConfig(): { dryRun: boolean; readOnly: boolean } {
     readOnly: process.env.OPNSENSE_READ_ONLY === 'true'
   };
 }
+
+/** `host` as a URL: https:// is assumed when it names no scheme. */
+export function formatHostUrl(host: string): string {
+  return host.startsWith('http://') || host.startsWith('https://') ? host : `https://${host}`;
+}

@@ -1,4 +1,7 @@
 {
+  "plugins": {
+    "os-acme-client": "/acmeclient/settings/get"
+  },
   "tools": [
     {
       "name": "acme_get_settings",
@@ -265,5 +268,6 @@
         }
       }
     }
-  ]
+  ],
+  "resources": []
 }

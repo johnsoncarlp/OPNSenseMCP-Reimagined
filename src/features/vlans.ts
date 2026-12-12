@@ -4,12 +4,13 @@
 
 // Tools: VLANs.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { VlanResource } from '../resources/vlan.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'vlans',
   title: 'VLANs',
-  resources: () => ({}),
+  resources: ({ client }) => ({ vlans: new VlanResource(client) }),
   tools: [
     {
       name: 'list_vlans',
@@ -20,8 +21,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '22.1.4' },  // interfaces/vlan_settings
-      handler: async ({ ctx }) => {
-        const vlans = await ctx.vlanResource!.list();
+      handler: async ({ res }) => {
+        const vlans = await res.vlans.list();
         return {
           content: [{
             type: 'text',
@@ -42,14 +43,14 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '22.1.4' },  // interfaces/vlan_settings
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.tag) {
           throw new McpError(
             ErrorCode.InvalidRequest,
             'tag parameter is required'
           );
         }
-        const vlan = await ctx.vlanResource!.findByTag(args.tag as string);
+        const vlan = await res.vlans.findByTag(args.tag as string);
         if (!vlan) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -79,7 +80,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.4' },  // interfaces/vlan_settings
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.interface || !args.tag) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -88,7 +89,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.vlanResource!.create({
+          const result = await res.vlans.create({
             if: args.interface as string,
             tag: args.tag as string,
             descr: args.description as string || '',
@@ -121,7 +122,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.4' },  // interfaces/vlan_settings
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.tag) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -130,7 +131,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.vlanResource!.deleteByTag(args.tag as string);
+          await res.vlans.deleteByTag(args.tag as string);
           return {
             content: [{
               type: 'text',
@@ -158,7 +159,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.4' },  // interfaces/vlan_settings
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.tag || !args.description) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -167,12 +168,12 @@ export default defineFeature({
         }
 
         try {
-          const vlan = await ctx.vlanResource!.findByTag(args.tag as string);
+          const vlan = await res.vlans.findByTag(args.tag as string);
           if (!vlan || !vlan.uuid) {
             throw new Error(`VLAN ${args.tag} not found`);
           }
 
-          await ctx.vlanResource!.update(vlan.uuid, {
+          await res.vlans.update(vlan.uuid, {
             descr: args.description as string
           });
 
@@ -189,6 +190,14 @@ export default defineFeature({
           );
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://vlans',
+      name: 'VLANs',
+      description: 'List of all configured VLANs',
+      read: ({ res }) => res.vlans.list(),
     },
   ],
 });

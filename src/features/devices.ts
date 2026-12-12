@@ -4,12 +4,17 @@
 
 // Tools: Devices: the ARP table and lookups by name, MAC, interface and VLAN.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { DhcpLeaseResource } from '../resources/services/dhcp/leases.js';
+import { ArpTableResource } from '../resources/network/arp.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'devices',
   title: 'Devices (ARP and DHCP)',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    leases: new DhcpLeaseResource(client),
+    arp: new ArpTableResource(client),
+  }),
   tools: [
     {
       name: 'find_device_by_name',
@@ -25,7 +30,7 @@ export default defineFeature({
         required: ['pattern']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.pattern) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -34,7 +39,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.dhcpResource!.findByHostname(args.pattern as string);
+          const results = await res.leases.findByHostname(args.pattern as string);
 
           if (results.length === 0) {
             return {
@@ -46,7 +51,7 @@ export default defineFeature({
           }
 
           const formatted = results.map(lease => 
-            ctx.dhcpResource!.formatLease(lease)
+            res.leases.formatLease(lease)
           );
 
           return {
@@ -77,7 +82,7 @@ export default defineFeature({
         required: ['mac']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.mac) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -86,7 +91,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.dhcpResource!.findByMac(args.mac as string);
+          const results = await res.leases.findByMac(args.mac as string);
 
           if (results.length === 0) {
             return {
@@ -98,7 +103,7 @@ export default defineFeature({
           }
 
           const formatted = results.map(lease => 
-            ctx.dhcpResource!.formatLease(lease)
+            res.leases.formatLease(lease)
           );
 
           return {
@@ -123,9 +128,9 @@ export default defineFeature({
         properties: {}
       },
       writes: 'none',
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const byInterface = await ctx.dhcpResource!.getLeasesByInterface();
+          const byInterface = await res.leases.getLeasesByInterface();
 
           let output = 'Devices by Interface:\n\n';
 
@@ -168,9 +173,9 @@ export default defineFeature({
         properties: {}
       },
       writes: 'none',
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const entries = await ctx.arpResource!.list();
+          const entries = await res.arp.list();
 
           return {
             content: [{
@@ -200,7 +205,7 @@ export default defineFeature({
         required: ['ipPattern']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.ipPattern) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -209,7 +214,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.arpResource!.findByIp(args.ipPattern as string);
+          const results = await res.arp.findByIp(args.ipPattern as string);
 
           if (results.length === 0) {
             return {
@@ -224,7 +229,7 @@ export default defineFeature({
             content: [{
               type: 'text',
               text: `Found ${results.length} ARP entries:\n\n` +
-                    results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+                    results.map(entry => res.arp.formatEntry(entry)).join('\n')
             }]
           };
         } catch (error: any) {
@@ -249,7 +254,7 @@ export default defineFeature({
         required: ['macPattern']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.macPattern) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -258,7 +263,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.arpResource!.findByMac(args.macPattern as string);
+          const results = await res.arp.findByMac(args.macPattern as string);
 
           if (results.length === 0) {
             return {
@@ -273,7 +278,7 @@ export default defineFeature({
             content: [{
               type: 'text',
               text: `Found ${results.length} ARP entries:\n\n` +
-                    results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+                    results.map(entry => res.arp.formatEntry(entry)).join('\n')
             }]
           };
         } catch (error: any) {
@@ -298,7 +303,7 @@ export default defineFeature({
         required: ['interface']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.interface) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -307,7 +312,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.arpResource!.findByInterface(args.interface as string);
+          const results = await res.arp.findByInterface(args.interface as string);
 
           if (results.length === 0) {
             return {
@@ -322,7 +327,7 @@ export default defineFeature({
             content: [{
               type: 'text',
               text: `Found ${results.length} ARP entries on ${args.interface}:\n\n` +
-                    results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+                    results.map(entry => res.arp.formatEntry(entry)).join('\n')
             }]
           };
         } catch (error: any) {
@@ -347,7 +352,7 @@ export default defineFeature({
         required: ['pattern']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.pattern) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -356,7 +361,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.arpResource!.findByHostname(args.pattern as string);
+          const results = await res.arp.findByHostname(args.pattern as string);
 
           if (results.length === 0) {
             return {
@@ -371,7 +376,7 @@ export default defineFeature({
             content: [{
               type: 'text',
               text: `Found ${results.length} ARP entries:\n\n` +
-                    results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+                    results.map(entry => res.arp.formatEntry(entry)).join('\n')
             }]
           };
         } catch (error: any) {
@@ -390,9 +395,9 @@ export default defineFeature({
         properties: {}
       },
       writes: 'none',
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const stats = await ctx.arpResource!.getStats();
+          const stats = await res.arp.getStats();
 
           return {
             content: [{
@@ -426,7 +431,7 @@ export default defineFeature({
         required: ['vlanTag']
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.vlanTag) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -435,7 +440,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.arpResource!.findOnVlan(args.vlanTag as string);
+          const results = await res.arp.findOnVlan(args.vlanTag as string);
 
           if (results.length === 0) {
             return {
@@ -450,7 +455,7 @@ export default defineFeature({
             content: [{
               type: 'text',
               text: `Found ${results.length} devices on VLAN ${args.vlanTag}:\n\n` +
-                    results.map(entry => ctx.arpResource!.formatEntry(entry)).join('\n')
+                    results.map(entry => res.arp.formatEntry(entry)).join('\n')
             }]
           };
         } catch (error: any) {
@@ -460,6 +465,14 @@ export default defineFeature({
           );
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://arp',
+      name: 'ARP Table',
+      description: 'ARP table entries showing IP to MAC mappings',
+      read: ({ res }) => res.arp.list(),
     },
   ],
 });
