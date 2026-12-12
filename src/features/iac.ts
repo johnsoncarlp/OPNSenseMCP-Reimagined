@@ -5,10 +5,23 @@
 // Tools: Infrastructure as code: plan, apply and destroy deployments.
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { DeploymentPlanner } from '../deployment/planner.js';
+import { ExecutionEngine } from '../execution/engine.js';
 import { resourceRegistry } from '../resources/registry.js';
-import { isValidDeploymentName, DEPLOYMENT_NAME_RULE } from '../state/store.js';
+import { ResourceStateStore, isValidDeploymentName, DEPLOYMENT_NAME_RULE } from '../state/store.js';
 import type { ToolContext } from './context.js';
-import { defineFeature } from './define.js';
+import { defineFeature, type FeatureEnv } from './define.js';
+
+// The resource types, which register themselves.
+import '../resources/network/vlan-iac.js';
+import '../resources/firewall/rule-iac.js';
+
+const resources = ({ client }: FeatureEnv) => ({
+  stateStore: new ResourceStateStore(),
+  planner: new DeploymentPlanner(),
+  engine: new ExecutionEngine(client),
+});
+type IaCResources = ReturnType<typeof resources>;
 
 export default defineFeature({
   name: 'iac',
@@ -16,7 +29,7 @@ export default defineFeature({
   disabled: () => process.env.IAC_ENABLED === 'false'
     ? 'IaC features are disabled. Set IAC_ENABLED=true to enable.'
     : null,
-  resources: () => ({}),
+  resources,
   tools: [
     {
       name: 'iac_plan_deployment',
@@ -52,7 +65,11 @@ export default defineFeature({
       },
       writes: 'local',
       connect: false,
-      handler: ({ ctx, args, name }) => handleIaCTool(ctx, name, args),
+      handler: async ({ res, args }) => {
+        const iac = ready(res);
+        requireDeploymentName(args.name);
+        return planDeployment(iac, args);
+      },
     },
     {
       name: 'iac_apply_deployment',
@@ -74,7 +91,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       connect: false,
-      handler: ({ ctx, args, name }) => handleIaCTool(ctx, name, args),
+      handler: async ({ res, args, ctx }) => applyDeployment(ready(res), ctx, args),
     },
     {
       name: 'iac_destroy_deployment',
@@ -96,7 +113,11 @@ export default defineFeature({
       },
       writes: 'firewall',
       connect: false,
-      handler: ({ ctx, args, name }) => handleIaCTool(ctx, name, args),
+      handler: async ({ res, args, ctx }) => {
+        const iac = ready(res);
+        requireDeploymentName(args.deploymentId);
+        return destroyDeployment(iac, ctx, args);
+      },
     },
     {
       name: 'iac_list_resource_types',
@@ -112,69 +133,76 @@ export default defineFeature({
       },
       writes: 'none',
       connect: false,
-      handler: ({ ctx, args, name }) => handleIaCTool(ctx, name, args),
+      handler: async ({ res, args }) => {
+        ready(res);
+        return listResourceTypes(args);
+      },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://iac/resources',
+      name: 'IaC Resource Types',
+      description: 'Available infrastructure resource types',
+      read: async () => ({
+        types: resourceRegistry.listResourceTypes(),
+        definitions: resourceRegistry.exportDefinitions(),
+      }),
+    },
+    {
+      uri: 'opnsense://iac/deployments',
+      name: 'Deployments',
+      description: 'Current infrastructure deployments',
+      read: ({ res }) => res.stateStore.listDeployments(),
+    },
+    {
+      uri: 'opnsense://iac/state',
+      name: 'Resource State',
+      description: 'Current state of managed resources',
+      read: ({ res }) => res.stateStore.getCurrentState(),
     },
   ],
 });
 
-// Moved from the server class: handleIaCTool and the methods it calls.
-export async function handleIaCTool(ctx: ToolContext, name: string, args: any): Promise<CallToolResult> {
-  if (!ctx.planner || !ctx.engine || !ctx.stateStore) {
+/** Unlike other tools, these do not try to connect: they answer this until something has. */
+function ready(res: IaCResources | null): IaCResources {
+  if (!res) {
     throw new McpError(
       ErrorCode.InternalError,
       'IaC components not initialized'
     );
   }
+  return res;
+}
 
-  // Deployment names become state file names: refuse anything but a plain name.
-  // (iac_apply_deployment uses the name of a plan, checked when it was planned.)
-  const deployment = name === 'iac_destroy_deployment' ? args?.deploymentId : args?.name;
-  if ((name === 'iac_plan_deployment' || name === 'iac_destroy_deployment') && !isValidDeploymentName(deployment)) {
+/** Deployment names become state file names: refuse anything but a plain name. */
+function requireDeploymentName(deployment: unknown): void {
+  if (!isValidDeploymentName(deployment)) {
     throw new McpError(ErrorCode.InvalidParams, `Invalid deployment name ${JSON.stringify(deployment)}. ${DEPLOYMENT_NAME_RULE}`);
-  }
-
-  switch (name) {
-    case 'iac_plan_deployment':
-      return planDeployment(ctx, args);
-    
-    case 'iac_apply_deployment':
-      return applyDeployment(ctx, args);
-    
-    case 'iac_destroy_deployment':
-      return destroyDeployment(ctx, args);
-    
-    case 'iac_list_resource_types':
-      return listResourceTypes(args);
-    
-    default:
-      throw new McpError(
-        ErrorCode.InvalidRequest,
-        `Unknown IaC tool: ${name}`
-      );
   }
 }
 
-async function planDeployment(ctx: ToolContext, args: any): Promise<CallToolResult> {
+async function planDeployment(iac: IaCResources, args: any): Promise<CallToolResult> {
   // Create resource instances
   const resources = args.resources.map((r: any) => 
     resourceRegistry.createResource(r.type, r.id, r.name, r.properties)
   );
 
   // Get current state
-  const currentState = await ctx.stateStore!.getDeploymentState(args.name);
+  const currentState = await iac.stateStore.getDeploymentState(args.name);
   const currentResourcesArray = currentState?.resources 
     ? Object.values(currentState.resources)
     : [];
 
   // Create plan
-  const plan = await ctx.planner!.planDeployment(
+  const plan = await iac.planner.planDeployment(
     args.name,
     resources,
     currentResourcesArray
   );
 
   // Store plan for later execution
-  await ctx.stateStore!.storePlan(plan);
+  await iac.stateStore.storePlan(plan);
 
   return {
     content: [{
@@ -184,9 +212,9 @@ async function planDeployment(ctx: ToolContext, args: any): Promise<CallToolResu
   };
 }
 
-async function applyDeployment(ctx: ToolContext, args: any): Promise<CallToolResult> {
+async function applyDeployment(iac: IaCResources, ctx: ToolContext, args: any): Promise<CallToolResult> {
   // Retrieve plan
-  const plan = await ctx.stateStore!.getPlan(args.planId);
+  const plan = await iac.stateStore.getPlan(args.planId);
   if (!plan) {
     throw new McpError(
       ErrorCode.InvalidRequest,
@@ -196,10 +224,10 @@ async function applyDeployment(ctx: ToolContext, args: any): Promise<CallToolRes
 
   // A plan was computed against the state before it ran: apply it once.
   // Planning again diffs against the state this run records.
-  await ctx.stateStore!.deletePlan(args.planId);
+  await iac.stateStore.deletePlan(args.planId);
 
   // Execute plan
-  const result = await ctx.engine!.execute(plan, {
+  const result = await iac.engine.execute(plan, {
     dryRun: false,
     parallel: true,
     maxConcurrency: 5
@@ -210,7 +238,7 @@ async function applyDeployment(ctx: ToolContext, args: any): Promise<CallToolRes
   // Not in dry-run mode: nothing was created, and a placeholder uuid in
   // state would break a later real destroy.
   if (result.executedChanges.length > 0 && !ctx.client?.isDryRun()) {
-    await ctx.stateStore!.updateDeploymentState(plan.name, result, plan);
+    await iac.stateStore.updateDeploymentState(plan.name, result, plan);
   }
 
   return {
@@ -221,8 +249,8 @@ async function applyDeployment(ctx: ToolContext, args: any): Promise<CallToolRes
   };
 }
 
-async function destroyDeployment(ctx: ToolContext, args: any): Promise<CallToolResult> {
-  const deployment = await ctx.stateStore!.getDeploymentState(args.deploymentId);
+async function destroyDeployment(iac: IaCResources, ctx: ToolContext, args: any): Promise<CallToolResult> {
+  const deployment = await iac.stateStore.getDeploymentState(args.deploymentId);
   if (!deployment) {
     throw new McpError(
       ErrorCode.InvalidRequest,
@@ -232,14 +260,14 @@ async function destroyDeployment(ctx: ToolContext, args: any): Promise<CallToolR
 
   // Create destruction plan
   const resourcesArray = Object.values(deployment.resources);
-  const plan = await ctx.planner!.planDestruction(
+  const plan = await iac.planner.planDestruction(
     args.deploymentId,
     resourcesArray
   );
 
   // Execute destruction. Keep going past a failed delete, so one stuck
   // resource does not leave the others in place.
-  const result = await ctx.engine!.execute(plan, {
+  const result = await iac.engine.execute(plan, {
     dryRun: false,
     force: args.force,
     continueOnError: true
@@ -248,10 +276,10 @@ async function destroyDeployment(ctx: ToolContext, args: any): Promise<CallToolR
   // Dry run: nothing was deleted, so the state stays as it is.
   if (!ctx.client?.isDryRun()) {
     if (result.success) {
-      await ctx.stateStore!.deleteDeployment(args.deploymentId);
+      await iac.stateStore.deleteDeployment(args.deploymentId);
     } else if (result.executedChanges.length > 0) {
       // Drop what was deleted and keep the rest, so destroy can be retried.
-      await ctx.stateStore!.updateDeploymentState(args.deploymentId, result, plan);
+      await iac.stateStore.updateDeploymentState(args.deploymentId, result, plan);
     }
   }
 

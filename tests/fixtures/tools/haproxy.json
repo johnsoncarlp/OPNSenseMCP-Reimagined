@@ -1,4 +1,7 @@
 {
+  "plugins": {
+    "os-haproxy": "/haproxy/settings/get"
+  },
   "tools": [
     {
       "name": "haproxy_service_control",
@@ -1338,6 +1341,74 @@
         "dryRun": {
           "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
         }
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "HAProxy Backends",
+      "uri": "opnsense://haproxy/backends",
+      "description": "HAProxy backend configurations",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://haproxy/backends",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HAProxy Frontends",
+      "uri": "opnsense://haproxy/frontends",
+      "description": "HAProxy frontend configurations",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://haproxy/frontends",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HAProxy Statistics",
+      "uri": "opnsense://haproxy/stats",
+      "description": "HAProxy statistics and health status",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://haproxy/stats",
+            "mimeType": "application/json",
+            "text": "{\n  \"frontends\": {},\n  \"backends\": {}\n}"
+          }
+        ]
       }
     }
   ]

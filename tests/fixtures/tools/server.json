@@ -70,5 +70,29 @@
         }
       }
     }
+  ],
+  "resources": [
+    {
+      "name": "Connection Status",
+      "uri": "opnsense://status",
+      "description": "OPNsense connection status",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://status",
+            "mimeType": "application/json",
+            "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\"\n}"
+          }
+        ]
+      }
+    }
   ]
 }

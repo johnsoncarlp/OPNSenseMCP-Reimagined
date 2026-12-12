@@ -6,7 +6,7 @@
  * (src/features/<area>.ts) owns the area's resources and tools; what each
  * tool changes and needs is declared on the tool itself.
  */
-import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import { ErrorCode, McpError, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { OPNSenseAPIClient } from '../api/client.js';
 import type { MacroRecorder } from '../macro/index.js';
 import type SSHExecutor from '../resources/ssh/executor.js';
@@ -60,21 +60,56 @@ export interface ToolCall<R> {
   res: R;
   /** The call's arguments, not validated: a client can send anything. */
   args: Record<string, unknown>;
-  /** The tool called. */
-  name: string;
   ctx: ToolContext;
 }
 
-export interface FeatureTool<R> {
+interface ToolDeclaration {
   name: string;
   description: string;
   inputSchema: Tool['inputSchema'];
   /** What the tool changes; see ToolWrites. */
   writes: ToolWrites;
   requires?: ToolRequires;
-  /** false: the handler runs without connecting first, so `res` is null until something has connected. Default true. */
-  connect?: boolean;
-  handler: (call: ToolCall<R>) => Promise<CallToolResult>;
+}
+
+/** A tool declares what it is, and how it runs in one of three ways. */
+export type FeatureTool<R> = ToolDeclaration & (
+  | {
+    /** Builds the whole answer. Runs once the server is connected. */
+    handler: (call: ToolCall<R>) => Promise<CallToolResult>;
+    connect?: true;
+    json?: undefined;
+  }
+  | {
+    /**
+     * Returns a value that is answered as JSON, or as a dry-run note when it
+     * is an object with `dryRun: true`. An error becomes "<tool> failed: ...".
+     */
+    json: (call: ToolCall<R>) => Promise<unknown>;
+    connect?: true;
+    handler?: undefined;
+  }
+  | {
+    /** Runs without connecting first: `res` is null until something has connected. */
+    connect: false;
+    handler: (call: ToolCall<R | null>) => Promise<CallToolResult>;
+    json?: undefined;
+  }
+);
+
+/** The text argument `name`; a missing or empty one is an error the caller can act on. */
+export function required(args: Record<string, unknown>, name: string): string {
+  const value = args[name];
+  if (value === undefined || value === '') throw new McpError(ErrorCode.InvalidRequest, `${name} is required`);
+  return value as string;
+}
+
+/** An `opnsense://` resource: what a client can read without calling a tool. Answered as JSON. */
+export interface FeatureMcpResource<R> {
+  uri: string;
+  name: string;
+  description: string;
+  read: (call: Pick<ToolCall<R>, 'res' | 'ctx'>) => Promise<unknown>;
 }
 
 export interface Feature<R = unknown> {
@@ -89,6 +124,7 @@ export interface Feature<R = unknown> {
   /** Builds the feature's resources for a connected client. */
   resources: (env: FeatureEnv) => R;
   tools: ReadonlyArray<FeatureTool<R>>;
+  mcpResources?: ReadonlyArray<FeatureMcpResource<R>>;
 }
 
 /**

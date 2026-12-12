@@ -176,5 +176,79 @@
         }
       }
     }
+  ],
+  "resources": [
+    {
+      "name": "IaC Resource Types",
+      "uri": "opnsense://iac/resources",
+      "description": "Available infrastructure resource types",
+      "mimeType": "application/json",
+      "hidden": [
+        "noIac"
+      ],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://iac/resources",
+            "mimeType": "application/json",
+            "text": "{\n  \"types\": [\n    \"opnsense:network:vlan\",\n    \"opnsense:firewall:rule\"\n  ],\n  \"definitions\": {\n    \"opnsense:network:vlan\": {\n      \"category\": \"network\",\n      \"description\": \"Virtual LAN (VLAN) interface configuration\",\n      \"schema\": {\n        \"type\": \"object\",\n        \"shape\": {\n          \"interface\": {\n            \"def\": {\n              \"type\": \"string\"\n            },\n            \"type\": \"string\"\n          },\n          \"tag\": {\n            \"def\": {\n              \"type\": \"number\",\n              \"checks\": [\n                {},\n                {}\n              ]\n            },\n            \"type\": \"number\",\n            \"isFinite\": true\n          },\n          \"description\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"pcp\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"optional\",\n                  \"innerType\": {\n                    \"def\": {\n                      \"type\": \"number\",\n                      \"checks\": [\n                        {},\n                        {}\n                      ]\n                    },\n                    \"type\": \"number\",\n                    \"isFinite\": true\n                  }\n                },\n                \"type\": \"optional\"\n              },\n              \"defaultValue\": 0\n            },\n            \"type\": \"default\"\n          },\n          \"enabled\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"optional\",\n                  \"innerType\": {\n                    \"def\": {\n                      \"type\": \"boolean\"\n                    },\n                    \"type\": \"boolean\"\n                  }\n                },\n                \"type\": \"optional\"\n              },\n              \"defaultValue\": true\n            },\n            \"type\": \"default\"\n          }\n        }\n      },\n      \"examples\": [\n        {\n          \"name\": \"Guest Network VLAN\",\n          \"description\": \"Create a VLAN for guest network isolation\",\n          \"properties\": {\n            \"interface\": \"igc1\",\n            \"tag\": 100,\n            \"description\": \"Guest Network VLAN\"\n          }\n        },\n        {\n          \"name\": \"IoT VLAN\",\n          \"description\": \"Create a VLAN for IoT devices\",\n          \"properties\": {\n            \"interface\": \"igc1\",\n            \"tag\": 200,\n            \"description\": \"IoT Devices VLAN\",\n            \"pcp\": 1\n          }\n        }\n      ]\n    },\n    \"opnsense:firewall:rule\": {\n      \"category\": \"firewall\",\n      \"description\": \"Firewall filter rule configuration\",\n      \"schema\": {\n        \"type\": \"object\",\n        \"shape\": {\n          \"enabled\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"boolean\"\n                },\n                \"type\": \"boolean\"\n              },\n              \"defaultValue\": true\n            },\n            \"type\": \"default\"\n          },\n          \"action\": {\n            \"def\": {\n              \"type\": \"enum\",\n              \"entries\": {\n                \"pass\": \"pass\",\n                \"block\": \"block\",\n                \"reject\": \"reject\"\n              }\n            },\n            \"type\": \"enum\",\n            \"enum\": {\n              \"pass\": \"pass\",\n              \"block\": \"block\",\n              \"reject\": \"reject\"\n            },\n            \"options\": [\n              \"pass\",\n              \"block\",\n              \"reject\"\n            ]\n          },\n          \"interface\": {\n            \"def\": {\n              \"type\": \"string\"\n            },\n            \"type\": \"string\"\n          },\n          \"direction\": {\n            \"def\": {\n              \"type\": \"enum\",\n              \"entries\": {\n                \"in\": \"in\",\n                \"out\": \"out\"\n              }\n            },\n            \"type\": \"enum\",\n            \"enum\": {\n              \"in\": \"in\",\n              \"out\": \"out\"\n            },\n            \"options\": [\n              \"in\",\n              \"out\"\n            ]\n          },\n          \"ipprotocol\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"enum\",\n                  \"entries\": {\n                    \"inet\": \"inet\",\n                    \"inet6\": \"inet6\",\n                    \"inet46\": \"inet46\"\n                  }\n                },\n                \"type\": \"enum\",\n                \"enum\": {\n                  \"inet\": \"inet\",\n                  \"inet6\": \"inet6\",\n                  \"inet46\": \"inet46\"\n                },\n                \"options\": [\n                  \"inet\",\n                  \"inet6\",\n                  \"inet46\"\n                ]\n              },\n              \"defaultValue\": \"inet\"\n            },\n            \"type\": \"default\"\n          },\n          \"protocol\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              },\n              \"defaultValue\": \"any\"\n            },\n            \"type\": \"default\"\n          },\n          \"source\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              },\n              \"defaultValue\": \"any\"\n            },\n            \"type\": \"default\"\n          },\n          \"sourcePort\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"destination\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              },\n              \"defaultValue\": \"any\"\n            },\n            \"type\": \"default\"\n          },\n          \"destinationPort\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"gateway\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"log\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"boolean\"\n                },\n                \"type\": \"boolean\"\n              },\n              \"defaultValue\": false\n            },\n            \"type\": \"default\"\n          },\n          \"description\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"category\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"quick\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"boolean\"\n                },\n                \"type\": \"boolean\"\n              },\n              \"defaultValue\": true\n            },\n            \"type\": \"default\"\n          },\n          \"sequence\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"number\",\n                  \"checks\": []\n                },\n                \"type\": \"number\",\n                \"isFinite\": true\n              }\n            },\n            \"type\": \"optional\"\n          }\n        }\n      },\n      \"examples\": [\n        {\n          \"name\": \"Allow SSH\",\n          \"description\": \"Allow SSH access to the firewall\",\n          \"properties\": {\n            \"enabled\": true,\n            \"action\": \"pass\",\n            \"interface\": \"wan\",\n            \"direction\": \"in\",\n            \"protocol\": \"tcp\",\n            \"source\": \"any\",\n            \"destination\": \"any\",\n            \"destinationPort\": \"22\",\n            \"description\": \"Allow SSH access\"\n          }\n        },\n        {\n          \"name\": \"Block All\",\n          \"description\": \"Block all incoming traffic on WAN\",\n          \"properties\": {\n            \"enabled\": true,\n            \"action\": \"block\",\n            \"interface\": \"wan\",\n            \"direction\": \"in\",\n            \"protocol\": \"any\",\n            \"source\": \"any\",\n            \"destination\": \"any\",\n            \"description\": \"Block all incoming traffic\"\n          }\n        }\n      ]\n    }\n  }\n}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Deployments",
+      "uri": "opnsense://iac/deployments",
+      "description": "Current infrastructure deployments",
+      "mimeType": "application/json",
+      "hidden": [
+        "noIac"
+      ],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://iac/deployments",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Resource State",
+      "uri": "opnsense://iac/state",
+      "description": "Current state of managed resources",
+      "mimeType": "application/json",
+      "hidden": [
+        "noIac"
+      ],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://iac/state",
+            "mimeType": "application/json",
+            "text": "{}"
+          }
+        ]
+      }
+    }
   ]
 }

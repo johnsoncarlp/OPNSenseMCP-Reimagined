@@ -15,6 +15,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 let api: http.Server;
 let client: Client;
 let probes = 0;
+let probing: (() => void) | undefined;
 
 beforeAll(async () => {
   api = http.createServer((req, res) => {
@@ -30,7 +31,10 @@ beforeAll(async () => {
       setTimeout(() => res.end(JSON.stringify({ product_version: '26.1' })), 300);
       return;
     }
-    res.end(JSON.stringify({ rows: [] }));
+    // Plugin probes run after the connection test and are slow too.
+    const slow = /haproxy|acmeclient/.test(req.url ?? '');
+    if (slow) probing?.();
+    setTimeout(() => res.end(JSON.stringify({ rows: [] })), slow ? 300 : 0);
   });
   await new Promise<void>(r => api.listen(0, '127.0.0.1', r));
   const repo = process.cwd();
@@ -52,8 +56,12 @@ afterAll(async () => {
 describe('ensureInitialized', () => {
   it('runs one initialization for concurrent first calls', async () => {
     expect(probes).toBe(1);
-    await Promise.all(Array.from({ length: 5 }, () =>
-      client.callTool({ name: 'list_kea_subnets', arguments: {} }).catch(() => undefined)));
+    const call = () => client.callTool({ name: 'list_kea_subnets', arguments: {} })
+      .then(r => JSON.stringify(r.content), e => (e as Error).message);
+    // One more call arrives late: connected, but still probing for plugins.
+    const late = new Promise<string>(resolve => { probing = () => { probing = undefined; resolve(call()); }; });
+    const answers = await Promise.all([...Array.from({ length: 5 }, call), late]);
     expect(probes).toBe(2);
+    expect(answers.filter(a => /Cannot read prop|null/.test(a))).toEqual([]);
   }, 30000);
 });

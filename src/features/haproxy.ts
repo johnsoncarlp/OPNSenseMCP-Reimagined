@@ -4,6 +4,7 @@
 
 // Tools: HAProxy (os-haproxy plugin).
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { HAProxyResource } from '../resources/services/haproxy/index.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
@@ -12,7 +13,7 @@ export default defineFeature({
   plugins: {
     'os-haproxy': '/haproxy/settings/get',
   },
-  resources: () => ({}),
+  resources: ({ client }) => ({ haproxy: new HAProxyResource(client) }),
   tools: [
     {
       name: 'haproxy_service_control',
@@ -30,7 +31,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.action) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -40,7 +41,7 @@ export default defineFeature({
 
         try {
           if (args.action === 'status') {
-            const status = await ctx.haproxyResource!.getServiceStatus();
+            const status = await res.haproxy.getServiceStatus();
             return {
               content: [{
                 type: 'text',
@@ -48,7 +49,7 @@ export default defineFeature({
               }]
             };
           } else {
-            const result = await ctx.haproxyResource!.controlService(args.action as any);
+            const result = await res.haproxy.controlService(args.action as any);
             return {
               content: [{
                 type: 'text',
@@ -98,7 +99,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.name || !args.mode || !args.balance) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -107,7 +108,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.haproxyResource!.createBackend({
+          const result = await res.haproxy.createBackend({
             name: args.name as string,
             mode: args.mode as 'http' | 'tcp',
             balance: args.balance as any,
@@ -138,9 +139,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const backends = await ctx.haproxyResource!.listBackends();
+          const backends = await res.haproxy.listBackends();
           return {
             content: [{
               type: 'text',
@@ -167,7 +168,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -176,7 +177,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.haproxyResource!.deleteBackend(args.uuid as string);
+          await res.haproxy.deleteBackend(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -225,7 +226,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.name || !args.bind || !args.mode || !args.backend) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -234,7 +235,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.haproxyResource!.createFrontend({
+          const result = await res.haproxy.createFrontend({
             name: args.name as string,
             bind: args.bind as string,
             mode: args.mode as 'http' | 'tcp',
@@ -270,9 +271,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const frontends = await ctx.haproxyResource!.listFrontends();
+          const frontends = await res.haproxy.listFrontends();
           return {
             content: [{
               type: 'text',
@@ -299,7 +300,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -308,7 +309,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.haproxyResource!.deleteFrontend(args.uuid as string);
+          await res.haproxy.deleteFrontend(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -332,9 +333,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.7' },  // trust/cert
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const certificates = await ctx.haproxyResource!.listCertificates();
+          const certificates = await res.haproxy.listCertificates();
           return {
             content: [{
               type: 'text',
@@ -375,7 +376,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.7' },  // trust/cert
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.name || !args.type) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -384,7 +385,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.haproxyResource!.createCertificate({
+          const result = await res.haproxy.createCertificate({
             name: args.name as string,
             type: args.type as any,
             cn: args.cn as string,
@@ -447,7 +448,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.frontend || !args.name || !args.expression || !args.value) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -456,7 +457,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.haproxyResource!.addACLToFrontend(
+          const result = await res.haproxy.addACLToFrontend(
             args.frontend as string,
             {
               name: args.name as string,
@@ -527,7 +528,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.frontend || !args.type) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -536,7 +537,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.haproxyResource!.addActionToFrontend(
+          const result = await res.haproxy.addActionToFrontend(
             args.frontend as string,
             {
               type: args.type as any,
@@ -573,9 +574,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const stats = await ctx.haproxyResource!.getStats();
+          const stats = await res.haproxy.getStats();
           return {
             content: [{
               type: 'text',
@@ -602,7 +603,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.backend) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -611,7 +612,7 @@ export default defineFeature({
         }
 
         try {
-          const health = await ctx.haproxyResource!.getBackendHealth(args.backend as string);
+          const health = await res.haproxy.getBackendHealth(args.backend as string);
           return {
             content: [{
               type: 'text',
@@ -647,7 +648,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -663,7 +664,7 @@ export default defineFeature({
           if (args.description !== undefined) updates.description = args.description;
           if (args.enabled !== undefined) updates.enabled = args.enabled;
 
-          await ctx.haproxyResource!.updateBackend(args.uuid as string, updates);
+          await res.haproxy.updateBackend(args.uuid as string, updates);
           return {
             content: [{
               type: 'text',
@@ -687,7 +688,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -696,7 +697,7 @@ export default defineFeature({
         }
 
         try {
-          const backend = await ctx.haproxyResource!.getBackend(args.uuid as string);
+          const backend = await res.haproxy.getBackend(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -733,7 +734,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -757,7 +758,7 @@ export default defineFeature({
             };
           }
 
-          await ctx.haproxyResource!.updateFrontend(args.uuid as string, updates);
+          await res.haproxy.updateFrontend(args.uuid as string, updates);
           return {
             content: [{
               type: 'text',
@@ -781,7 +782,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -790,7 +791,7 @@ export default defineFeature({
         }
 
         try {
-          const frontend = await ctx.haproxyResource!.getFrontend(args.uuid as string);
+          const frontend = await res.haproxy.getFrontend(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -827,7 +828,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.backend || !args.name || !args.address || !args.port) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -852,7 +853,7 @@ export default defineFeature({
           if (args.checkInterval !== undefined) server.checkInterval = args.checkInterval;
           if (args.maxConnections !== undefined) server.maxConnections = args.maxConnections;
 
-          const result = await ctx.haproxyResource!.addServerToBackend(
+          const result = await res.haproxy.addServerToBackend(
             args.backend as string,
             server as any
           );
@@ -891,7 +892,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -913,7 +914,7 @@ export default defineFeature({
           if (args.checkEnabled !== undefined) updates.checkEnabled = args.checkEnabled;
           if (args.maxConnections !== undefined) updates.maxConnections = args.maxConnections;
 
-          await ctx.haproxyResource!.updateServer(args.uuid as string, updates);
+          await res.haproxy.updateServer(args.uuid as string, updates);
           return {
             content: [{
               type: 'text',
@@ -937,7 +938,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -946,7 +947,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.haproxyResource!.deleteServer(args.uuid as string);
+          await res.haproxy.deleteServer(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -988,7 +989,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -1004,7 +1005,7 @@ export default defineFeature({
           if (args.negate !== undefined) updates.negate = args.negate;
           if (args.enabled !== undefined) updates.enabled = args.enabled;
 
-          await ctx.haproxyResource!.updateACL(args.uuid as string, updates);
+          await res.haproxy.updateACL(args.uuid as string, updates);
           return {
             content: [{
               type: 'text',
@@ -1029,7 +1030,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -1038,7 +1039,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.haproxyResource!.deleteACL(args.uuid as string);
+          await res.haproxy.deleteACL(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -1089,7 +1090,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -1107,7 +1108,7 @@ export default defineFeature({
           if (args.value !== undefined) updates.value = args.value;
           if (args.enabled !== undefined) updates.enabled = args.enabled;
 
-          await ctx.haproxyResource!.updateAction(args.uuid as string, updates);
+          await res.haproxy.updateAction(args.uuid as string, updates);
           return {
             content: [{
               type: 'text',
@@ -1132,7 +1133,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { plugin: 'os-haproxy' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -1141,7 +1142,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.haproxyResource!.deleteAction(args.uuid as string);
+          await res.haproxy.deleteAction(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -1152,6 +1153,26 @@ export default defineFeature({
           throw new McpError(ErrorCode.InvalidRequest, error.message);
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://haproxy/backends',
+      name: 'HAProxy Backends',
+      description: 'HAProxy backend configurations',
+      read: ({ res }) => res.haproxy.listBackends(),
+    },
+    {
+      uri: 'opnsense://haproxy/frontends',
+      name: 'HAProxy Frontends',
+      description: 'HAProxy frontend configurations',
+      read: ({ res }) => res.haproxy.listFrontends(),
+    },
+    {
+      uri: 'opnsense://haproxy/stats',
+      name: 'HAProxy Statistics',
+      description: 'HAProxy statistics and health status',
+      read: ({ res }) => res.haproxy.getStats(),
     },
   ],
 });

@@ -4,29 +4,14 @@
 
 // Tools: Status and diagnostics: gateway status, ping, traceroute, WireGuard status.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { statusHandler } from './shared.js';
-import { defineFeature, type FeatureTool } from './define.js';
+import { StatusResource } from '../resources/diagnostics/status.js';
+import { WireGuardResource } from '../resources/services/vpn/wireguard.js';
+import { defineFeature } from './define.js';
 
-// One handler for ping_host, traceroute_host (one switch case before).
-const pingHostHandler: FeatureTool<unknown>['handler'] = async ({ ctx, args, name }) => {
-  if (!args?.host) throw new McpError(ErrorCode.InvalidRequest, 'host parameter is required');
-  try {
-    const result = name === 'ping_host'
-      ? await ctx.statusResource!.ping(args.host as string, {
-          seconds: args.seconds as number | undefined,
-          family: args.family as 'ip' | 'ip6' | undefined,
-          sourceAddress: args.sourceAddress as string | undefined,
-        })
-      : await ctx.statusResource!.traceroute(args.host as string, {
-          ipproto: args.ipproto as 'inet' | 'inet6' | undefined,
-          protocol: args.protocol as 'udp' | 'icmp' | undefined,
-          sourceAddress: args.sourceAddress as string | undefined,
-        });
-    return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
-  } catch (error: any) {
-    throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
-  }
-};
+function host(args: Record<string, unknown>): string {
+  if (!args.host) throw new McpError(ErrorCode.InvalidRequest, 'host parameter is required');
+  return args.host as string;
+}
 
 export default defineFeature({
   name: 'diagnostics',
@@ -35,7 +20,10 @@ export default defineFeature({
     // WireGuard moved from the os-wireguard plugin into core in 24.1.
     'os-wireguard': '/wireguard/general/get',
   },
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    status: new StatusResource(client),
+    wireguard: new WireGuardResource(client),
+  }),
   tools: [
     {
       name: 'get_gateway_status',
@@ -43,7 +31,7 @@ export default defineFeature({
       inputSchema: { type: 'object', properties: {} },
       writes: 'none',
       requires: { minVersion: '20.7.4' },
-      handler: statusHandler,
+      json: ({ res }) => res.status.gateways(),
     },
     {
       name: 'ping_host',
@@ -60,7 +48,11 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '23.1.6' },
-      handler: pingHostHandler,
+      json: async ({ res, args }) => res.status.ping(host(args), {
+        seconds: args.seconds as number | undefined,
+        family: args.family as 'ip' | 'ip6' | undefined,
+        sourceAddress: args.sourceAddress as string | undefined,
+      }),
     },
     {
       name: 'traceroute_host',
@@ -77,7 +69,11 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '23.1.7' },
-      handler: pingHostHandler,
+      json: async ({ res, args }) => res.status.traceroute(host(args), {
+        ipproto: args.ipproto as 'inet' | 'inet6' | undefined,
+        protocol: args.protocol as 'udp' | 'icmp' | undefined,
+        sourceAddress: args.sourceAddress as string | undefined,
+      }),
     },
     {
       name: 'get_wireguard_status',
@@ -85,7 +81,7 @@ export default defineFeature({
       inputSchema: { type: 'object', properties: {} },
       writes: 'none',
       requires: { minVersion: '24.1', plugin: 'os-wireguard' },
-      handler: statusHandler,
+      json: ({ res }) => res.wireguard.overview(),
     },
   ],
 });

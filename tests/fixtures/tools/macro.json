@@ -222,5 +222,29 @@
         }
       }
     }
+  ],
+  "resources": [
+    {
+      "name": "Recorded Macros",
+      "uri": "opnsense://macros",
+      "description": "List of recorded API macros",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://macros",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    }
   ]
 }

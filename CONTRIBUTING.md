@@ -75,7 +75,9 @@ Pull requests for new tools are welcome. A good tool:
 - **Uses the API.** SSH is a fallback for what the API cannot do.
 - **Lives in its feature.** Add it to `tools` in `src/features/<area>.ts`; the
   fields are documented in `src/features/define.ts`. A new area is a new file
-  with `defineFeature({ ... })`, plus its line in `src/features/index.ts`.
+  with `defineFeature({ ... })`, plus its line in `src/features/index.ts`. The
+  feature builds its own resource classes (`resources`) and can offer
+  `opnsense://` resources (`mcpResources`).
 - **Is gated.** `requires.minVersion` is the first OPNsense release that has
   every endpoint the tool calls, and `requires.plugin` the plugin that
   provides it, if any. `npm run audit:api` and the

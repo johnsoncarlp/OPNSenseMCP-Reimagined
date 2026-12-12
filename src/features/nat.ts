@@ -5,24 +5,13 @@
 // Tools: NAT: outbound, one-to-one, NPT and port forwards.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { flag } from '../utils/flag.js';
-import { defineFeature, type FeatureTool } from './define.js';
-
-// One handler for nat_list_one_to_one, nat_list_npt (one switch case before).
-const natListOneToOneHandler: FeatureTool<unknown>['handler'] = async ({ ctx, args, name }) => {
-  try {
-    const rules = name === 'nat_list_npt'
-      ? await ctx.natResource!.listNPTRules()
-      : await ctx.natResource!.listOneToOneRules();
-    return { content: [{ type: 'text', text: JSON.stringify(rules, null, 2) }] };
-  } catch (error: any) {
-    throw new McpError(ErrorCode.InternalError, `${name} failed: ${error.message}`);
-  }
-};
+import { NATResource } from '../resources/firewall/nat.js';
+import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'nat',
   title: 'NAT',
-  resources: () => ({}),
+  resources: ({ client, ssh }) => ({ nat: new NATResource(client, ssh) }),
   tools: [
     {
       name: 'nat_list_outbound',
@@ -33,9 +22,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { configReadBefore: '26.1' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const rules = await ctx.natResource!.listOutboundRules();
+          const rules = await res.nat.listOutboundRules();
           return {
             content: [{
               type: 'text',
@@ -56,7 +45,7 @@ export default defineFeature({
       inputSchema: { type: 'object', properties: {} },
       writes: 'none',
       requires: { minVersion: '24.1.9' },  // firewall/one_to_one and firewall/npt: API-only listings
-      handler: natListOneToOneHandler,
+      json: ({ res }) => res.nat.listOneToOneRules(),
     },
     {
       name: 'nat_list_npt',
@@ -64,7 +53,7 @@ export default defineFeature({
       inputSchema: { type: 'object', properties: {} },
       writes: 'none',
       requires: { minVersion: '24.1' },  // firewall/one_to_one and firewall/npt: API-only listings
-      handler: natListOneToOneHandler,
+      json: ({ res }) => res.nat.listNPTRules(),
     },
     {
       name: 'nat_list_port_forwards',
@@ -75,9 +64,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { configReadBefore: '26.1' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const rules = await ctx.natResource!.listPortForwards();
+          const rules = await res.nat.listPortForwards();
           return {
             content: [{
               type: 'text',
@@ -101,9 +90,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { configReadBefore: '26.1.11' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const mode = await ctx.natResource!.getOutboundMode();
+          const mode = await res.nat.getOutboundMode();
           return {
             content: [{
               type: 'text',
@@ -134,7 +123,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { sshBefore: '26.1.11' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args, ctx }) => {
         if (!args || !args.mode) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -143,7 +132,7 @@ export default defineFeature({
         }
 
         try {
-          const success = await ctx.natResource!.setOutboundMode(args.mode as any);
+          const success = await res.nat.setOutboundMode(args.mode as any);
           return {
             content: [{
               type: 'text',
@@ -177,7 +166,7 @@ export default defineFeature({
         required: ['interface', 'source_net', 'destination_net']
       },
       writes: 'firewall',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args, ctx }) => {
         if (!args || !args.interface || !args.source_net || !args.destination_net) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -186,7 +175,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.natResource!.createOutboundRule({
+          const result = await res.nat.createOutboundRule({
             interface: args.interface as string,
             source_net: args.source_net as string,
             destination_net: args.destination_net as string,
@@ -222,7 +211,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { partlySshBefore: '26.1' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args, ctx }) => {
         if (!args || (!args.uuid && !args.description)) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -233,7 +222,7 @@ export default defineFeature({
         try {
           // Use description for SSH mode, UUID for API mode
           const identifier = args.description || args.uuid;
-          await ctx.natResource!.deleteOutboundRule(identifier as string);
+          await res.nat.deleteOutboundRule(identifier as string);
           return {
             content: [{
               type: 'text',
@@ -266,7 +255,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { sshBefore: '26.1' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args, ctx }) => {
         if (!args || !args.interface || !args.protocol || !args.destination_port || !args.target) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -275,7 +264,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.natResource!.createPortForward({
+          const result = await res.nat.createPortForward({
             interface: args.interface as string,
             protocol: args.protocol as string,
             destination_port: args.destination_port as string,
@@ -311,7 +300,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { sshBefore: '26.1' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args, ctx }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -320,7 +309,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.natResource!.deletePortForward(args.uuid as string);
+          await res.nat.deletePortForward(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -344,9 +333,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { configReadBefore: '26.1.11' },
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const analysis = await ctx.natResource!.analyzeNATConfiguration();
+          const analysis = await res.nat.analyzeNATConfiguration();
           return {
             content: [{
               type: 'text',
@@ -383,9 +372,9 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
         properties: {}
       },
       writes: 'firewall',
-      handler: async ({ ctx }) => {
+      handler: async ({ res, ctx }) => {
         try {
-          await ctx.natResource!.applyNATChanges();
+          await res.nat.applyNATChanges();
           return {
             content: [{
               type: 'text',

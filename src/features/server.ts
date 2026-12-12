@@ -7,7 +7,7 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { OPNSenseAPIClient } from '../api/client.js';
 import { isProbeDeniedByPrivilege } from '../utils/connection-probe.js';
 import { logger } from '../utils/logger.js';
-import { ConfigSchema, getSafetyConfig } from '../config.js';
+import { ConfigSchema, formatHostUrl, getSafetyConfig } from '../config.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
@@ -41,7 +41,7 @@ export default defineFeature({
         try {
           // The schema asks for a hostname or IP; add https:// the way the
           // environment path does, so a bare host is not rejected as a URL.
-          const configArgs = typeof args.host === 'string' ? { ...args, host: ctx.formatHostUrl(args.host) } : args;
+          const configArgs = typeof args.host === 'string' ? { ...args, host: formatHostUrl(args.host) } : args;
           const config = { ...ConfigSchema.parse(configArgs), caPath: process.env.OPNSENSE_CA_PATH, ...getSafetyConfig() };
           if (config.readOnly) {
             logger.warn('OPNsense client (re)configured in READ-ONLY mode (OPNSENSE_READ_ONLY=true) — mutating calls will be rejected.');
@@ -60,10 +60,7 @@ export default defineFeature({
           }
 
           if (test.success || probeDenied) {
-            ctx.client = client;
-            ctx.lastInitError = null;
-            await ctx.detectFirmwareVersion(client, test.version);
-            ctx.buildResources(client);
+            await ctx.adoptClient(client, test.version);
 
             return {
               content: [{
@@ -104,6 +101,14 @@ export default defineFeature({
           }]
         };
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://status',
+      name: 'Connection Status',
+      description: 'OPNsense connection status',
+      read: ({ ctx }) => ctx.client!.testConnection(),
     },
   ],
 });

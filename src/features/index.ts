@@ -7,7 +7,7 @@
  * derived from what the tools declare.
  */
 import type { Feature, ToolWrites } from './define.js';
-import { gateTables, pluginProbes, registerFeatures, toolWrites, type RegisteredTool } from './registry.js';
+import { gateTables, mcpResources, pluginProbes, registerFeatures, toolWrites, type RegisteredTool } from './registry.js';
 import type { GateTables } from '../utils/opnsense-version.js';
 import server from './server.js';
 import firewallRules from './firewall-rules.js';
@@ -60,6 +60,9 @@ export const TOOLS: readonly RegisteredTool[] = registerFeatures(FEATURES);
 
 /** Tool by name. */
 export const TOOLS_BY_NAME: ReadonlyMap<string, RegisteredTool> = new Map(TOOLS.map(t => [t.definition.name, t]));
+
+/** Every opnsense:// resource by URI, in ListResources order. */
+export const MCP_RESOURCES = mcpResources(FEATURES);
 
 /** What each tool changes. */
 export const TOOL_WRITES: Readonly<Record<string, ToolWrites>> = toolWrites(TOOLS);

@@ -4,12 +4,13 @@
 
 // Tools: Monit.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { MonitResource } from '../resources/services/monitoring/monit.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'monit',
   title: 'Monit',
-  resources: () => ({}),
+  resources: ({ client }) => ({ monit: new MonitResource(client) }),
   tools: [
     {
       name: 'monit_status',
@@ -20,9 +21,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const status = await ctx.monitResource!.getStatus();
+          const status = await res.monit.getStatus();
           return {
             content: [{ type: 'text', text: JSON.stringify(status, null, 2) }]
           };
@@ -40,9 +41,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const overview = await ctx.monitResource!.getOverview();
+          const overview = await res.monit.getOverview();
           return {
             content: [{ type: 'text', text: JSON.stringify(overview, null, 2) }]
           };
@@ -74,12 +75,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.name || !args?.type) {
           throw new McpError(ErrorCode.InvalidRequest, 'name and type are required');
         }
         try {
-          const result = await ctx.monitResource!.addService({
+          const result = await res.monit.addService({
             name: args.name as string,
             type: args.type as string,
             enabled: args.enabled as boolean | undefined,
@@ -114,12 +115,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.monitResource!.updateService(args.uuid as string, {
+          await res.monit.updateService(args.uuid as string, {
             enabled: args.enabled as boolean | undefined,
             description: args.description as string | undefined,
             address: args.address as string | undefined,
@@ -146,12 +147,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.monitResource!.deleteService(args.uuid as string);
+          await res.monit.deleteService(args.uuid as string);
           return {
             content: [{ type: 'text', text: `Monit service ${args.uuid} deleted` }]
           };
@@ -184,12 +185,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.name || !args?.type || !args?.condition) {
           throw new McpError(ErrorCode.InvalidRequest, 'name, type, and condition are required');
         }
         try {
-          const result = await ctx.monitResource!.addTest({
+          const result = await res.monit.addTest({
             name: args.name as string,
             type: args.type as string,
             condition: args.condition as string,
@@ -219,12 +220,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.monitResource!.updateTest(args.uuid as string, {
+          await res.monit.updateTest(args.uuid as string, {
             condition: args.condition as string | undefined,
             action: args.action as string | undefined,
             path: args.path as string | undefined,
@@ -249,12 +250,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.monitResource!.deleteTest(args.uuid as string);
+          await res.monit.deleteTest(args.uuid as string);
           return {
             content: [{ type: 'text', text: `Monit test ${args.uuid} deleted` }]
           };
@@ -285,12 +286,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.recipient) {
           throw new McpError(ErrorCode.InvalidRequest, 'recipient is required');
         }
         try {
-          const result = await ctx.monitResource!.addAlert({
+          const result = await res.monit.addAlert({
             recipient: args.recipient as string,
             enabled: args.enabled as boolean | undefined,
             events: args.events as string[] | undefined,
@@ -325,12 +326,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.monitResource!.updateAlert(args.uuid as string, {
+          await res.monit.updateAlert(args.uuid as string, {
             enabled: args.enabled as boolean | undefined,
             events: args.events as string[] | undefined,
             notOn: args.not_on as boolean | undefined,
@@ -358,12 +359,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },  // monit/*
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'uuid is required');
         }
         try {
-          await ctx.monitResource!.deleteAlert(args.uuid as string);
+          await res.monit.deleteAlert(args.uuid as string);
           return {
             content: [{ type: 'text', text: `Monit alert ${args.uuid} deleted` }]
           };

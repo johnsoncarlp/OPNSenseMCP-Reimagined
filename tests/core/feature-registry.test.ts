@@ -4,8 +4,8 @@
 // defineFeature and the registry built from it (#154), with a made-up feature.
 import { describe, it, expect } from '@jest/globals';
 import type { OPNSenseAPIClient } from '../../src/api/client.js';
-import { defineFeature, type Feature, type ToolRequires } from '../../src/features/define.js';
-import { gateTables, pluginProbes, registerFeatures, toolWrites } from '../../src/features/registry.js';
+import { defineFeature, required, type Feature, type ToolRequires } from '../../src/features/define.js';
+import { buildFeatureResources, gateTables, mcpResources, pluginProbes, registerFeatures, toolWrites } from '../../src/features/registry.js';
 import { featureHarness } from '../helpers/feature-harness.js';
 
 class Widgets {
@@ -62,6 +62,47 @@ describe('feature registry', () => {
     expect(() => registerFeatures([widgets, { ...widgets, name: 'copy' }])).toThrow(/list_widgets is defined twice/);
     expect(() => registerFeatures([broken({ plugin: 'os-nope' })])).toThrow(/no probe/);
     expect(() => registerFeatures([broken({ minVersion: 'soon' })])).toThrow(/not an OPNsense release/);
+  });
+});
+
+describe('how a tool runs', () => {
+  const modes = defineFeature({
+    name: 'modes', title: 'Modes',
+    resources: ({ client }) => ({ widgets: new Widgets(client) }),
+    tools: [
+      { name: 'json_widgets', description: 'x', inputSchema: schema, writes: 'none', json: ({ res }) => res.widgets.list() },
+      { name: 'json_add', description: 'x', inputSchema: schema, writes: 'firewall', json: async ({ res, args }) => res.widgets.add(required(args, 'name')) },
+      { name: 'offline', description: 'x', inputSchema: schema, writes: 'none', connect: false, handler: async ({ res }) => text(res === null ? 'no connection' : 'connected') },
+    ],
+    mcpResources: [{ uri: 'opnsense://widgets', name: 'Widgets', description: 'x', read: ({ res }) => res.widgets.list() }],
+  });
+
+  it('answers the value of `json` as JSON, and names the tool in an error', async () => {
+    expect(await featureHarness(modes, { api: { 'GET /widget/list': [{ id: 1 }] } }).text('json_widgets')).toBe(JSON.stringify([{ id: 1 }], null, 2));
+    expect(await featureHarness(modes).text('json_widgets')).toMatch(/json_widgets failed: /);
+  });
+
+  it('keeps argument errors as they are and says what a dry run would have done', async () => {
+    expect(await featureHarness(modes).text('json_add')).toMatch(/: name is required$/);
+    expect(await featureHarness(modes, { dryRun: true }).text('json_add', { name: 'a' })).toMatch(/^DRY RUN: .*json_add \{"name":"a"\}/);
+  });
+
+  it('connects first, except for a tool with connect: false', async () => {
+    const ctx: any = { ensureInitialized: async () => { throw new Error('cannot connect'); }, resourcesOf: () => null };
+    const tool = (name: string) => registerFeatures([modes]).find(t => t.definition.name === name)!;
+    await expect(tool('json_widgets').handler(ctx, {})).rejects.toThrow('cannot connect');
+    expect(await tool('offline').handler(ctx, undefined)).toEqual(text('no connection'));
+  });
+
+  it('collects the opnsense:// resources, and refuses a URI used twice', () => {
+    expect([...mcpResources([widgets, modes]).keys()]).toEqual(['opnsense://widgets']);
+    expect(() => mcpResources([modes, { ...modes, name: 'copy' }])).toThrow(/opnsense:\/\/widgets is defined twice/);
+  });
+
+  it('builds no resources for a feature that is off', () => {
+    const resources = () => { throw new Error('built'); };
+    const off = defineFeature({ name: 'off', title: 'Off', disabled: () => 'off', resources, tools: [] });
+    expect(buildFeatureResources([off], {} as any).size).toBe(0);
   });
 });
 

@@ -48,42 +48,10 @@ import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 
 // Import our API client and resources
 import { OPNSenseAPIClient } from './api/client.js';
-import { VlanResource } from './resources/vlan.js';
-import { FirewallRuleResource } from './resources/firewall/rule.js';
-import { NATResource } from './resources/firewall/nat.js';
-import { BackupManager } from './resources/backup/manager.js';
-import { DhcpLeaseResource } from './resources/services/dhcp/leases.js';
-import { DnsBlocklistResource } from './resources/services/dns/blocklist.js';
-import { HAProxyResource } from './resources/services/haproxy/index.js';
-import { FirewallAliasResource } from './resources/firewall/alias.js';
 import { MacroRecorder } from './macro/index.js';
-import { ArpTableResource } from './resources/network/arp.js';
-import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
-import InterfaceConfigResource from './resources/network/interfaces.js';
 import SSHExecutor, { sshConfigured } from './resources/ssh/executor.js';
-import { MonitResource } from './resources/services/monitoring/monit.js';
-import { InterfaceGroupResource } from './resources/firewall/interface-group.js';
-import { AcmeClientResource } from './resources/services/acme/client.js';
-import { KeaDhcpResource } from './resources/services/dhcp/kea.js';
-import { StatusResource } from './resources/diagnostics/status.js';
-import { GatewayResource } from './resources/routing/gateways.js';
-import { FirmwareResource } from './resources/system/firmware.js';
-import { DnsblAllowlistResource } from './resources/services/dns/dnsbl-allowlist.js';
-import { PacketCaptureResource } from './resources/diagnostics/packet-capture.js';
-import { RuleOrderResource } from './resources/firewall/rule-order.js';
-import { WireGuardResource } from './resources/services/vpn/wireguard.js';
-
-// Import IaC components
-import { resourceRegistry } from './resources/registry.js';
-import { DeploymentPlanner } from './deployment/planner.js';
-import { ExecutionEngine } from './execution/engine.js';
-import { ResourceStateStore } from './state/store.js';
-
-// Import IaC resource definitions to register them
-import './resources/network/vlan-iac.js';
-import './resources/firewall/rule-iac.js';
-import { ConfigSchema, getSafetyConfig } from './config.js';
-import { FEATURES, FIREWALL_WRITE_TOOLS, PLUGIN_PROBES, TOOLS, TOOLS_BY_NAME, TOOL_GATES } from './features/index.js';
+import { ConfigSchema, formatHostUrl, getSafetyConfig } from './config.js';
+import { FEATURES, FIREWALL_WRITE_TOOLS, MCP_RESOURCES, PLUGIN_PROBES, TOOLS, TOOLS_BY_NAME, TOOL_GATES } from './features/index.js';
 import type { ToolContext } from './features/context.js';
 import { buildFeatureResources, type FeatureResources } from './features/registry.js';
 import type { Feature } from './features/define.js';
@@ -100,7 +68,7 @@ class OPNSenseMCPServer implements ToolContext {
   // Members without `private` are what tool handlers use: ToolContext in
   // src/features/context.ts.
   client: OPNSenseAPIClient | null = null;
-  lastInitError: string | null = null;
+  private lastInitError: string | null = null;
   // The initialize() in progress, shared by concurrent first calls so they
   // do not each build a client, resources and SSH executor.
   private initInFlight: Promise<boolean> | null = null;
@@ -109,43 +77,14 @@ class OPNSenseMCPServer implements ToolContext {
   private firmwareVersion: OpnsenseVersion | null = null;
   // Installed state of the plugins some tools need (see PLUGIN_PROBES).
   private pluginStates: Record<string, PluginState> = {};
-  vlanResource: VlanResource | null = null;
-  firewallRuleResource: FirewallRuleResource | null = null;
-  natResource: NATResource | null = null;
-  keaDhcpResource: KeaDhcpResource | null = null;
-  statusResource: StatusResource | null = null;
-  gatewayResource: GatewayResource | null = null;
-  firmwareResource: FirmwareResource | null = null;
-  dnsblAllowlistResource: DnsblAllowlistResource | null = null;
-  packetCaptureResource: PacketCaptureResource | null = null;
-  ruleOrderResource: RuleOrderResource | null = null;
-  wireGuardResource: WireGuardResource | null = null;
-  backupManager: BackupManager | null = null;
-  dhcpResource: DhcpLeaseResource | null = null;
-  dnsBlocklistResource: DnsBlocklistResource | null = null;
-  interfaceGroupResource: InterfaceGroupResource | null = null;
-  haproxyResource: HAProxyResource | null = null;
-  firewallAliasResource: FirewallAliasResource | null = null;
-  macroRecorder: MacroRecorder | null = null;
-  arpResource: ArpTableResource | null = null;
-  firewallLogResource: FirewallLogResource | null = null;
-  interfaceConfigResource: InterfaceConfigResource | null = null;
-  sshExecutor: SSHExecutor | null = null;
-  monitResource: MonitResource | null = null;
-  acmeResource: AcmeClientResource | null = null;
-
-  // Resources of the features in src/features, built with the rest.
+  // SSH settings come from the OPNSENSE_SSH_* environment only and `configure`
+  // does not change them, so one executor serves every client. null when SSH
+  // is not configured (OPNSENSE_SSH_HOST plus a key or password).
+  private sshExecutor: SSHExecutor | null = null;
+  // Every feature's resources, built for `client`.
   private featureResources: FeatureResources | null = null;
 
-  // IaC components
-  planner: DeploymentPlanner | null = null;
-  engine: ExecutionEngine | null = null;
-  stateStore: ResourceStateStore | null = null;
-  private iacEnabled: boolean;
-
   constructor() {
-    this.iacEnabled = process.env.IAC_ENABLED !== 'false';
-
     this.server = this.createMcpServer();
   }
 
@@ -179,14 +118,6 @@ class OPNSenseMCPServer implements ToolContext {
     return server;
   }
 
-  formatHostUrl(host: string): string {
-    // If host doesn't start with http:// or https://, add https://
-    if (!host.startsWith('http://') && !host.startsWith('https://')) {
-      return `https://${host}`;
-    }
-    return host;
-  }
-
   private async initialize() {
     try {
       // Check if we have environment variables configured
@@ -198,7 +129,7 @@ class OPNSenseMCPServer implements ToolContext {
       // Validate configuration
       const config = {
         ...ConfigSchema.parse({
-          host: this.formatHostUrl(process.env.OPNSENSE_HOST),
+          host: formatHostUrl(process.env.OPNSENSE_HOST),
           apiKey: process.env.OPNSENSE_API_KEY,
           apiSecret: process.env.OPNSENSE_API_SECRET,
           verifySsl: process.env.OPNSENSE_VERIFY_SSL !== 'false',
@@ -228,9 +159,7 @@ class OPNSenseMCPServer implements ToolContext {
         this.lastInitError = connectionTest.error || 'Unknown connection error';
         throw new Error(`Failed to connect to OPNsense: ${connectionTest.error}`);
       }
-      this.client = client;
-      this.lastInitError = null;
-      await this.detectFirmwareVersion(client, connectionTest.version);
+      await this.adoptClient(client, connectionTest.version);
 
       if (probeDenied) {
         logger.warn(
@@ -244,8 +173,6 @@ class OPNSenseMCPServer implements ToolContext {
         logger.info(`Connected to OPNsense ${connectionTest.version}`);
       }
 
-      this.buildResources(client);
-
       return true;
     } catch (error) {
       this.lastInitError = error instanceof Error ? error.message : 'Unknown error';
@@ -255,60 +182,28 @@ class OPNSenseMCPServer implements ToolContext {
   }
 
   /**
-   * Build every client-bound resource for `client`. The env start-up path and
-   * the `configure` tool both call this, so no tool is left null or still
-   * bound to a previously configured firewall.
+   * Make `client` the connected firewall. The env start-up path and the
+   * `configure` tool both call this, so no feature is left without resources
+   * or still bound to a previously configured firewall.
    */
-  buildResources(client: OPNSenseAPIClient): void {
-    this.macroRecorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
-    client.setRecorder((call) => this.macroRecorder?.recordAPICall(call));
+  async adoptClient(client: OPNSenseAPIClient, version?: string): Promise<void> {
+    await this.detectFirmwareVersion(client, version);
 
-    this.vlanResource = new VlanResource(client);
-    // SSH settings come from the OPNSENSE_SSH_* environment only and
-    // `configure` does not change them, so one executor serves every client
-    // and every resource that uses SSH (NAT before 26.1).
-    // Only when SSH is configured (OPNSENSE_SSH_HOST plus a key or password).
+    const recorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
+    client.setRecorder((call) => recorder.recordAPICall(call));
     this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
-
-    this.firewallRuleResource = new FirewallRuleResource(client);
-    this.natResource = new NATResource(client, this.sshExecutor);
-    this.keaDhcpResource = new KeaDhcpResource(client);
-    this.statusResource = new StatusResource(client);
-    this.gatewayResource = new GatewayResource(client);
-    this.firmwareResource = new FirmwareResource(client);
-    this.dnsblAllowlistResource = new DnsblAllowlistResource(client);
-    this.packetCaptureResource = new PacketCaptureResource(client, async (n) => (await new InterfaceConfigResource(client).listAssignments()).find(r => r.identifier === n.toLowerCase())?.device ?? null);
-    this.ruleOrderResource = new RuleOrderResource(client);
-    this.wireGuardResource = new WireGuardResource(client);
-    this.dhcpResource = new DhcpLeaseResource(client);
-    this.dnsBlocklistResource = new DnsBlocklistResource(client);
-    this.interfaceGroupResource = new InterfaceGroupResource(client);
-    this.haproxyResource = new HAProxyResource(client);
-    this.firewallAliasResource = new FirewallAliasResource(client);
-    this.arpResource = new ArpTableResource(client);
-    this.firewallLogResource = new FirewallLogResource(client);
-    this.interfaceConfigResource = new InterfaceConfigResource(client);
-    this.monitResource = new MonitResource(client);
-    this.acmeResource = new AcmeClientResource(client);
-
-    this.featureResources = buildFeatureResources(FEATURES, { client, ssh: this.sshExecutor, recorder: this.macroRecorder });
-
-    this.backupManager = process.env.BACKUP_ENABLED !== 'false'
-      ? new BackupManager(client, process.env.BACKUP_PATH)
-      : null;
-
-    if (this.iacEnabled) {
-      this.stateStore = new ResourceStateStore();
-      this.planner = new DeploymentPlanner();
-      this.engine = new ExecutionEngine(client);
-    }
+    this.featureResources = buildFeatureResources(FEATURES, { client, ssh: this.sshExecutor, recorder });
+    // Last, and with no await since: a call that sees the client also finds
+    // the resources built for it.
+    this.client = client;
+    this.lastInitError = null;
   }
 
   resourcesOf(feature: Feature): unknown {
     return this.featureResources?.get(feature) ?? null;
   }
 
-  async detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void> {
+  private async detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void> {
     this.firmwareVersion = parseOpnsenseVersion(await client.detectVersion(known));
     if (this.firmwareVersion) {
       logger.info(`OPNsense version ${this.firmwareVersion.raw}: tools needing a newer release are hidden`);
@@ -325,7 +220,6 @@ class OPNSenseMCPServer implements ToolContext {
     }
   }
 
-  /** Confirmation text for a write; says plainly when dry-run mode sent nothing. */
   /**
    * In dry-run mode, make every write tool's answer say so up front,
    * whatever its handler printed ("Successfully toggled ...").
@@ -398,287 +292,35 @@ class OPNSenseMCPServer implements ToolContext {
       }
     });
 
-    // List available resources
+    // Resources: what each feature offers to read (mcpResources)
     server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-      resources: [
-        {
-          uri: 'opnsense://vlans',
-          name: 'VLANs',
-          description: 'List of all configured VLANs',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://firewall/rules',
-          name: 'Firewall Rules',
-          description: 'List of all firewall rules',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://interfaces',
-          name: 'Network Interfaces',
-          description: 'Available network interfaces',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://status',
-          name: 'Connection Status',
-          description: 'OPNsense connection status',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://dhcp/leases',
-          name: 'DHCP Leases',
-          description: 'Current DHCP leases',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://dns/blocklist',
-          name: 'DNS Blocklist',
-          description: 'DNS blocklist entries',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://haproxy/backends',
-          name: 'HAProxy Backends',
-          description: 'HAProxy backend configurations',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://haproxy/frontends',
-          name: 'HAProxy Frontends',
-          description: 'HAProxy frontend configurations',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://haproxy/stats',
-          name: 'HAProxy Statistics',
-          description: 'HAProxy statistics and health status',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://macros',
-          name: 'Recorded Macros',
-          description: 'List of recorded API macros',
-          mimeType: 'application/json'
-        },
-        {
-          uri: 'opnsense://arp',
-          name: 'ARP Table',
-          description: 'ARP table entries showing IP to MAC mappings',
-          mimeType: 'application/json'
-        },
-        
-        // IaC Resources (only if enabled)
-        ...(this.iacEnabled ? [
-          {
-            uri: 'opnsense://iac/resources',
-            name: 'IaC Resource Types',
-            description: 'Available infrastructure resource types',
-            mimeType: 'application/json'
-          },
-          {
-            uri: 'opnsense://iac/deployments',
-            name: 'Deployments',
-            description: 'Current infrastructure deployments',
-            mimeType: 'application/json'
-          },
-          {
-            uri: 'opnsense://iac/state',
-            name: 'Resource State',
-            description: 'Current state of managed resources',
-            mimeType: 'application/json'
-          }
-        ] : [])
-      ]
+      resources: [...MCP_RESOURCES.values()]
+        .filter(r => !r.feature.disabled?.())
+        .map(({ uri, name, description }) => ({ uri, name, description, mimeType: 'application/json' }))
     }));
-
-    // Read resource
     server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
       await this.ensureInitialized();
 
       const uri = request.params.uri;
-      
-      // Handle IaC resources
-      if (uri.startsWith('opnsense://iac/')) {
-        if (!this.iacEnabled) {
-          throw new McpError(
-            ErrorCode.InvalidRequest,
-            'IaC features are disabled. Set IAC_ENABLED=true to enable.'
-          );
-        }
-        return this.handleIaCResourceRead(uri);
+      const resource = MCP_RESOURCES.get(uri);
+      if (!resource) {
+        throw new McpError(
+          ErrorCode.InvalidRequest,
+          `Unknown resource: ${uri}`
+        );
       }
-
-      switch (uri) {
-        case 'opnsense://vlans': {
-          const vlans = await this.vlanResource!.list();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(vlans, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://firewall/rules': {
-          const rules = await this.firewallRuleResource!.list();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(rules, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://interfaces': {
-          const interfaces = await this.vlanResource!.getAvailableInterfaces();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(interfaces, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://status': {
-          const status = await this.client!.testConnection();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(status, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://dhcp/leases': {
-          if (!this.dhcpResource) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'DHCP resource not initialized'
-            );
-          }
-          const leases = await this.dhcpResource!.listLeases();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(leases, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://dns/blocklist': {
-          if (!this.dnsBlocklistResource) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'DNS blocklist resource not initialized'
-            );
-          }
-          const blocklist = await this.dnsBlocklistResource!.list();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(blocklist, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://haproxy/backends': {
-          if (!this.haproxyResource) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'HAProxy resource not initialized'
-            );
-          }
-          const backends = await this.haproxyResource!.listBackends();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(backends, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://haproxy/frontends': {
-          if (!this.haproxyResource) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'HAProxy resource not initialized'
-            );
-          }
-          const frontends = await this.haproxyResource!.listFrontends();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(frontends, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://haproxy/stats': {
-          if (!this.haproxyResource) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'HAProxy resource not initialized'
-            );
-          }
-          const stats = await this.haproxyResource!.getStats();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(stats, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://macros': {
-          if (!this.macroRecorder) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'Macro recorder not initialized'
-            );
-          }
-          const macros = await this.macroRecorder!.listMacros();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(macros, null, 2)
-            }]
-          };
-        }
-
-        case 'opnsense://arp': {
-          if (!this.arpResource) {
-            throw new McpError(
-              ErrorCode.InternalError,
-              'ARP resource not initialized'
-            );
-          }
-          const arpEntries = await this.arpResource!.list();
-          return {
-            contents: [{
-              uri,
-              mimeType: 'application/json',
-              text: JSON.stringify(arpEntries, null, 2)
-            }]
-          };
-        }
-
-        default:
-          throw new McpError(
-            ErrorCode.InvalidRequest,
-            `Unknown resource: ${uri}`
-          );
+      const disabled = resource.feature.disabled?.();
+      if (disabled) {
+        throw new McpError(ErrorCode.InvalidRequest, disabled);
       }
+      const data = await resource.read({ res: this.resourcesOf(resource.feature), ctx: this });
+      return {
+        contents: [{
+          uri,
+          mimeType: 'application/json',
+          text: JSON.stringify(data, null, 2)
+        }]
+      };
     });
 
     // Handle tool calls
@@ -758,66 +400,6 @@ class OPNSenseMCPServer implements ToolContext {
         logger.info(`Streamable HTTP endpoint: http://${transportOptions.host || '127.0.0.1'}:${port}/mcp`);
       }
       logger.info('Waiting for client connections...');
-    }
-  }
-  
-  // IaC Handler Methods
-  private async handleIaCResourceRead(uri: string) {
-    if (!this.iacEnabled) {
-      throw new McpError(
-        ErrorCode.InvalidRequest,
-        'IaC features are disabled'
-      );
-    }
-
-    switch (uri) {
-      case 'opnsense://iac/resources': {
-        const types = resourceRegistry.listResourceTypes();
-        return {
-          contents: [{
-            uri,
-            mimeType: 'application/json',
-            text: JSON.stringify({
-              types,
-              definitions: resourceRegistry.exportDefinitions()
-            }, null, 2)
-          }]
-        };
-      }
-      
-      case 'opnsense://iac/deployments': {
-        if (!this.stateStore) {
-          throw new McpError(ErrorCode.InternalError, 'State store not initialized');
-        }
-        const deployments = await this.stateStore.listDeployments();
-        return {
-          contents: [{
-            uri,
-            mimeType: 'application/json',
-            text: JSON.stringify(deployments, null, 2)
-          }]
-        };
-      }
-      
-      case 'opnsense://iac/state': {
-        if (!this.stateStore) {
-          throw new McpError(ErrorCode.InternalError, 'State store not initialized');
-        }
-        const state = await this.stateStore.getCurrentState();
-        return {
-          contents: [{
-            uri,
-            mimeType: 'application/json',
-            text: JSON.stringify(state, null, 2)
-          }]
-        };
-      }
-      
-      default:
-        throw new McpError(
-          ErrorCode.InvalidRequest,
-          `Unknown IaC resource: ${uri}`
-        );
     }
   }
 }

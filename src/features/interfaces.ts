@@ -5,13 +5,20 @@
 // Tools: Interfaces, interface configuration and interface groups.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import InterfaceConfigResource from '../resources/network/interfaces.js';
-import { resourceToolsHandler } from './shared.js';
-import { defineFeature } from './define.js';
+import { InterfaceGroupResource } from '../resources/firewall/interface-group.js';
+import { VlanResource } from '../resources/vlan.js';
+import { StatusResource } from '../resources/diagnostics/status.js';
+import { defineFeature, required } from './define.js';
 
 export default defineFeature({
   name: 'interfaces',
   title: 'Interfaces and interface groups',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    groups: new InterfaceGroupResource(client),
+    vlans: new VlanResource(client),
+    interfaces: new InterfaceConfigResource(client),
+    status: new StatusResource(client),
+  }),
   tools: [
     {
       name: 'list_interface_groups',
@@ -24,8 +31,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '23.7' },
-      handler: async ({ ctx, args }) => {
-        const groups = await ctx.interfaceGroupResource!.list((args?.search as string) || '');
+      handler: async ({ res, args }) => {
+        const groups = await res.groups.list((args?.search as string) || '');
         return {
           content: [{
             type: 'text',
@@ -43,8 +50,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '22.1.4' },  // interfaces/vlan_settings
-      handler: async ({ ctx }) => {
-        const interfaces = await ctx.vlanResource!.getAvailableInterfaces();
+      handler: async ({ res }) => {
+        const interfaces = await res.vlans.getAvailableInterfaces();
         return {
           content: [{
             type: 'text',
@@ -70,7 +77,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.status.reloadInterface(required(args, 'interface')),
     },
     {
       name: 'interface_list_overview',
@@ -80,9 +87,9 @@ export default defineFeature({
         properties: {}
       },
       writes: 'none',
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const interfaces = await ctx.interfaceConfigResource!.listOverview();
+          const interfaces = await res.interfaces.listOverview();
 
           const formatted = interfaces.map(iface => {
             const ipv4 = iface.ipaddr ? `${iface.ipaddr}/${iface.subnet || ''}` : null;
@@ -117,12 +124,12 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '26.7' },  // interfaces/assignment (per-interface settings such as blockpriv)
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.interfaceName) {
           throw new McpError(ErrorCode.InvalidRequest, 'interfaceName parameter is required');
         }
         try {
-          const config = await ctx.interfaceConfigResource!.getInterfaceConfig(args.interfaceName as string);
+          const config = await res.interfaces.getInterfaceConfig(args.interfaceName as string);
           return {
             content: [{
               type: 'text',
@@ -151,7 +158,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '26.7' },  // interfaces/assignment (per-interface settings such as blockpriv)
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.interfaceName) {
           throw new McpError(ErrorCode.InvalidRequest, 'interfaceName parameter is required');
         }
@@ -164,12 +171,20 @@ export default defineFeature({
             `Nothing to change; give one of ${InterfaceConfigResource.UPDATABLE.join(', ')}`);
         }
         try {
-          const result = await ctx.interfaceConfigResource!.updateInterfaceConfig(args.interfaceName as string, change);
+          const result = await res.interfaces.updateInterfaceConfig(args.interfaceName as string, change);
           return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
         } catch (error: any) {
           throw new McpError(ErrorCode.InternalError, `interface_update_config failed: ${error.message}`);
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://interfaces',
+      name: 'Network Interfaces',
+      description: 'Available network interfaces',
+      read: ({ res }) => res.vlans.getAvailableInterfaces(),
     },
   ],
 });

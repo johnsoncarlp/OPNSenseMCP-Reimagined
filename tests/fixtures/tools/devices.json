@@ -294,5 +294,29 @@
         }
       }
     }
+  ],
+  "resources": [
+    {
+      "name": "ARP Table",
+      "uri": "opnsense://arp",
+      "description": "ARP table entries showing IP to MAC mappings",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://arp",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
+      }
+    }
   ]
 }

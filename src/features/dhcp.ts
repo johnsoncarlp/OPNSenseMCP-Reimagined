@@ -4,12 +4,17 @@
 
 // Tools: DHCP: Kea subnets, leases and reservations; DHCP leases.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { KeaDhcpResource } from '../resources/services/dhcp/kea.js';
+import { DhcpLeaseResource } from '../resources/services/dhcp/leases.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'dhcp',
   title: 'DHCP (Kea)',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    kea: new KeaDhcpResource(client),
+    leases: new DhcpLeaseResource(client),
+  }),
   tools: [
     {
       name: 'list_kea_subnets',
@@ -22,8 +27,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1' },
-      handler: async ({ ctx, args }) => {
-        const subnets = await ctx.keaDhcpResource!.listSubnets((args?.search as string) || '');
+      handler: async ({ res, args }) => {
+        const subnets = await res.kea.listSubnets((args?.search as string) || '');
         return {
           content: [{
             type: 'text',
@@ -44,8 +49,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1' },
-      handler: async ({ ctx, args }) => {
-        const leases = await ctx.keaDhcpResource!.listLeases({
+      handler: async ({ res, args }) => {
+        const leases = await res.kea.listLeases({
           search: args?.search as string | undefined,
           interface: args?.interface as string | undefined,
         });
@@ -64,8 +69,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1' },
-      handler: async ({ ctx, args }) => {
-        const reservations = await ctx.keaDhcpResource!.listReservations(
+      handler: async ({ res, args }) => {
+        const reservations = await res.kea.listReservations(
           (args?.search as string) || '',
           args?.subnet as string | undefined
         );
@@ -93,12 +98,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.ip || !args.mac) {
           throw new McpError(ErrorCode.InvalidRequest, 'ip and mac are required');
         }
         try {
-          const result = await ctx.keaDhcpResource!.createReservation({
+          const result = await res.kea.createReservation({
             ip: args.ip as string,
             mac: args.mac as string,
             hostname: args.hostname as string | undefined,
@@ -130,12 +135,12 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1' },
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.reservation) {
           throw new McpError(ErrorCode.InvalidRequest, 'reservation is required');
         }
         try {
-          const { deleted, dryRun } = await ctx.keaDhcpResource!.deleteReservation(args.reservation as string);
+          const { deleted, dryRun } = await res.kea.deleteReservation(args.reservation as string);
           return {
             content: [{
               type: 'text',
@@ -161,9 +166,9 @@ export default defineFeature({
         }
       },
       writes: 'none',
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         try {
-          const leases = await ctx.dhcpResource!.listLeases();
+          const leases = await res.leases.listLeases();
 
           // Filter by interface if specified
           const filtered = args?.interface 
@@ -179,7 +184,7 @@ export default defineFeature({
             state: lease.state,
             starts: lease.starts,
             ends: lease.ends,
-            deviceInfo: ctx.dhcpResource!.getDeviceInfo(lease)
+            deviceInfo: res.leases.getDeviceInfo(lease)
           }));
 
           return {
@@ -195,6 +200,14 @@ export default defineFeature({
           );
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://dhcp/leases',
+      name: 'DHCP Leases',
+      description: 'Current DHCP leases',
+      read: ({ res }) => res.leases.listLeases(),
     },
   ],
 });

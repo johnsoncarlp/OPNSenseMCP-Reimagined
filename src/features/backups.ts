@@ -4,12 +4,15 @@
 
 // Tools: Configuration backups.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { BackupManager } from '../resources/backup/manager.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'backups',
   title: 'Backups',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    backups: process.env.BACKUP_ENABLED !== 'false' ? new BackupManager(client, process.env.BACKUP_PATH) : null,
+  }),
   tools: [
     {
       name: 'create_backup',
@@ -22,8 +25,8 @@ export default defineFeature({
       },
       writes: 'local',
       requires: { minVersion: '23.7.6' },  // core/backup/backups, download, revert_backup
-      handler: async ({ ctx, args }) => {
-        if (!ctx.backupManager) {
+      handler: async ({ res, args }) => {
+        if (!res.backups) {
           throw new McpError(
             ErrorCode.InternalError,
             'Backup manager not enabled.'
@@ -31,7 +34,7 @@ export default defineFeature({
         }
 
         try {
-          const backup = await ctx.backupManager.createBackup({
+          const backup = await res.backups.createBackup({
             description: args?.description as string || 'Manual backup from Claude'
           });
           return {
@@ -57,8 +60,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '23.7.6' },  // core/backup/backups, download, revert_backup
-      handler: async ({ ctx }) => {
-        if (!ctx.backupManager) {
+      handler: async ({ res }) => {
+        if (!res.backups) {
           throw new McpError(
             ErrorCode.InternalError,
             'Backup manager not enabled.'
@@ -66,8 +69,8 @@ export default defineFeature({
         }
 
         const backups = {
-          firewallHistory: await ctx.backupManager.listRevisions(),
-          local: ctx.backupManager.listLocal()
+          firewallHistory: await res.backups.listRevisions(),
+          local: res.backups.listLocal()
         };
         return {
           content: [{
@@ -89,8 +92,8 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '23.7.6' },  // core/backup/backups, download, revert_backup
-      handler: async ({ ctx, args }) => {
-        if (!ctx.backupManager) {
+      handler: async ({ res, args }) => {
+        if (!res.backups) {
           throw new McpError(
             ErrorCode.InternalError,
             'Backup manager not enabled.'
@@ -105,7 +108,7 @@ export default defineFeature({
         }
 
         try {
-          const { reverted, dryRun } = await ctx.backupManager.revertToRevision(args.backupId as string);
+          const { reverted, dryRun } = await res.backups.revertToRevision(args.backupId as string);
           return {
             content: [{
               type: 'text',

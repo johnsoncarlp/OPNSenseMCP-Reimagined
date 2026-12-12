@@ -6,7 +6,7 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { strictFlag } from '../utils/flag.js';
 import { FirewallRuleResource } from '../resources/firewall/rule.js';
-import { statusHandler } from './shared.js';
+import { RuleOrderResource } from '../resources/firewall/rule-order.js';
 import { defineFeature } from './define.js';
 
 const ADDRESS_FAMILIES: Record<string, string> = {
@@ -36,7 +36,10 @@ export default defineFeature({
     // Served the MVC filter API from 20.1.3 until it moved into core in 24.1.
     'os-firewall': '/firewall/filter/get',
   },
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    rules: new FirewallRuleResource(client),
+    ruleOrder: new RuleOrderResource(client),
+  }),
   tools: [
     {
       name: 'list_firewall_rules',
@@ -47,8 +50,8 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx }) => {
-        const rules = await ctx.firewallRuleResource!.list();
+      handler: async ({ res }) => {
+        const rules = await res.rules.list();
         return {
           content: [{
             type: 'text',
@@ -69,14 +72,14 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
             'uuid parameter is required'
           );
         }
-        const rule = await ctx.firewallRuleResource!.get(args.uuid as string);
+        const rule = await res.rules.get(args.uuid as string);
         if (!rule) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -115,7 +118,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.action || !args.interface || !args.direction || 
             !args.protocol || !args.source || !args.destination) {
           throw new McpError(
@@ -126,7 +129,7 @@ export default defineFeature({
 
         try {
           const ipprotocol = ipProtocolArg(args.ipprotocol);
-          const result = await ctx.firewallRuleResource!.create({
+          const result = await res.rules.create({
             // Booleans arrive as "false"/"0" as often as false; truthiness
             // would turn "false" into negation on.
             enabled: args.enabled === undefined ? '1' : strictFlag(args.enabled, 'enabled'),
@@ -179,7 +182,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.preset || !args.interface) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -188,7 +191,7 @@ export default defineFeature({
         }
 
         try {
-          const presetRule = ctx.firewallRuleResource!.createPreset(
+          const presetRule = res.rules.createPreset(
             args.preset as string,
             {
               source: args.source,
@@ -197,7 +200,7 @@ export default defineFeature({
             }
           );
 
-          const result = await ctx.firewallRuleResource!.create({
+          const result = await res.rules.create({
             ...presetRule,
             interface: args.interface as string
           } as any);
@@ -238,7 +241,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -281,10 +284,10 @@ export default defineFeature({
             updates.log = strictFlag(args.log, 'log');
           }
 
-          await ctx.firewallRuleResource!.update(args.uuid as string, updates);
+          await res.rules.update(args.uuid as string, updates);
 
           // The rule is saved: a failed read-back only leaves the family unknown.
-          const family = ipprotocol ?? await ctx.firewallRuleResource!.get(args.uuid as string)
+          const family = ipprotocol ?? await res.rules.get(args.uuid as string)
             .then(rule => rule ? FirewallRuleResource.flattenRule(rule).ipprotocol : undefined)
             .catch(() => undefined);
 
@@ -314,7 +317,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -323,7 +326,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.firewallRuleResource!.delete(args.uuid as string);
+          await res.rules.delete(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -350,7 +353,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -359,7 +362,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.firewallRuleResource!.toggle(args.uuid as string);
+          await res.rules.toggle(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -387,7 +390,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -398,7 +401,7 @@ export default defineFeature({
         try {
           if (args.enable !== undefined) {
             args.enable = strictFlag(args.enable, 'enable') === '1';
-            await ctx.firewallRuleResource!.setLog(args.uuid as string, args.enable as boolean);
+            await res.rules.setLog(args.uuid as string, args.enable as boolean);
             return {
               content: [{
                 type: 'text',
@@ -406,7 +409,7 @@ export default defineFeature({
               }]
             };
           }
-          await ctx.firewallRuleResource!.toggleLog(args.uuid as string);
+          await res.rules.toggleLog(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -433,7 +436,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.description) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -442,7 +445,7 @@ export default defineFeature({
         }
 
         try {
-          const rules = await ctx.firewallRuleResource!.findByDescription(args.description as string);
+          const rules = await res.rules.findByDescription(args.description as string);
           return {
             content: [{
               type: 'text',
@@ -470,7 +473,19 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },
-      handler: statusHandler,
+      json: ({ res, args }) => res.ruleOrder.list({
+        interface: args.interface as string | undefined,
+        unusedOnly: Boolean(args.unusedOnly),
+        includeAutomatic: Boolean(args.includeAutomatic),
+      }),
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://firewall/rules',
+      name: 'Firewall Rules',
+      description: 'List of all firewall rules',
+      read: ({ res }) => res.rules.list(),
     },
   ],
 });

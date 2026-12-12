@@ -1,4 +1,7 @@
 {
+  "plugins": {
+    "os-firewall": "/firewall/filter/get"
+  },
   "tools": [
     {
       "name": "list_firewall_rules",
@@ -491,6 +494,30 @@
             }
           ]
         }
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "Firewall Rules",
+      "uri": "opnsense://firewall/rules",
+      "description": "List of all firewall rules",
+      "mimeType": "application/json",
+      "hidden": [],
+      "reads": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": [
+          {
+            "uri": "opnsense://firewall/rules",
+            "mimeType": "application/json",
+            "text": "[]"
+          }
+        ]
       }
     }
   ]

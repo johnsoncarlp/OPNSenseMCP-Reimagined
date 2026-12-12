@@ -3,13 +3,17 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Tools: Firmware and boot environment snapshots.
-import { resourceToolsHandler, statusHandler } from './shared.js';
-import { defineFeature } from './define.js';
+import { FirmwareResource } from '../resources/system/firmware.js';
+import { StatusResource } from '../resources/diagnostics/status.js';
+import { defineFeature, required } from './define.js';
 
 export default defineFeature({
   name: 'firmware',
   title: 'Firmware and snapshots',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    firmware: new FirmwareResource(client),
+    status: new StatusResource(client),
+  }),
   tools: [
     {
       name: 'get_firmware_status',
@@ -17,7 +21,7 @@ export default defineFeature({
       inputSchema: { type: 'object', properties: {} },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: statusHandler,
+      json: ({ res }) => res.status.firmware(),
     },
     {
       name: 'check_firmware_updates',
@@ -28,7 +32,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '21.1.3' },
-      handler: resourceToolsHandler,
+      json: ({ res }) => res.firmware.check(),
     },
     {
       name: 'update_firmware',
@@ -39,7 +43,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '21.1.3' },
-      handler: resourceToolsHandler,
+      json: ({ res }) => res.firmware.update(),
     },
     {
       name: 'get_firmware_update_progress',
@@ -55,7 +59,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '19.7' },
-      handler: resourceToolsHandler,
+      json: ({ res, args }) => res.firmware.progress(args.lines as number | undefined),
     },
     {
       name: 'list_snapshots',
@@ -66,7 +70,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '24.7.3' },
-      handler: resourceToolsHandler,
+      json: ({ res }) => res.firmware.listSnapshots(),
     },
     {
       name: 'create_snapshot',
@@ -86,7 +90,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.7.3' },
-      handler: resourceToolsHandler,
+      json: ({ res, args }) => res.firmware.createSnapshot(args.name as string | undefined, args.note as string | undefined),
     },
     {
       name: 'delete_snapshot',
@@ -105,7 +109,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '24.7.3' },
-      handler: resourceToolsHandler,
+      json: async ({ res, args }) => res.firmware.deleteSnapshot(required(args, 'snapshot')),
     },
   ],
 });

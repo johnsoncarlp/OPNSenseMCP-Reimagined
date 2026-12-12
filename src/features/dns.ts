@@ -4,13 +4,17 @@
 
 // Tools: DNS blocklist (Unbound) and DNSBL subscriptions and allowlist.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { resourceToolsHandler } from './shared.js';
+import { DnsBlocklistResource } from '../resources/services/dns/blocklist.js';
+import { DnsblAllowlistResource } from '../resources/services/dns/dnsbl-allowlist.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'dns',
   title: 'DNS blocklist',
-  resources: () => ({}),
+  resources: ({ client }) => ({
+    blocklist: new DnsBlocklistResource(client),
+    allowlist: new DnsblAllowlistResource(client),
+  }),
   tools: [
     {
       name: 'list_dnsbl_policies',
@@ -21,7 +25,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '25.7.8' },
-      handler: resourceToolsHandler,
+      json: ({ res }) => res.allowlist.listPolicies(),
     },
     {
       name: 'update_dnsbl_allowlist',
@@ -65,7 +69,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '25.7.8' },
-      handler: resourceToolsHandler,
+      json: ({ res, args }) => res.allowlist.update(args),
     },
     {
       name: 'list_dns_blocklist',
@@ -76,9 +80,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '21.7' },  // unbound/settings/get
-      handler: async ({ ctx }) => {
+      handler: async ({ res }) => {
         try {
-          const blocklist = await ctx.dnsBlocklistResource!.list();
+          const blocklist = await res.blocklist.list();
           return {
             content: [{
               type: 'text',
@@ -112,7 +116,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.5' },  // unbound/settings/*HostOverride
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.domain) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -121,7 +125,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.dnsBlocklistResource!.blockDomain(
+          const result = await res.blocklist.blockDomain(
             args.domain as string,
             args.description as string
           );
@@ -155,7 +159,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.5' },  // unbound/settings/*HostOverride
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.domain) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -164,7 +168,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.dnsBlocklistResource!.unblockDomain(args.domain as string);
+          await res.blocklist.unblockDomain(args.domain as string);
           return {
             content: [{
               type: 'text',
@@ -199,7 +203,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.5' },  // unbound/settings/*HostOverride
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.domains || !Array.isArray(args.domains)) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -208,7 +212,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.dnsBlocklistResource!.blockMultipleDomains(
+          const result = await res.blocklist.blockMultipleDomains(
             args.domains as string[],
             args.description as string
           );
@@ -244,7 +248,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.5' },  // unbound/settings/*HostOverride
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.category) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -253,7 +257,7 @@ export default defineFeature({
         }
 
         try {
-          const result = await ctx.dnsBlocklistResource!.applyBlocklistCategory(
+          const result = await res.blocklist.applyBlocklistCategory(
             args.category as 'adult' | 'malware' | 'ads' | 'social'
           );
 
@@ -288,7 +292,7 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '21.7' },  // unbound/settings/get
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.pattern) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -297,7 +301,7 @@ export default defineFeature({
         }
 
         try {
-          const results = await ctx.dnsBlocklistResource!.searchBlocklist(args.pattern as string);
+          const results = await res.blocklist.searchBlocklist(args.pattern as string);
           const totalResults = results.subscriptions.length + results.manualBlocks.length;
 
           if (totalResults === 0) {
@@ -355,7 +359,7 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '22.1.5' },  // unbound/settings/*HostOverride
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -364,7 +368,7 @@ export default defineFeature({
         }
 
         try {
-          await ctx.dnsBlocklistResource!.toggleBlocklistEntry(args.uuid as string);
+          await res.blocklist.toggleBlocklistEntry(args.uuid as string);
           return {
             content: [{
               type: 'text',
@@ -388,9 +392,9 @@ export default defineFeature({
       },
       writes: 'none',
       requires: { minVersion: '21.7' },  // unbound/settings/get
-      handler: async ({ ctx, name }) => {
+      handler: async ({ res }) => {
         try {
-          const available = await ctx.dnsBlocklistResource!.getAvailableDnsblLists();
+          const available = await res.blocklist.getAvailableDnsblLists();
           const lines = Object.entries(available)
             .map(([key, name]) => `  ${key}: ${name}`);
           return {
@@ -426,13 +430,13 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '25.7.8' },  // unbound/settings/{add,set,del,get}Dnsbl
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.list_key) {
           throw new McpError(ErrorCode.InvalidRequest, 'list_key parameter is required');
         }
 
         try {
-          const result = await ctx.dnsBlocklistResource!.addDnsblSubscription(
+          const result = await res.blocklist.addDnsblSubscription(
             args.list_key as string,
             args.target_uuid as string | undefined
           );
@@ -466,13 +470,13 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '25.7.8' },  // unbound/settings/{add,set,del,get}Dnsbl
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.list_key || !args?.target_uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'list_key and target_uuid parameters are required');
         }
 
         try {
-          const result = await ctx.dnsBlocklistResource!.removeDnsblSubscription(
+          const result = await res.blocklist.removeDnsblSubscription(
             args.list_key as string,
             args.target_uuid as string
           );
@@ -523,13 +527,13 @@ export default defineFeature({
       },
       writes: 'firewall',
       requires: { minVersion: '25.7.8' },  // unbound/settings/{add,set,del,get}Dnsbl
-      handler: async ({ ctx, args }) => {
+      handler: async ({ res, args }) => {
         if (!args?.target_uuid) {
           throw new McpError(ErrorCode.InvalidRequest, 'target_uuid parameter is required');
         }
 
         try {
-          const result = await ctx.dnsBlocklistResource!.updateDnsblSubscription(
+          const result = await res.blocklist.updateDnsblSubscription(
             args.target_uuid as string,
             {
               listKeys: args.list_keys as string[] | undefined,
@@ -547,6 +551,14 @@ export default defineFeature({
           throw new McpError(ErrorCode.InvalidRequest, error.message);
         }
       },
+    },
+  ],
+  mcpResources: [
+    {
+      uri: 'opnsense://dns/blocklist',
+      name: 'DNS Blocklist',
+      description: 'DNS blocklist entries',
+      read: ({ res }) => res.blocklist.list(),
     },
   ],
 });
