@@ -34,7 +34,7 @@ lerna-debug.log*
 
 # Testing
 # NOTE: `tests/` is deliberately NOT ignored. The unit suite lives in
-# tests/unit/ and is run by `npm test` in CI; ignoring the directory meant
+# tests/ and is run by `npm test` in CI; ignoring the directory meant
 # `git add` silently skipped every NEW test file, and the existing ones only
 # survived because they were force-added.
 # `test/` stays ignored: it covers the ad-hoc scripts/test/ helpers, which are

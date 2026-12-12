@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Each area's tools, with what every tool changes and which release, plugin or SSH access it needs, are declared in one module, `src/features/<area>.ts`. Tool names, schemas and answers are unchanged (#154).
+- Each area's tools, with what every tool changes and which release, plugin or SSH access it needs, are declared in one module, `src/features/<area>.ts`. Tool names, schemas and answers are unchanged. Tests are grouped the same way, in `tests/features/<area>/` and `tests/core/` (#154).
 - `ListTools` and `ListResources` return tools and `opnsense://` resources grouped by feature, so clients show them in a different order than before. `docs/TOOLS.md` and the README support matrix use the same groups (#154).
 
 ### Fixed

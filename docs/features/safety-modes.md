@@ -176,10 +176,10 @@ environment variable reference and MCP client config examples.
 
 ## Tests
 
-- `tests/unit/api-client-safety.test.ts` — dry-run/read-only/normal-mode
+- `tests/core/api-client-safety.test.ts` — dry-run/read-only/normal-mode
   behavior of `OPNSenseAPIClient.post/put/delete`, GET passthrough, and
   recorder integration.
-- `tests/unit/ssh-executor-safety.test.ts` — dry-run/read-only/normal-mode
+- `tests/features/ssh/ssh-executor-safety.test.ts` — dry-run/read-only/normal-mode
   behavior of `SSHExecutor.execute`, including the read-only command
   check (extra flags, value assignments and chained commands after an
   allowed command) and the pre-existing base whitelist.
