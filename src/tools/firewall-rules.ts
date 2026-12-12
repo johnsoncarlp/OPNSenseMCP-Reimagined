@@ -7,8 +7,29 @@
 // from the CallTool switch, with `this` (the server) now `ctx`.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { strictFlag } from '../utils/flag.js';
+import { FirewallRuleResource } from '../resources/firewall/rule.js';
 import { statusHandler } from './shared.js';
 import type { ToolEntry } from './types.js';
+
+const ADDRESS_FAMILIES: Record<string, string> = {
+  inet: 'IPv4 only (inet)',
+  inet6: 'IPv6 only (inet6)',
+  inet46: 'IPv4 and IPv6 (inet46)',
+};
+
+/** The `ipprotocol` argument, or undefined if not given. Anything unknown is an error, not a fallback to IPv4. */
+function ipProtocolArg(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !Object.hasOwn(ADDRESS_FAMILIES, value)) {
+    throw new Error(`ipprotocol must be inet, inet6 or inet46, got ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+/** Result line saying which addresses a rule can match. */
+function addressFamilyLine(ipprotocol: string | undefined): string {
+  return `Address family: ${ADDRESS_FAMILIES[ipprotocol ?? ''] ?? 'unknown (could not be read)'}`;
+}
 
 export const firewallRulesTools: ToolEntry[] = [
   {
@@ -76,6 +97,7 @@ export const firewallRulesTools: ToolEntry[] = [
           action: { type: 'string', description: 'Rule action (pass/block/reject)', enum: ['pass', 'block', 'reject'] },
           interface: { type: 'string', description: 'Interface name' },
           direction: { type: 'string', description: 'Traffic direction', enum: ['in', 'out'] },
+          ipprotocol: { type: 'string', description: 'Address family the rule matches: inet (IPv4 only), inet6 (IPv6 only) or inet46 (both)', enum: ['inet', 'inet6', 'inet46'], default: 'inet' },
           protocol: { type: 'string', description: 'Protocol (any/tcp/udp/icmp)' },
           source: { type: 'string', description: 'Source address/network or "any"' },
           sourcePort: { type: 'string', description: 'Source port (for TCP/UDP)' },
@@ -101,6 +123,7 @@ export const firewallRulesTools: ToolEntry[] = [
       }
 
       try {
+        const ipprotocol = ipProtocolArg(args.ipprotocol);
         const result = await ctx.firewallRuleResource!.create({
           // Booleans arrive as "false"/"0" as often as false; truthiness
           // would turn "false" into negation on.
@@ -108,7 +131,7 @@ export const firewallRulesTools: ToolEntry[] = [
           action: args.action as string,
           interface: args.interface as string,
           direction: args.direction as string,
-          ipprotocol: 'inet',  // Default to IPv4
+          ipprotocol: ipprotocol ?? 'inet',  // Default to IPv4
           protocol: args.protocol as string,
           source_net: args.source as string,
           source_not: args.sourceNot === undefined ? '0' : strictFlag(args.sourceNot, 'sourceNot'),
@@ -122,7 +145,8 @@ export const firewallRulesTools: ToolEntry[] = [
         return {
           content: [{
             type: 'text',
-            text: `Successfully created firewall rule with UUID: ${result.uuid}`
+            text: `Successfully created firewall rule with UUID: ${result.uuid}\n${addressFamilyLine(ipprotocol ?? 'inet')}` +
+              (ipprotocol ? '' : ', the default: IPv6 traffic does not match this rule. Set ipprotocol to inet6 or inet46 to match it.')
           }]
         };
       } catch (error: any) {
@@ -181,7 +205,7 @@ export const firewallRulesTools: ToolEntry[] = [
         return {
           content: [{
             type: 'text',
-            text: `Successfully created ${args.preset} firewall rule with UUID: ${result.uuid}`
+            text: `Successfully created ${args.preset} firewall rule with UUID: ${result.uuid}\n${addressFamilyLine(presetRule.ipprotocol)}`
           }]
         };
       } catch (error: any) {
@@ -204,6 +228,7 @@ export const firewallRulesTools: ToolEntry[] = [
           description: { type: 'string', description: 'New description' },
           source: { type: 'string', description: 'New source' },
           destination: { type: 'string', description: 'New destination' },
+          ipprotocol: { type: 'string', description: 'New address family: inet (IPv4 only), inet6 (IPv6 only) or inet46 (both)', enum: ['inet', 'inet6', 'inet46'] },
           sourceNot: { type: 'boolean', description: 'Invert the source match (NOT source)' },
           destinationNot: { type: 'boolean', description: 'Invert the destination match (NOT destination)' },
           sourcePort: { type: 'string', description: 'New source port' },
@@ -238,6 +263,10 @@ export const firewallRulesTools: ToolEntry[] = [
         if (args.destination !== undefined) {
           updates.destination_net = args.destination;
         }
+        const ipprotocol = ipProtocolArg(args.ipprotocol);
+        if (ipprotocol !== undefined) {
+          updates.ipprotocol = ipprotocol;
+        }
         if (args.sourceNot !== undefined) {
           updates.source_not = strictFlag(args.sourceNot, 'sourceNot');
         }
@@ -256,10 +285,15 @@ export const firewallRulesTools: ToolEntry[] = [
 
         await ctx.firewallRuleResource!.update(args.uuid as string, updates);
 
+        // The rule is saved: a failed read-back only leaves the family unknown.
+        const family = ipprotocol ?? await ctx.firewallRuleResource!.get(args.uuid as string)
+          .then(rule => rule ? FirewallRuleResource.flattenRule(rule).ipprotocol : undefined)
+          .catch(() => undefined);
+
         return {
           content: [{
             type: 'text',
-            text: `Successfully updated firewall rule ${args.uuid}`
+            text: `Successfully updated firewall rule ${args.uuid}\n${addressFamilyLine(family)}`
           }]
         };
       } catch (error: any) {
