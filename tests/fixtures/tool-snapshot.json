@@ -173,6 +173,16 @@
               "out"
             ]
           },
+          "ipprotocol": {
+            "type": "string",
+            "description": "Address family the rule matches: inet (IPv4 only), inet6 (IPv6 only) or inet46 (both)",
+            "enum": [
+              "inet",
+              "inet6",
+              "inet46"
+            ],
+            "default": "inet"
+          },
           "protocol": {
             "type": "string",
             "description": "Protocol (any/tcp/udp/icmp)"
@@ -286,6 +296,15 @@
           "destination": {
             "type": "string",
             "description": "New destination"
+          },
+          "ipprotocol": {
+            "type": "string",
+            "description": "New address family: inet (IPv4 only), inet6 (IPv6 only) or inet46 (both)",
+            "enum": [
+              "inet",
+              "inet6",
+              "inet46"
+            ]
           },
           "sourceNot": {
             "type": "boolean",

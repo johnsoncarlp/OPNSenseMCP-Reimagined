@@ -22,7 +22,10 @@ function answer(url: string): unknown {
   if (url === '/api/core/firmware/info') return { product_version: '26.1' };
   if (url.endsWith('/firewall/filter/addRule')) return { result: 'saved', uuid: UUID };
   if (url.includes('/firewall/filter/setRule/')) return { result: 'saved' };
-  if (url.includes(`/firewall/filter/getRule/${UUID}`)) return { rule: { enabled: '1', log: '0', description: 'x' } };
+  if (url.includes(`/firewall/filter/getRule/${UUID}`)) return { rule: {
+    enabled: '1', log: '0', description: 'x',
+    ipprotocol: { inet: { value: 'IPv4', selected: 0 }, inet6: { value: 'IPv6', selected: 1 }, inet46: { value: 'IPv4+IPv6', selected: 0 } },
+  } };
   if (url.endsWith('/firewall/filter/apply')) return { status: 'ok' };
   return {};
 }
@@ -93,6 +96,47 @@ describe('firewall rule yes/no arguments', () => {
   it('toggle_firewall_rule_log reads "false" as off', async () => {
     await call('toggle_firewall_rule_log', { uuid: UUID, enable: 'false' });
     expect(bodies['/api/firewall/filter/setRule'].rule).toEqual({ log: '0' });
+  }, 30000);
+});
+
+// ipprotocol was fixed to IPv4 and nothing said so (#152).
+describe('firewall rule address family', () => {
+  it('create_firewall_rule sends ipprotocol and names the family', async () => {
+    for (const [ipprotocol, label] of [['inet', /IPv4 only \(inet\)/], ['inet6', /IPv6 only \(inet6\)/], ['inet46', /IPv4 and IPv6 \(inet46\)/]] as const) {
+      const text = await call('create_firewall_rule', { ...base, ipprotocol });
+      expect(bodies['/api/firewall/filter/addRule'].rule.ipprotocol).toBe(ipprotocol);
+      expect(text).toMatch(label);
+    }
+  }, 30000);
+
+  it('create_firewall_rule still defaults to IPv4, and says it was the default', async () => {
+    const text = await call('create_firewall_rule', base);
+    expect(bodies['/api/firewall/filter/addRule'].rule.ipprotocol).toBe('inet');
+    expect(text).toMatch(/IPv4 only \(inet\).*default.*inet46/s);
+  }, 30000);
+
+  it('create_firewall_preset names the family', async () => {
+    const text = await call('create_firewall_preset', { preset: 'block-all', interface: 'lan' });
+    expect(text).toMatch(/IPv4 only \(inet\)/);
+  }, 30000);
+
+  it('update_firewall_rule changes ipprotocol', async () => {
+    const text = await call('update_firewall_rule', { uuid: UUID, ipprotocol: 'inet46' });
+    expect(bodies['/api/firewall/filter/setRule'].rule).toEqual({ ipprotocol: 'inet46' });
+    expect(text).toMatch(/IPv4 and IPv6 \(inet46\)/);
+  }, 30000);
+
+  it('update_firewall_rule names the family the rule already had', async () => {
+    const text = await call('update_firewall_rule', { uuid: UUID, description: 'y' });
+    expect(bodies['/api/firewall/filter/setRule'].rule).toEqual({ description: 'y' });
+    expect(text).toMatch(/IPv6 only \(inet6\)/);
+  }, 30000);
+
+  it('rejects any other value, and sends nothing', async () => {
+    for (const [tool, args] of [['create_firewall_rule', base], ['update_firewall_rule', { uuid: UUID }]] as const) {
+      expect(await call(tool, { ...args, ipprotocol: 'ipv6' })).toMatch(/ipprotocol must be inet, inet6 or inet46/);
+    }
+    expect(bodies).toEqual({});
   }, 30000);
 });
 
