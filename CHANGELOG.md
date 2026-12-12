@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-12
+
+A refactor and bug-fix release: the same 165 tools, now built as feature modules, and no new ones. A minor release rather than a patch, because `ssh_execute` refuses commands it used to run: see "Upgrade notes".
+
+### Upgrade notes
+- **`ssh_execute` and `ssh_batch_execute` take one simple command at a time in every mode.** Pipes, redirection, `;`, `&&`, `$(...)` and wildcards are refused, even inside quotes (so most `awk` programs are too). Send several commands with `ssh_batch_execute`, and filter long output on the client side.
+- **A failed macro step makes `macro_play` answer with an error**, where it used to say "completed" (#122).
+- **Read-only mode no longer lists `ssh_reload_firewall` and `ssh_backup_config`.** Calls to them were blocked before, too (#148).
+
 ### Changed
 - Each area's tools, with what every tool changes and which release, plugin or SSH access it needs, are declared in one module, `src/features/<area>.ts`. Tool names, schemas and answers are unchanged. Tests are grouped the same way, in `tests/features/<area>/` and `tests/core/` (#154).
 - `ListTools` and `ListResources` return tools and `opnsense://` resources grouped by feature, so clients show them in a different order than before. `docs/TOOLS.md` and the README support matrix use the same groups (#154).
