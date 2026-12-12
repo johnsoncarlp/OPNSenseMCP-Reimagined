@@ -362,7 +362,7 @@ npm test            # Jest: unit tests with a mocked OPNsense client, no firewal
 npm run test:coverage
 ```
 
-The suite includes a contract test (`tests/unit/tool-contract.test.ts`) that
+The suite includes a contract test (`tests/core/tool-contract.test.ts`) that
 starts the server and checks every advertised tool: it has a handler, a valid
 schema with its required arguments declared, correct version gates, and write
 tools are hidden in read-only mode. `docs/TOOLS.md` is checked against the
@@ -480,7 +480,7 @@ OPNSenseMCP-Reimagined/
 │   └── utils/                # version gates and support matrix, logger, helpers
 ├── tests/
 │   ├── features/             # Jest, per feature, with a mocked OPNsense client
-│   ├── core/, unit/          # shared code and contract tests over every tool
+│   ├── core/                 # shared code, and contract tests over every registered tool
 │   ├── fixtures/             # pinned tool definitions and answers, per feature
 │   └── integration/          # HTTP transports against a real firewall; skipped without OPNSENSE_* settings
 ├── scripts/
