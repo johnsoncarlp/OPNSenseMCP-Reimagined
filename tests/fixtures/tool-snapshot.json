@@ -3952,10 +3952,8 @@
     "iac_plan_deployment",
     "iac_list_resource_types",
     "ssh_execute",
-    "ssh_reload_firewall",
     "ssh_show_routing",
     "ssh_show_pf_rules",
-    "ssh_backup_config",
     "ssh_system_status",
     "nat_list_outbound",
     "nat_list_one_to_one",
@@ -5222,7 +5220,7 @@
         "error": "MCP error -32600: MCP error -32600: Tool 'ssh_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
       },
       "ssh_reload_firewall": {
-        "error": "MCP error -32600: MCP error -32600: Tool 'ssh_reload_firewall' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        "error": "MCP error -32600: MCP error -32600: Tool 'ssh_reload_firewall' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
       },
       "ssh_show_routing": {
         "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_routing' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
@@ -5231,7 +5229,7 @@
         "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_pf_rules' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
       },
       "ssh_backup_config": {
-        "error": "MCP error -32600: MCP error -32600: Tool 'ssh_backup_config' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        "error": "MCP error -32600: MCP error -32600: Tool 'ssh_backup_config' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
       },
       "ssh_restore_config": {
         "error": "MCP error -32600: MCP error -32600: Tool 'ssh_restore_config' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."

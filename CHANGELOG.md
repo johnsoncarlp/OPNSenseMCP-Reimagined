@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Read-only mode (`OPNSENSE_READ_ONLY=true`) hides `ssh_reload_firewall` and `ssh_backup_config`, and refuses them by name like any other write tool. They were listed although every call was blocked (#148).
+
 ## [1.1.0] - 2026-12-09
 
 Fixes from a full code review of 1.0.0, plus dependency updates. A minor release rather than a patch, because a few behaviours change: see "Upgrade notes".
