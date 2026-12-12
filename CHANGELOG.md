@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Read-only mode (`OPNSENSE_READ_ONLY=true`) hides `ssh_reload_firewall` and `ssh_backup_config`, and refuses them by name like any other write tool. They were listed although every call was blocked (#148).
+- `macro_play` reports a failure when a call in the macro failed: the result is marked as an error and lists each failed step with its error message. Before, it answered "completed" and left out the error. Playback still continues past a failed call (#122).
 
 ## [1.1.0] - 2026-12-09
 

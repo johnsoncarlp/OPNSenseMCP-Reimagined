@@ -161,13 +161,31 @@ export const macroTools: ToolEntry[] = [
           path: r.call.path,
           success: !r.error,
           dryRun: r.dryRun,
-          duration: r.duration
+          duration: r.duration,
+          error: r.error ? String(r.error.message ?? r.error) : undefined
         }));
+        const label = `Macro playback ${args.dryRun ? '(dry run) ' : ''}`;
+        const steps = JSON.stringify(summary, null, 2);
+
+        // A failed call does not stop playback, so say which steps failed
+        // and that the others were still made.
+        const failed = summary.filter(s => !s.success);
+        if (failed.length) {
+          return {
+            isError: true,
+            content: [{
+              type: 'text',
+              text: `${label}failed: ${failed.length} of ${summary.length} calls failed.${args.dryRun ? '' : ' Playback did not stop at a failure, so the other calls were still made.'}\n` +
+                failed.map(s => `- step ${s.step} (${s.method} ${s.path}): ${s.error}`).join('\n') +
+                `\n${steps}`
+            }]
+          };
+        }
 
         return {
           content: [{
             type: 'text',
-            text: `Macro playback ${args.dryRun ? '(dry run) ' : ''}completed:\n${JSON.stringify(summary, null, 2)}`
+            text: `${label}completed:\n${steps}`
           }]
         };
       } catch (error: any) {
