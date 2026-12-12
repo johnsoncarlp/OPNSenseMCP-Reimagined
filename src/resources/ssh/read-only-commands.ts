@@ -28,6 +28,8 @@
  * Anything not recognized is treated as a possible change, by design.
  */
 
+import { posix } from 'path';
+
 /** Characters that let one string run more than one command, or rewrite it. */
 const SHELL_METACHARACTERS = /[;&|$`<>(){}\\!*?[\]]/;
 
@@ -55,7 +57,7 @@ const numIn = (min: number, max: number) => (v: string | true | undefined) =>
   typeof v === 'string' && NUMBER.test(v) && Number(v) >= min && Number(v) <= max;
 
 /** Device files (/dev/zero, /dev/random, ...) never end; reading one is refused. */
-const DEVICE = /^\/dev(\/|$)/;
+const DEVICE = { test: (word: string) => /\/dev(\/|$)/.test(posix.normalize(word)) };
 const NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 
 /**
@@ -90,6 +92,20 @@ export function splitWords(command: string): string[] | null {
   if (quote) return null;
   if (inWord) words.push(current);
   return words;
+}
+
+/**
+ * The words of `command` without a leading bare `sudo`, or null unless it is
+ * one simple command whose words reach the binary unchanged (points 1 and 2
+ * above). Normal mode uses this too, before its allowlist.
+ */
+export function parseSimpleCommand(command: unknown): string[] | null {
+  if (typeof command !== 'string') return null;
+  if (SHELL_METACHARACTERS.test(command) || hasControlCharacter(command)) return null;
+  const words = splitWords(command);
+  if (!words) return null;
+  if (words[0] === 'sudo') words.shift();
+  return words.length ? words : null;
 }
 
 interface FlagSpec {
@@ -320,10 +336,8 @@ const VALIDATORS: Record<string, (args: string[]) => boolean> = {
  * Conservative: false for anything not explicitly recognized.
  */
 export function isReadOnlyCommand(command: string): boolean {
-  if (SHELL_METACHARACTERS.test(command) || hasControlCharacter(command)) return false;
-  const words = splitWords(command);
-  if (!words || words.length === 0) return false;
-  if (words[0] === 'sudo') words.shift();
+  const words = parseSimpleCommand(command);
+  if (!words) return false;
   const binary = words.shift();
   if (!binary || !Object.prototype.hasOwnProperty.call(VALIDATORS, binary)) return false;
   return VALIDATORS[binary](words);

@@ -13,7 +13,7 @@ import { join, posix } from 'path';
 import { isIP } from 'net';
 import { logger } from '../../utils/logger.js';
 import { EventEmitter } from 'events';
-import { isReadOnlyCommand } from './read-only-commands.js';
+import { isReadOnlyCommand, parseSimpleCommand } from './read-only-commands.js';
 import { parsePins, verifyHostKey, hostKeyAlgorithmsFor } from './host-key.js';
 
 export interface SSHConfig {
@@ -77,7 +77,7 @@ export interface BatchCommandResult {
  */
 export const RESTORE_TIMEOUT_MS = 300_000;
 
-// Command whitelist for security
+// The commands execute() accepts, by exact name.
 const COMMAND_WHITELIST = [
   'configctl',
   'pfctl',
@@ -112,9 +112,10 @@ const COMMAND_WHITELIST = [
   // replaces the live one. Without this the whole NAT save batch aborts at
   // validation and nat_create_port_forward can never succeed.
   'xmllint',
-  '/usr/local/etc/rc.reload_all',
-  '/usr/local/opnsense/scripts/'
+  '/usr/local/etc/rc.reload_all'
 ];
+/** Any script below this directory is accepted too. */
+const SCRIPTS_DIR = '/usr/local/opnsense/scripts/';
 
 /** Appended to a timeout result: what was done, and what may still happen. */
 const TIMEOUT_NOTE = 'it was sent KILL and its channel closed, but it may have completed or still be finishing on the firewall';
@@ -378,12 +379,13 @@ export class SSHExecutor extends EventEmitter {
     this.lastActivity = Date.now();
     
     // Validate command against whitelist
-    if (!this.isCommandSafe(command)) {
-      logger.warn(`[SSH] Command not in whitelist: ${command}`);
+    const refusal = this.refusalReason(command);
+    if (refusal) {
+      logger.warn(`[SSH] Refused: ${command} (${refusal})`);
       return {
         success: false,
         stdout: '',
-        stderr: 'Command not in whitelist for security reasons',
+        stderr: refusal,
         exitCode: 1,
         duration: 0,
         command,
@@ -636,12 +638,26 @@ export class SSHExecutor extends EventEmitter {
     try { stream.close(); } catch { /* already closed */ }
   }
 
-  private isCommandSafe(command: string): boolean {
-    // Allow any command that starts with a whitelisted command
-    return COMMAND_WHITELIST.some(safe =>
-      command.startsWith(safe) ||
-      command.startsWith(`sudo ${safe}`)
-    );
+  /**
+   * Why `command` may not run in any mode, or null if it may: it must be one
+   * simple command (no shell metacharacters, so nothing can be chained to it)
+   * whose first word is on the allowlist. This keeps commands to the intended
+   * ones; it is not a sandbox (cp, rm and configctl as root can change anything).
+   */
+  private refusalReason(command: unknown): string | null {
+    const words = parseSimpleCommand(command);
+    if (!words) {
+      return 'Refused: only one simple command is accepted, so no pipes, redirection, chaining, substitution or wildcards, even inside quotes. Run several commands with ssh_batch_execute.';
+    }
+    const name = words[0];
+    // service(8) runs <rc directory>/<name>: a path there would start any program.
+    if (name === 'service' && words.some(word => word.includes('/'))) {
+      return 'Refused: service takes a service name, not a path.';
+    }
+    const isScript = name.startsWith(SCRIPTS_DIR) && name !== SCRIPTS_DIR && posix.normalize(name) === name;
+    return COMMAND_WHITELIST.includes(name) || isScript
+      ? null
+      : 'Command not in whitelist for security reasons';
   }
 
   /**
