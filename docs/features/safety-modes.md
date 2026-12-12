@@ -79,9 +79,13 @@ directly on the router (`configctl`, `pfctl`, `service`, `rm`, `cp`, `kill`,
 JSON API body — it's an arbitrary command string — so the gating works
 differently:
 
-1. `execute()` first checks the command against the existing
-   `COMMAND_WHITELIST` (unchanged — this is the pre-existing security
-   boundary, not new).
+1. In every mode, `execute()` first checks that the command is one simple
+   command (the first bullet below) and that its first word is on
+   `COMMAND_WHITELIST`, by exact name, or a script below
+   `/usr/local/opnsense/scripts/`. Only a bare `sudo` may come before it.
+   Anything else is refused, and so is a path as an argument of `service`.
+   The allowlist is not a sandbox: `cp`, `rm` or `configctl` as root can change
+   anything, so use read-only mode for a caller you do not trust. Run several commands with `ssh_batch_execute`.
 2. It then checks that the command is read-only
    (`src/resources/ssh/read-only-commands.ts`):
    - It must be one simple command. Any shell metacharacter (`;`, `&`, `|`,
@@ -105,8 +109,8 @@ differently:
    - Commands must end on their own: `ping` needs `-c` 1 to 10 (no `-f`,
      interval at least 1 s, size at most 1472), `top` must run in batch mode
      (`-b`) with at most 3 displays, `netstat -w` is refused, `traceroute`
-     limits are capped, and reading a device file (`/dev/...`) or standard
-     input is refused.
+     limits are capped, and reading a device file (`/dev/...`) and
+     `cat` without a file are refused.
    - Reading files counts as a read. `cat`, `grep`, `ls` and `xmllint` run as
      the SSH user (usually root) and can read anything it can, including
      `/conf/config.xml` with its password hashes and keys. The API exposes
@@ -147,11 +151,11 @@ executed`), without connecting.
 This layer is **not** the actual safety boundary — the two chokepoints above
 already reject or simulate the underlying request regardless of which tool
 called it. It exists to fail fast with a clear error and to keep the model
-from even attempting a call that's guaranteed to be blocked. `ssh_*`
-tools are deliberately excluded from this list: the `SSHExecutor` already
-gates per-command (see above), which is more precise than blocking the
-whole tool — blanket-blocking `ssh_show_routing` along with `ssh_execute`
-would break legitimate read-only diagnostics for no safety benefit.
+from even attempting a call that's guaranteed to be blocked. The SSH
+tools that only change things (`ssh_reload_firewall`, `ssh_backup_config`,
+`ssh_restore_config`) are on this list too. `ssh_execute`, `ssh_batch_execute`
+and the SSH tools that show state stay available, because the `SSHExecutor`
+checks each command (see above).
 
 ## Configuration
 

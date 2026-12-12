@@ -11,10 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each area's tools, with what every tool changes and which release, plugin or SSH access it needs, are declared in one module, `src/features/<area>.ts`. Tool names, schemas and answers are unchanged. Tests are grouped the same way, in `tests/features/<area>/` and `tests/core/` (#154).
 - `ListTools` and `ListResources` return tools and `opnsense://` resources grouped by feature, so clients show them in a different order than before. `docs/TOOLS.md` and the README support matrix use the same groups (#154).
 
+### Security
+- `ssh_execute` and `ssh_batch_execute` check the whole command in every mode: one simple command, its name exactly on the allowlist. Before, outside read-only and dry-run mode only the start of the string was checked, so `ls; <anything>` ran `<anything>`. Pipes, redirection, chaining, substitution and wildcards are now refused, even inside quotes; run several commands with `ssh_batch_execute`. `service` takes a service name only, not a path such as `../../bin/sh`. The allowlist is not a sandbox: it still has commands like `cp` and `rm` (GHSA-h244-vr6x-qc7h).
+- In read-only and dry-run mode, `cat`, `grep` and `xmllint` refuse a device file however its path is written (`//dev/zero`, `/tmp/../dev/zero`).
+
 ### Fixed
-- A tool call that arrived while the server was still connecting to the firewall could fail with "Cannot read properties of null". It now waits for the connection (#154).
+- A tool call that arrived while the server was still connecting to the firewall could fail with "Cannot read properties of null". It now waits when the connection comes from the environment settings, and during a `configure` call it says the server is not connected yet (#154).
 - Read-only mode (`OPNSENSE_READ_ONLY=true`) hides `ssh_reload_firewall` and `ssh_backup_config`, and refuses them by name like any other write tool. They were listed although every call was blocked (#148).
-- `macro_play` reports a failure when a call in the macro failed: the result is marked as an error and lists each failed step with its error message. Before, it answered "completed" and left out the error. Playback still continues past a failed call (#122).
+- `macro_play` reports a failure when a call in the macro failed with an error: the result is marked as an error and lists each failed step with its error message. Before, it answered "completed" and left out the error. Playback still continues past a failed call (#122).
 - `create_firewall_rule` and `update_firewall_rule` take `ipprotocol` (`inet`, `inet6` or `inet46`), and their results, like `create_firewall_preset`'s, say which address family the rule matches. Before, every rule was created for IPv4 only, without saying so. The default is still `inet` (#152).
 
 ## [1.1.0] - 2026-12-09

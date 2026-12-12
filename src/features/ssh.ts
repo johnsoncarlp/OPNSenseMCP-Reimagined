@@ -14,7 +14,7 @@ export default defineFeature({
   tools: [
     {
       name: 'ssh_execute',
-      description: 'Execute arbitrary command via SSH on OPNsense (full CLI access)',
+      description: 'Run one allowlisted command (configctl, pfctl, cat, cp, service, ...) via SSH on OPNsense. No pipes, redirection, chaining or wildcards; use ssh_batch_execute for several commands',
       inputSchema: {
         type: 'object',
         properties: {

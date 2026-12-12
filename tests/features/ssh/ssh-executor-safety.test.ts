@@ -89,8 +89,8 @@ describe('SSHExecutor read-only mode', () => {
 });
 
 describe('SSHExecutor read-only mode: commands that only look read-only', () => {
-  // Each starts with an allowed command but changes state: extra flags,
-  // a value assignment, or a second command through shell metacharacters.
+  // Each starts with an allowed command but changes state: extra flags or a
+  // value assignment.
   const bypasses = [
     'pfctl -s info -d',
     'pfctl -s rules -F all',
@@ -105,15 +105,6 @@ describe('SSHExecutor read-only mode: commands that only look read-only', () => 
     'ifconfig igb0 up',
     'netstat -s -z',
     'ping -f 192.0.2.1',
-    'route get default; route flush',
-    'cat /dev/null; configctl filter reload',
-    'ls && rm /conf/config.xml',
-    'grep x $(pfctl -d)',
-    'grep x `pfctl -d`',
-    'cat /tmp/x > /conf/config.xml',
-    'cat /tmp/x | sh',
-    'cat x\npfctl -d',
-    'cat x\nrm /conf/config.xml',
     "pfctl -s info '-d'",
     'service unbound restart',
     'xmllint --noout --output /conf/config.xml /tmp/x.xml',
@@ -132,12 +123,14 @@ describe('SSHExecutor read-only mode: commands that only look read-only', () => 
     'traceroute -m 255 192.0.2.1',
     'cat /dev/zero',
     'grep x /dev/random',
+    'cat //dev/zero',
+    'cat /tmp/../dev/zero',
+    'cat ../dev/zero',
+    'grep -f/dev/zero x /etc/hosts',
+    'xmllint --noout --nonet //dev/zero',
     'cat',
-    // Globs and anchors.
-    'ls *',
-    'pfctl -s rules -a /*',
+    // Anchors.
     'pfctl -s rules -a ../x',
-    'cat /conf/config.xm?',
     // xmllint without --nonet, or fetching a URL.
     'xmllint --noout /tmp/x.xml',
     'xmllint --noout --nonet http://192.0.2.1/x.xml',
@@ -163,6 +156,36 @@ describe('SSHExecutor read-only mode: commands that only look read-only', () => 
     const result = await executor.execute(command);
 
     expect(result.stdout).toMatch(/^DRY RUN/);
+  });
+
+  // A second command, redirection or a wildcard: refused in every mode, so a
+  // dry run does not claim it would have run.
+  const notSimple = [
+    'route get default; route flush',
+    'cat /dev/null; configctl filter reload',
+    'ls && rm /conf/config.xml',
+    'grep x $(pfctl -d)',
+    'grep x `pfctl -d`',
+    'cat /tmp/x > /conf/config.xml',
+    'cat /tmp/x | sh',
+    'cat x\npfctl -d',
+    'cat x\nrm /conf/config.xml',
+    'ls *',
+    'pfctl -s rules -a /*',
+    'cat /conf/config.xm?',
+  ];
+
+  it.each(['OPNSENSE_READ_ONLY', 'OPNSENSE_DRY_RUN'].flatMap(mode => notSimple.map(c => [mode, c])))('%s: refuses %j without connecting', async (mode, command) => {
+    process.env[mode] = 'true';
+    const { SSHExecutor } = await import('../../../src/resources/ssh/executor.js');
+    const executor = new SSHExecutor();
+
+    const result = await executor.execute(command);
+
+    expect(result.success).toBe(false);
+    expect(result.stderr).toMatch(/one simple command/);
+    expect(result.stdout).toBe('');
+    expect((executor as any).client).toBeNull();
   });
 
   const reads = [
@@ -283,6 +306,63 @@ describe('SSHExecutor xmllint whitelisting (issue #96)', () => {
 
     expect(result.success).toBe(false);
     expect(result.stderr).toMatch(/read-only mode/i);
+  });
+});
+
+describe('SSHExecutor normal mode: one allowlisted command at a time', () => {
+  const sent = async (command: any, options?: { sudo?: boolean }) => {
+    delete process.env.OPNSENSE_READ_ONLY;
+    delete process.env.OPNSENSE_DRY_RUN;
+    const { SSHExecutor } = await import('../../../src/resources/ssh/executor.js');
+    const executor = new SSHExecutor();
+    const result = await executor.execute(command, options);
+    return { result, exec: (executor as any).client?.exec.mock.calls.map((c: any[]) => c[0]) ?? [] };
+  };
+
+  it.each([
+    // a second command after an allowed one
+    'ls; id', 'uptime && id', 'uptime || id', 'ls | sh', 'ls & id', 'ls\nid', 'ls\rid',
+    'ls $(id)', 'ls `id`', 'ls "$(id)"', 'ls > /tmp/x', 'cat < /etc/passwd', 'sudo ls; id',
+    // an allowed name that is only the start of another one
+    'catx /etc/passwd', 'lsof', 'rmdir /tmp/x', 'sudo killall x', 'psql', 'dd if=/dev/zero', 'ls/../../bin/sh',
+    '/usr/local/etc/rc.reload_all.sh', '/usr/local/opnsense/scripts/../../../../bin/sh -c id',
+    '/usr/local/opnsense/scripts/', '/usr/local/opnsense/scripts/x/../..',
+    // service(8) runs <rc dir>/<name>, so a path as the name starts any program
+    'service ../../bin/sh -c id', 'sudo service ../../bin/sh', 'service -v ../../bin/sh', "service '../../bin/sh'",
+    // sudo with its own options, assignments, interpreters that start programs
+    'sudo -s ls', 'sudo', 'sudo sudo ls', 'PATH=/tmp ls', "awk 'BEGIN{system(\"id\")}'",
+    // not a command at all
+    '', ' ', "ls 'x", '"" ls',
+  ])('refuses %j without connecting', async (command) => {
+    const { result, exec } = await sent(command);
+    expect(result.success).toBe(false);
+    expect(result.stderr).toMatch(/not in whitelist|one simple command|service takes/);
+    expect(exec).toEqual([]);
+  });
+
+  it.each([[['ls', '; id']], [['ls']], [{}], [1]])('refuses %j, which is not a string', async (command) => {
+    const { result, exec } = await sent(command);
+    expect(result.success).toBe(false);
+    expect(exec).toEqual([]);
+  });
+
+  it.each([
+    'configctl filter reload', 'service unbound restart', 'rm /tmp/x', 'sudo pfctl -f /tmp/rules.debug', "sed -i '' 's/a/b/' /tmp/x",
+    "cp /conf/config.xml '/conf/backup/a.xml'", '/usr/local/etc/rc.reload_all',
+    '/usr/local/opnsense/scripts/filter/list_states.py --limit 5', '  uptime', 'sysctl net.inet.ip.forwarding=1',
+  ])('sends %j as it is', async (command) => {
+    const { result, exec } = await sent(command);
+    expect(result.success).toBe(true);
+    expect(exec).toEqual([command]);
+  });
+
+  it('checks the command the same way with the sudo option', async () => {
+    expect((await sent('ls; id', { sudo: true })).exec).toEqual([]);
+    expect((await sent('uptime', { sudo: true })).exec).toEqual(['sudo uptime']);
+  });
+
+  it('says how to run several commands', async () => {
+    expect((await sent('uptime; df -h')).result.stderr).toMatch(/ssh_batch_execute/);
   });
 });
 
