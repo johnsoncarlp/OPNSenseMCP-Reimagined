@@ -5,7 +5,7 @@
 import { describe, it, expect } from '@jest/globals';
 import type { OPNSenseAPIClient } from '../../src/api/client.js';
 import { defineFeature, type Feature, type ToolRequires } from '../../src/features/define.js';
-import { deriveTables, registerFeatures } from '../../src/features/registry.js';
+import { gateTables, pluginProbes, registerFeatures, toolWrites } from '../../src/features/registry.js';
 import { featureHarness } from '../helpers/feature-harness.js';
 
 class Widgets {
@@ -44,14 +44,16 @@ describe('feature registry', () => {
   });
 
   it('derives the write and gate tables from the tools', () => {
-    expect(deriveTables(registerFeatures([widgets]))).toEqual({
-      writes: { list_widgets: 'none', add_widget: 'firewall' },
+    const tools = registerFeatures([widgets]);
+    expect(toolWrites(tools)).toEqual({ list_widgets: 'none', add_widget: 'firewall' });
+    expect(pluginProbes([widgets])).toEqual({ 'os-widget': '/widget/get' });
+    expect(gateTables(tools)).toEqual({
       minVersions: { list_widgets: '24.1' },
       plugins: { list_widgets: 'os-widget' },
       sshBefore: { add_widget: '26.1.11' },
       partlySshBefore: {},
       configReadBefore: {},
-      pluginProbes: { 'os-widget': '/widget/get' },
+      ssh: {},
     });
   });
 

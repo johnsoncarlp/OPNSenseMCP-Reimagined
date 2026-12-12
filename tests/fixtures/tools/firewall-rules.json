@@ -1,0 +1,497 @@
+{
+  "tools": [
+    {
+      "name": "list_firewall_rules",
+      "description": "List all firewall rules",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_firewall_rule",
+      "description": "Get firewall rule details",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Firewall rule UUID"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "create_firewall_rule",
+      "description": "Create a new firewall rule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Rule action (pass/block/reject)",
+            "enum": [
+              "pass",
+              "block",
+              "reject"
+            ]
+          },
+          "interface": {
+            "type": "string",
+            "description": "Interface name"
+          },
+          "direction": {
+            "type": "string",
+            "description": "Traffic direction",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "ipprotocol": {
+            "type": "string",
+            "description": "Address family the rule matches: inet (IPv4 only), inet6 (IPv6 only) or inet46 (both)",
+            "enum": [
+              "inet",
+              "inet6",
+              "inet46"
+            ],
+            "default": "inet"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "Protocol (any/tcp/udp/icmp)"
+          },
+          "source": {
+            "type": "string",
+            "description": "Source address/network or \"any\""
+          },
+          "sourcePort": {
+            "type": "string",
+            "description": "Source port (for TCP/UDP)"
+          },
+          "sourceNot": {
+            "type": "boolean",
+            "description": "Invert the source match: match anything that is NOT `source`",
+            "default": false
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination address/network or \"any\""
+          },
+          "destinationNot": {
+            "type": "boolean",
+            "description": "Invert the destination match: match anything that is NOT `destination`. E.g. destination=<alias of all local networks> + destinationNot=true means \"to the Internet\"",
+            "default": false
+          },
+          "destinationPort": {
+            "type": "string",
+            "description": "Destination port (for TCP/UDP)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Rule description"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable rule",
+            "default": true
+          }
+        },
+        "required": [
+          "action",
+          "interface",
+          "direction",
+          "protocol",
+          "source",
+          "destination"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: action, interface, direction, protocol, source, and destination are required"
+        }
+      }
+    },
+    {
+      "name": "create_firewall_preset",
+      "description": "Create a firewall rule from a preset",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "description": "Preset name",
+            "enum": [
+              "allow-web",
+              "allow-ssh",
+              "block-all"
+            ]
+          },
+          "interface": {
+            "type": "string",
+            "description": "Interface name"
+          },
+          "source": {
+            "type": "string",
+            "description": "Source override (optional)"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination override (optional)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description override (optional)"
+          }
+        },
+        "required": [
+          "preset",
+          "interface"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_preset' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: preset and interface parameters are required"
+        }
+      }
+    },
+    {
+      "name": "update_firewall_rule",
+      "description": "Update a firewall rule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Firewall rule UUID"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable/disable rule"
+          },
+          "description": {
+            "type": "string",
+            "description": "New description"
+          },
+          "source": {
+            "type": "string",
+            "description": "New source"
+          },
+          "destination": {
+            "type": "string",
+            "description": "New destination"
+          },
+          "ipprotocol": {
+            "type": "string",
+            "description": "New address family: inet (IPv4 only), inet6 (IPv6 only) or inet46 (both)",
+            "enum": [
+              "inet",
+              "inet6",
+              "inet46"
+            ]
+          },
+          "sourceNot": {
+            "type": "boolean",
+            "description": "Invert the source match (NOT source)"
+          },
+          "destinationNot": {
+            "type": "boolean",
+            "description": "Invert the destination match (NOT destination)"
+          },
+          "sourcePort": {
+            "type": "string",
+            "description": "New source port"
+          },
+          "destinationPort": {
+            "type": "string",
+            "description": "New destination port"
+          },
+          "log": {
+            "type": "boolean",
+            "description": "Enable/disable logging for packets matching this rule"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "delete_firewall_rule",
+      "description": "Delete a firewall rule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Firewall rule UUID"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "toggle_firewall_rule",
+      "description": "Toggle firewall rule enabled/disabled",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Firewall rule UUID"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'toggle_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "toggle_firewall_rule_log",
+      "description": "Toggle logging on/off for a firewall rule, or set it explicitly with the \"enable\" argument",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Firewall rule UUID"
+          },
+          "enable": {
+            "type": "boolean",
+            "description": "Optional: set logging explicitly (true=on, false=off). If omitted, the current state is flipped."
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'toggle_firewall_rule_log' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "find_firewall_rules",
+      "description": "Find firewall rules by description",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Description to search for"
+          }
+        },
+        "required": [
+          "description"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: description parameter is required"
+        }
+      }
+    },
+    {
+      "name": "list_firewall_rule_order",
+      "description": "Filter rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface), sequence and pf packet counters. The tier outranks the sequence number, so a rule on an interface group beats a rule on a member interface. Use unusedOnly to find enabled rules with no hits since the ruleset was last loaded.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Only rules that can apply to this interface (its own, floating and group rules)"
+          },
+          "unusedOnly": {
+            "type": "boolean",
+            "description": "Only enabled rules with 0 packets"
+          },
+          "includeAutomatic": {
+            "type": "boolean",
+            "description": "Include automatic/system rules (default false)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"rules\": [],\n  \"note\": \"Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload or reboot does not prove a rule is unused.\"\n}"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

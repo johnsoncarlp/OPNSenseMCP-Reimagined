@@ -1,0 +1,498 @@
+{
+  "tools": [
+    {
+      "name": "list_dnsbl_policies",
+      "description": "Unbound DNS blocklist policies with their allowlist, blocklist and source networks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "25.7.8"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "update_dnsbl_allowlist",
+      "description": "Add or remove allowlist entries on a DNS blocklist policy, then reload the blocklists (takes ~30 s). Domains cover the domain and its subdomains.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "description": "Policy description or uuid (optional when there is only one)"
+          },
+          "addDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains to allow, e.g. example.com"
+          },
+          "removeDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains to stop allowing"
+          },
+          "addPatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Raw regular expressions to add"
+          },
+          "removePatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Raw regular expressions to remove"
+          }
+        }
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "25.7.8"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'update_dnsbl_allowlist' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: update_dnsbl_allowlist failed: No DNSBL policies are configured."
+        }
+      }
+    },
+    {
+      "name": "list_dns_blocklist",
+      "description": "List all DNS blocklist entries",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "21.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"subscriptions\": [],\n  \"manualBlocks\": []\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "block_domain",
+      "description": "Add a domain to the DNS blocklist",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "Domain to block (e.g., pornhub.com)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description for the block"
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "22.1.5"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'block_domain' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: domain parameter is required"
+        }
+      }
+    },
+    {
+      "name": "unblock_domain",
+      "description": "Remove a domain from the DNS blocklist",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "Domain to unblock"
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "22.1.5"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'unblock_domain' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: domain parameter is required"
+        }
+      }
+    },
+    {
+      "name": "block_multiple_domains",
+      "description": "Block multiple domains at once",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "List of domains to block"
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description for the blocks"
+          }
+        },
+        "required": [
+          "domains"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "22.1.5"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'block_multiple_domains' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: domains array parameter is required"
+        }
+      }
+    },
+    {
+      "name": "apply_blocklist_category",
+      "description": "Apply a predefined category of domain blocks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "adult",
+              "malware",
+              "ads",
+              "social"
+            ],
+            "description": "Category of domains to block"
+          }
+        },
+        "required": [
+          "category"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "22.1.5"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'apply_blocklist_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: category parameter is required"
+        }
+      }
+    },
+    {
+      "name": "search_dns_blocklist",
+      "description": "Search DNS blocklist entries",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Pattern to search for in domains or descriptions"
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "21.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: pattern parameter is required"
+        }
+      }
+    },
+    {
+      "name": "toggle_blocklist_entry",
+      "description": "Enable/disable a DNS blocklist entry",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the blocklist entry"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "22.1.5"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'toggle_blocklist_entry' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "list_available_dnsbl",
+      "description": "List all available DNSBL subscription lists (e.g. OISD, Hagezi, Abuse.ch)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "21.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "Available DNSBL lists (0):\n\n"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "add_dnsbl_subscription",
+      "description": "Add a DNSBL subscription list (e.g. OISD, Hagezi, Abuse.ch ThreatFox)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list_key": {
+            "type": "string",
+            "description": "The list key to add (e.g. \"atf\", \"oisd1\", \"hgz003\"). Use list_available_dnsbl to see valid keys."
+          },
+          "target_uuid": {
+            "type": "string",
+            "description": "Optional UUID of existing DNSBL entry to add the list to. If omitted, creates a new entry."
+          }
+        },
+        "required": [
+          "list_key"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "25.7.8"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'add_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: list_key parameter is required"
+        }
+      }
+    },
+    {
+      "name": "remove_dnsbl_subscription",
+      "description": "Remove a DNSBL subscription list. Deletes the entry if no lists remain.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list_key": {
+            "type": "string",
+            "description": "The list key to remove (e.g. \"atf\", \"oisd1\")"
+          },
+          "target_uuid": {
+            "type": "string",
+            "description": "UUID of the DNSBL entry to remove the list from"
+          }
+        },
+        "required": [
+          "list_key",
+          "target_uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "25.7.8"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'remove_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: list_key and target_uuid parameters are required"
+        }
+      }
+    },
+    {
+      "name": "update_dnsbl_subscription",
+      "description": "Update a DNSBL subscription entry (change lists, enable/disable, update description)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target_uuid": {
+            "type": "string",
+            "description": "UUID of the DNSBL entry to update"
+          },
+          "list_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Replace all selected lists with these keys"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable or disable the DNSBL entry"
+          },
+          "description": {
+            "type": "string",
+            "description": "Update the description"
+          }
+        },
+        "required": [
+          "target_uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "25.7.8"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'update_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: target_uuid parameter is required"
+        }
+      }
+    }
+  ]
+}

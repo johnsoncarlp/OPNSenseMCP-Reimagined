@@ -1,0 +1,437 @@
+{
+  "tools": [
+    {
+      "name": "nat_list_outbound",
+      "description": "List outbound (source) NAT rules, including the ones OPNsense generates automatically (automatic: true). Before 26.1 this also lists the rules from Firewall > NAT > Outbound (legacy: true, uuid \"#<n>\"), read from the config backup API. From 26.1.11, in automatic or disabled mode, manual rules are not in effect and the NAT API hides them; they are listed from the config backup API with inactive: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "configReadBefore": "26.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "nat_list_one_to_one",
+      "description": "List 1:1 NAT rules (OPNsense API)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1.9"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "nat_list_npt",
+      "description": "List IPv6 network prefix translation (NPTv6) rules (OPNsense API)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "nat_list_port_forwards",
+      "description": "List all port forward rules. API from OPNsense 26.1; before that read from the config backup API (legacy: true, uuid \"#<n>\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "configReadBefore": "26.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "nat_get_mode",
+      "description": "Get current outbound NAT mode (automatic, hybrid, manual, disabled). API from 26.1.11, config backup API before.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "configReadBefore": "26.1.11"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: Failed to get NAT mode: Cannot read the NAT configuration: this release keeps it outside the NAT API, the config backup API refused (backup API did not return config.xml) and SSH is not configured. Give the API key the \"Diagnostics: Configuration History\" privilege, or configure SSH."
+        }
+      }
+    },
+    {
+      "name": "nat_set_mode",
+      "description": "Set outbound NAT mode (automatic, hybrid, manual, disabled). API from 26.1.11; SSH before.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "automatic",
+              "hybrid",
+              "manual",
+              "disabled"
+            ],
+            "description": "NAT mode to set"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "sshBefore": "26.1.11"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'nat_set_mode' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: mode parameter is required"
+        }
+      }
+    },
+    {
+      "name": "nat_create_outbound_rule",
+      "description": "Create an outbound NAT rule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Outbound interface (e.g., wan)"
+          },
+          "source_net": {
+            "type": "string",
+            "description": "Source network (e.g., 192.168.1.0/24)"
+          },
+          "destination_net": {
+            "type": "string",
+            "description": "Destination network (e.g., any)"
+          },
+          "target": {
+            "type": "string",
+            "description": "NAT target IP (empty for no NAT)"
+          },
+          "nonat": {
+            "type": "string",
+            "description": "Set to \"1\" (or true) for no NAT (exception rule)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Rule description"
+          },
+          "enabled": {
+            "type": "string",
+            "description": "1 (or true) to enable, 0 (or false) to disable",
+            "default": "1"
+          }
+        },
+        "required": [
+          "interface",
+          "source_net",
+          "destination_net"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {},
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'nat_create_outbound_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: interface, source_net, and destination_net parameters are required"
+        }
+      }
+    },
+    {
+      "name": "nat_delete_outbound_rule",
+      "description": "Delete a manual outbound NAT rule by uuid, \"#<n>\" for a legacy rule (before 26.1, needs SSH), or its exact description if that is unique",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "NAT rule UUID (for API mode)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Exact rule description (used when no uuid is given)"
+          }
+        }
+      },
+      "writes": "firewall",
+      "requires": {
+        "partlySshBefore": "26.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'nat_delete_outbound_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Either uuid (for API mode) or description (for SSH mode) parameter is required"
+        }
+      }
+    },
+    {
+      "name": "nat_create_port_forward",
+      "description": "Create a port forward rule. API from OPNsense 26.1; before that over SSH, where a unique description is required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Inbound interface (e.g., wan)"
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp",
+              "tcp/udp"
+            ],
+            "description": "Protocol"
+          },
+          "destination_port": {
+            "type": "string",
+            "description": "External port(s)"
+          },
+          "target": {
+            "type": "string",
+            "description": "Internal target IP"
+          },
+          "local_port": {
+            "type": "string",
+            "description": "Internal port(s)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Rule description"
+          },
+          "enabled": {
+            "type": "string",
+            "description": "1 (or true) to enable, 0 (or false) to disable",
+            "default": "1"
+          }
+        },
+        "required": [
+          "interface",
+          "protocol",
+          "destination_port",
+          "target"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "sshBefore": "26.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'nat_create_port_forward' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: interface, protocol, destination_port, and target parameters are required"
+        }
+      }
+    },
+    {
+      "name": "nat_delete_port_forward",
+      "description": "Delete a port forward rule. API from OPNsense 26.1; SSH before.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "Port forward uuid, \"#<n>\" from nat_list_port_forwards before 26.1, or its exact unique description"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "sshBefore": "26.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'nat_delete_port_forward' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+        }
+      }
+    },
+    {
+      "name": "nat_analyze_config",
+      "description": "Analyze NAT configuration for issues",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "configReadBefore": "26.1.11"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: Failed to analyze NAT configuration: Cannot read the NAT configuration: this release keeps it outside the NAT API, the config backup API refused (backup API did not return config.xml) and SSH is not configured. Give the API key the \"Diagnostics: Configuration History\" privilege, or configure SSH."
+        }
+      }
+    },
+    {
+      "name": "nat_apply_changes",
+      "description": "Apply NAT configuration changes",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "firewall",
+      "requires": {},
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'nat_apply_changes' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "DRY RUN: nothing was sent to the firewall. Would have: NAT configuration changes applied"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

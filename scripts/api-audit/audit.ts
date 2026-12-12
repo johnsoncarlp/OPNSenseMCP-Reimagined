@@ -22,8 +22,8 @@
  *    scripts/api-audit/known-issues.json, so CI can stop new ones.
  *
  * It only reads: git grep over the cached repos, and grep over src/. It never
- * contacts a firewall. Use the result to set TOOL_MIN_VERSIONS and
- * TOOL_PLUGINS in src/utils/opnsense-version.ts.
+ * contacts a firewall. Use the result to set `requires` on the
+ * tools in src/features/.
  */
 import { execFileSync } from 'child_process';
 import fs from 'fs';

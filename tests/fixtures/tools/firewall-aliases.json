@@ -1,0 +1,292 @@
+{
+  "tools": [
+    {
+      "name": "list_firewall_aliases",
+      "description": "List firewall aliases (name, type, entries, description, entries loaded in pf)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Filter by text in name, description or content"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_firewall_alias",
+      "description": "Get one firewall alias by name or uuid",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Alias name or uuid"
+          }
+        },
+        "required": [
+          "alias"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: alias is required"
+        }
+      }
+    },
+    {
+      "name": "create_firewall_alias",
+      "description": "Create a firewall alias and apply it",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Alias name (letters, digits, underscore)"
+          },
+          "type": {
+            "type": "string",
+            "description": "host, network, port, url, urltable, geoip, networkgroup, mac, asn, dynipv6host, ..."
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type"
+          },
+          "description": {
+            "type": "string",
+            "description": "Alias description"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable alias",
+            "default": true
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "content"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: name, type and content (array) are required"
+        }
+      }
+    },
+    {
+      "name": "update_firewall_alias",
+      "description": "Change a firewall alias (entries, description, enabled) and apply it. Only the given fields are changed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Alias name or uuid"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Replace all entries with these"
+          },
+          "addEntries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Entries to add (kept if already present)"
+          },
+          "removeEntries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Entries to remove"
+          },
+          "description": {
+            "type": "string",
+            "description": "New description"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable/disable alias"
+          }
+        },
+        "required": [
+          "alias"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: alias is required"
+        }
+      }
+    },
+    {
+      "name": "delete_firewall_alias",
+      "description": "Delete a firewall alias and apply. OPNsense refuses if a rule or another alias still uses it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Alias name or uuid"
+          }
+        },
+        "required": [
+          "alias"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: alias is required"
+        }
+      }
+    },
+    {
+      "name": "get_alias_contents",
+      "description": "What an alias holds in the firewall right now: host names resolved to addresses, MAC aliases to every address seen, URL tables to their entries",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Alias name"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Most entries to return (default 500)"
+          }
+        },
+        "required": [
+          "alias"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: alias is required"
+        }
+      }
+    },
+    {
+      "name": "find_aliases_for_ip",
+      "description": "Every alias (and interface network) that contains an address right now: which rules could match this host",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "description": "IP address"
+          }
+        },
+        "required": [
+          "ip"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: ip is required"
+        }
+      }
+    }
+  ]
+}

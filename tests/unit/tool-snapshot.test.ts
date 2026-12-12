@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-// Pins what the server exposes and how every tool answers, so a refactor of
-// the tool definitions or the dispatch (#29) cannot change either unnoticed.
-// Runs the real server over stdio and compares with
-// tests/fixtures/tool-snapshot.json:
-// - ListTools in full (names, descriptions, input schemas, in order), and the
-//   tool names in read-only mode, without SSH and with IaC disabled;
-// - the result or error of calling every tool with no arguments: unconfigured,
+// Pins what the server exposes and how every tool answers, so a change to one
+// tool or to the dispatch cannot alter others unnoticed. Runs the real server
+// over stdio and compares with one fixture per feature,
+// tests/fixtures/tools/<feature>.json, holding for each of its tools, in order:
+// - the ListTools entry (name, description, input schema);
+// - what it declares: what it writes, its version, plugin and SSH gates;
+// - the setups it is hidden in: read-only mode, without SSH, IaC disabled;
+// - the result or error of calling it with no arguments: unconfigured,
 //   unconfigured in read-only mode, and configured against a local stand-in
-//   firewall (answers every API call with an empty object) in dry-run mode;
-// - ListResources, and reading every opnsense:// resource in the same three
-//   modes;
-// - what each tool declares: what it writes and its version, plugin and SSH
-//   gates (#154).
-// After an intended change, regenerate the fixture with
-//   UPDATE_TOOL_SNAPSHOT=1 npm test -- tests/unit/tool-snapshot.test.ts
-// and review its diff.
+//   firewall (answers every API call with an empty object) in dry-run mode.
+// tests/fixtures/server.json holds ListResources, reading every opnsense://
+// resource in the same three setups, and the plugin probes.
+// Loops over the registry: a new tool only needs its feature's fixture
+// updated. After an intended change, regenerate the fixtures with
+//   UPDATE_TOOL_SNAPSHOT=1 npm test -- tool-snapshot
+// and review the diff.
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import fs from 'fs';
 import os from 'os';
@@ -25,26 +25,20 @@ import { AddressInfo } from 'net';
 import path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { TOOL_WRITES } from '../../src/tools/writes.js';
-import {
-  PLUGIN_PROBES, TOOL_CONFIG_READ_BEFORE, TOOL_MIN_VERSIONS, TOOL_PARTLY_SSH_BEFORE, TOOL_PLUGINS, TOOL_SSH_BEFORE, isSshOnlyTool,
-} from '../../src/utils/opnsense-version.js';
+import { FEATURES, PLUGIN_PROBES, TOOLS_BY_NAME } from '../../src/features/index.js';
 
 const repo = process.cwd();   // npm test runs from the repo root
-const fixture = path.join(repo, 'tests/fixtures/tool-snapshot.json');
+const fixtures = path.join(repo, 'tests/fixtures');
+const featureFixture = (feature: string) => path.join(fixtures, 'tools', `${feature}.json`);
+const serverFixture = path.join(fixtures, 'server.json');
 
+const MODES = ['unconfigured', 'readOnly', 'dryRun'] as const;
+type ByMode = Record<string, Record<string, unknown>>;
 type Tool = { name: string; description?: string; inputSchema: any };
+type FeatureSnapshot = { tools: Array<Tool & { writes: string; requires: object; hidden: string[]; calls: Record<string, unknown> }> };
 type Snapshot = {
-  tools: Tool[];
-  readOnlyNames: string[];
-  noSshNames: string[];
-  noIacNames: string[];
-  calls: Record<string, Record<string, unknown>>;
-  resources: unknown[];
-  noIacResources: string[];
-  reads: Record<string, Record<string, unknown>>;
-  gates: Record<string, Record<string, unknown>>;
-  pluginProbes: Record<string, string>;
+  features: Record<string, FeatureSnapshot>;
+  server: { resources: unknown[]; noIacResources: string[]; reads: ByMode; pluginProbes: Record<string, string> };
 };
 
 let home: string;
@@ -107,16 +101,6 @@ const readAll = async (client: Client, uris: string[]): Promise<Record<string, u
   return out;
 };
 
-const gates = (names: string[]): Snapshot['gates'] => Object.fromEntries(names.map(n => [n, Object.fromEntries(Object.entries({
-  writes: TOOL_WRITES[n],
-  minVersion: TOOL_MIN_VERSIONS[n],
-  plugin: TOOL_PLUGINS[n],
-  ssh: isSshOnlyTool(n) || undefined,
-  sshBefore: TOOL_SSH_BEFORE[n],
-  partlySshBefore: TOOL_PARTLY_SSH_BEFORE[n],
-  configReadBefore: TOOL_CONFIG_READ_BEFORE[n],
-}).filter(([, v]) => v !== undefined))]));
-
 async function take(): Promise<Snapshot> {
   const ssh = { OPNSENSE_SSH_HOST: '192.0.2.1', OPNSENSE_SSH_PASSWORD: 'unused' };
   const tools = await withServer(ssh, async c => (await c.listTools()).tools as Tool[]);
@@ -129,8 +113,8 @@ async function take(): Promise<Snapshot> {
     (await c.listTools()).tools.map(t => t.name), (await c.listResources()).resources.map(r => r.uri),
   ]);
 
-  const calls: Snapshot['calls'] = {};
-  const reads: Snapshot['reads'] = {};
+  const calls: ByMode = {};
+  const reads: ByMode = {};
   calls.unconfigured = await withServer({ BACKUP_ENABLED: 'false' }, async c => {
     reads.unconfigured = await readAll(c, uris);
     return callAll(c, names);
@@ -144,10 +128,20 @@ async function take(): Promise<Snapshot> {
     reads.dryRun = await readAll(c, uris);
     return callAll(c, names.filter(n => n !== 'configure'));
   });
-  return {
-    tools, readOnlyNames, noSshNames, noIacNames, calls,
-    resources, noIacResources, reads, gates: gates(names), pluginProbes: { ...PLUGIN_PROBES },
-  };
+  const hidden = { readOnly: readOnlyNames, noSsh: noSshNames, noIac: noIacNames };
+  const features: Snapshot['features'] = {};
+  for (const f of FEATURES) {
+    features[f.name] = { tools: [] };
+    for (const t of tools.filter(t => TOOLS_BY_NAME.get(t.name)?.feature === f)) {
+      const { writes, requires } = TOOLS_BY_NAME.get(t.name)!;
+      features[f.name].tools.push({
+        ...t, writes, requires,
+        hidden: Object.entries(hidden).filter(([, names]) => !names.includes(t.name)).map(([setup]) => setup),
+        calls: Object.fromEntries(MODES.filter(m => t.name in calls[m]).map(m => [m, calls[m][t.name]])),
+      });
+    }
+  }
+  return { features, server: { resources, noIacResources, reads, pluginProbes: { ...PLUGIN_PROBES } } };
 }
 
 let snapshot: Snapshot;
@@ -167,8 +161,11 @@ beforeAll(async () => {
   fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
   snapshot = await take();
   if (process.env.UPDATE_TOOL_SNAPSHOT === '1') {
-    fs.mkdirSync(path.dirname(fixture), { recursive: true });
-    fs.writeFileSync(fixture, JSON.stringify(snapshot, null, 2) + '\n');
+    fs.rmSync(path.join(fixtures, 'tools'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(fixtures, 'tools'), { recursive: true });
+    const write = (file: string, data: unknown) => fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+    for (const [name, data] of Object.entries(snapshot.features)) write(featureFixture(name), data);
+    write(serverFixture, snapshot.server);
   }
 }, 600000);
 
@@ -177,35 +174,35 @@ afterAll(async () => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
 describe('tool snapshot', () => {
-  const expected = (): Snapshot => JSON.parse(fs.readFileSync(fixture, 'utf8'));
+  describe.each(FEATURES.map(f => f.name))('%s', feature => {
+    it('lists the same tools, in the same order, declaring the same and hidden in the same setups', () => {
+      const listed = (s: FeatureSnapshot) => s.tools.map(t => ({ ...t, calls: undefined }));
+      expect(listed(snapshot.features[feature])).toEqual(listed(read(featureFixture(feature))));
+    });
 
-  it('lists the same tools, in the same order, with the same descriptions and schemas', () => {
-    expect(snapshot.tools).toEqual(expected().tools);
+    it.each(MODES)('answers every call the same way (%s)', mode => {
+      const answers = (s: FeatureSnapshot) => Object.fromEntries(s.tools.map(t => [t.name, t.calls[mode]]));
+      expect(answers(snapshot.features[feature])).toEqual(answers(read(featureFixture(feature))));
+    });
   });
 
-  it('hides the same tools in read-only mode, without SSH and without IaC', () => {
-    const e = expected();
-    expect(snapshot.readOnlyNames).toEqual(e.readOnlyNames);
-    expect(snapshot.noSshNames).toEqual(e.noSshNames);
-    expect(snapshot.noIacNames).toEqual(e.noIacNames);
-  });
-
-  it.each(['unconfigured', 'readOnly', 'dryRun'])('answers every tool call the same way (%s)', mode => {
-    expect(snapshot.calls[mode]).toEqual(expected().calls[mode]);
+  it('has no fixture for a feature that does not exist', () => {
+    expect(fs.readdirSync(path.join(fixtures, 'tools')).sort()).toEqual(FEATURES.map(f => `${f.name}.json`).sort());
   });
 
   it('lists the same opnsense:// resources, and fewer without IaC', () => {
-    expect(snapshot.resources).toEqual(expected().resources);
-    expect(snapshot.noIacResources).toEqual(expected().noIacResources);
+    expect(snapshot.server.resources).toEqual(read(serverFixture).resources);
+    expect(snapshot.server.noIacResources).toEqual(read(serverFixture).noIacResources);
   });
 
-  it.each(['unconfigured', 'readOnly', 'dryRun'])('answers every resource read the same way (%s)', mode => {
-    expect(snapshot.reads[mode]).toEqual(expected().reads[mode]);
+  it.each(MODES)('answers every resource read the same way (%s)', mode => {
+    expect(snapshot.server.reads[mode]).toEqual(read(serverFixture).reads[mode]);
   });
 
-  it('declares the same writes and gates for every tool', () => {
-    expect(snapshot.gates).toEqual(expected().gates);
-    expect(snapshot.pluginProbes).toEqual(expected().pluginProbes);
+  it('probes the same endpoints for plugins', () => {
+    expect(snapshot.server.pluginProbes).toEqual(read(serverFixture).pluginProbes);
   });
 });

@@ -3,13 +3,16 @@
 
 /**
  * The support policy and per-release matrix (README, docs/TOOLS.md) come from
- * the tables in src/utils/opnsense-version.ts; these pin how they read.
+ * src/utils/opnsense-version.ts and what each tool declares; these pin how they read.
  */
 import { describe, it, expect } from '@jest/globals';
 import {
-  toolSupport, toolVersionBlocker, parseOpnsenseVersion,
+  toolSupport as supportOf, toolVersionBlocker, parseOpnsenseVersion,
   SUPPORTED_RELEASES, SUPPORTED_BUSINESS_RELEASES, TESTED_RELEASES,
 } from '../../src/utils/opnsense-version.js';
+import { TOOL_GATES } from '../../src/features/index.js';
+
+const toolSupport = (tool: string, release: string) => supportOf(tool, release, TOOL_GATES);
 
 describe('supported releases', () => {
   it('are the four most recent community releases, oldest first', () => {
@@ -33,7 +36,7 @@ describe('supported releases', () => {
 });
 
 describe('Business Edition versions gate like their base release', () => {
-  const blocked = (tool: string, v: string) => toolVersionBlocker(tool, parseOpnsenseVersion(v)) !== null;
+  const blocked = (tool: string, v: string) => toolVersionBlocker(tool, parseOpnsenseVersion(v), TOOL_GATES.minVersions) !== null;
   it('BE 26.4 (on 26.1) lacks 26.7 tools; BE 26.10 (on 26.7) has them', () => {
     expect(blocked('create_gateway_group', '26.4.2')).toBe(true);
     expect(blocked('create_gateway_group', '26.10')).toBe(false);

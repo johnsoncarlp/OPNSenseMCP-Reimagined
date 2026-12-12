@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-import type { ToolEntry } from '../tools/types.js';
-import type { Feature, FeatureEnv, ToolRequires } from './define.js';
-import type { ToolWrites } from '../tools/writes.js';
+import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { GateTables } from '../utils/opnsense-version.js';
+import type { ToolContext } from './context.js';
+import type { Feature, FeatureEnv, ToolRequires, ToolWrites } from './define.js';
 
 /** Every feature's resources for one connection, by feature. */
 export type FeatureResources = ReadonlyMap<Feature, unknown>;
@@ -12,12 +13,16 @@ export function buildFeatureResources(features: readonly Feature[], env: Feature
   return new Map(features.map(f => [f, f.resources(env)]));
 }
 
-export interface RegisteredTool extends ToolEntry {
+/** A tool as the server uses it: what ListTools shows, what runs when it is called, and what it declares. */
+export interface RegisteredTool {
+  definition: Tool;
+  handler: (ctx: ToolContext, args: Record<string, unknown> | undefined) => Promise<CallToolResult>;
   feature: Feature;
   writes: ToolWrites;
   requires: ToolRequires;
 }
 
+/** "26.1" or "26.1.11". */
 const VERSION = /^\d{2}\.\d{1,2}(\.\d+)?$/;
 
 /**
@@ -45,7 +50,7 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
         feature, writes, requires,
         definition: { name, description, inputSchema },
         handler: async (ctx, args) => {
-          await ctx.ensureInitialized();
+          if (tool.connect !== false) await ctx.ensureInitialized();
           return tool.handler({ res: ctx.resourcesOf(feature), args: args ?? {}, name, ctx });
         },
       });
@@ -54,17 +59,26 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
   return out;
 }
 
-/** The gate tables (tool name -> value) the registered tools declare. */
-export function deriveTables(tools: readonly RegisteredTool[]) {
+/** Tool name -> what it changes. */
+export function toolWrites(tools: readonly RegisteredTool[]): Record<string, ToolWrites> {
+  return Object.fromEntries(tools.map(t => [t.definition.name, t.writes]));
+}
+
+/** The gates the registered tools declare, by tool name, for src/utils/opnsense-version.ts. */
+export function gateTables(tools: readonly RegisteredTool[]): GateTables {
   const table = <K extends keyof ToolRequires>(key: K): Record<string, NonNullable<ToolRequires[K]>> =>
     Object.fromEntries(tools.filter(t => t.requires[key] !== undefined).map(t => [t.definition.name, t.requires[key]!]));
   return {
-    writes: Object.fromEntries(tools.map(t => [t.definition.name, t.writes])) as Record<string, ToolWrites>,
     minVersions: table('minVersion'),
     plugins: table('plugin'),
+    ssh: table('ssh'),
     sshBefore: table('sshBefore'),
     partlySshBefore: table('partlySshBefore'),
     configReadBefore: table('configReadBefore'),
-    pluginProbes: Object.assign({}, ...tools.map(t => t.feature.plugins ?? {})) as Record<string, string>,
   };
+}
+
+/** Plugin -> the GET endpoint that tells whether it is installed. */
+export function pluginProbes(features: readonly Feature[]): Record<string, string> {
+  return Object.assign({}, ...features.map(f => f.plugins ?? {}));
 }

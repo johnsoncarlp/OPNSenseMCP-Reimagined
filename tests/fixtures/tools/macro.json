@@ -1,0 +1,226 @@
+{
+  "tools": [
+    {
+      "name": "macro_start_recording",
+      "description": "Start recording API calls to create a macro",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Macro name"
+          },
+          "description": {
+            "type": "string",
+            "description": "Macro description"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ]
+      },
+      "writes": "local",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: name and description parameters are required"
+        }
+      }
+    },
+    {
+      "name": "macro_stop_recording",
+      "description": "Stop recording and save the macro",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "local",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: No recording in progress"
+        }
+      }
+    },
+    {
+      "name": "macro_list",
+      "description": "List all saved macros",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "macro_play",
+      "description": "Play a saved macro",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Macro ID"
+          },
+          "parameters": {
+            "type": "object",
+            "description": "Parameters to substitute in the macro",
+            "additionalProperties": true
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "Execute in dry-run mode without making actual API calls",
+            "default": false
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {},
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'macro_play' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+        }
+      }
+    },
+    {
+      "name": "macro_delete",
+      "description": "Delete a saved macro",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Macro ID"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "writes": "local",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+        }
+      }
+    },
+    {
+      "name": "macro_analyze",
+      "description": "Analyze a macro to detect patterns and parameters",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Macro ID"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+        }
+      }
+    },
+    {
+      "name": "macro_generate_tool",
+      "description": "Generate an MCP tool definition from a macro",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Macro ID"
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Save the generated tool to a file",
+            "default": false
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "writes": "local",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+        }
+      }
+    }
+  ]
+}

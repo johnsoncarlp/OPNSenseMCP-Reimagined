@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Groundwork for declaring tools as self-contained feature modules: `src/features/` has the feature definition and registry, and tests get a per-feature harness. No change for users (#154).
+- Each area's tools, with what every tool changes and which release, plugin or SSH access it needs, are declared in one module, `src/features/<area>.ts`. Tool names, schemas and answers are unchanged (#154).
+- `ListTools` returns the tools grouped by feature, so clients show them in a different order than before. `docs/TOOLS.md` and the README support matrix use the same groups (#154).
 
 ### Fixed
 - Read-only mode (`OPNSENSE_READ_ONLY=true`) hides `ssh_reload_firewall` and `ssh_backup_config`, and refuses them by name like any other write tool. They were listed although every call was blocked (#148).

@@ -1,0 +1,224 @@
+{
+  "tools": [
+    {
+      "name": "get_firmware_status",
+      "description": "Installed OPNsense version and the updates found by the last update check (does not start a new check)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"version\": null,\n  \"os\": null,\n  \"lastCheck\": null,\n  \"updatesAvailable\": false,\n  \"upgradePackages\": [],\n  \"newPackages\": [],\n  \"downloadSize\": null,\n  \"needsReboot\": false,\n  \"majorUpgrade\": null,\n  \"connection\": null\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "check_firmware_updates",
+      "description": "Refresh the update catalogue (runs in the background, about a minute); then read get_firmware_status or get_firmware_update_progress",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "21.1.3"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: check_firmware_updates failed: Update check did not start: {}"
+        }
+      }
+    },
+    {
+      "name": "update_firmware",
+      "description": "Install pending minor updates (not major upgrades). Services restart and the firewall may reboot: take a snapshot first (create_snapshot) and follow with get_firmware_update_progress.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "21.1.3"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'update_firmware' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "DRY RUN: nothing was sent to the firewall. Would have: update_firmware {}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_firmware_update_progress",
+      "description": "Progress of the running or last update check/update: running, done, reboot or error, with the end of the log",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "number",
+            "description": "Log lines to return (default 30)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"status\": \"unknown\",\n  \"log\": \"\"\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_snapshots",
+      "description": "ZFS boot-environment snapshots (name, created, size, which one is active)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.7.3"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create_snapshot",
+      "description": "Create a ZFS boot-environment snapshot, e.g. before an update, to boot back into if it goes wrong",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name (default mcp-<date>)"
+          },
+          "note": {
+            "type": "string",
+            "description": "Note"
+          }
+        }
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.7.3"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'create_snapshot' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: create_snapshot failed: Snapshots need a ZFS install; this firewall does not support them."
+        }
+      }
+    },
+    {
+      "name": "delete_snapshot",
+      "description": "Delete a boot-environment snapshot (never the active one)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "type": "string",
+            "description": "Snapshot name or uuid"
+          }
+        },
+        "required": [
+          "snapshot"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.7.3"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'delete_snapshot' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: snapshot is required"
+        }
+      }
+    }
+  ]
+}

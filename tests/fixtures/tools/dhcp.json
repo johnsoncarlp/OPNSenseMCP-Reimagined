@@ -1,0 +1,235 @@
+{
+  "tools": [
+    {
+      "name": "list_kea_subnets",
+      "description": "List Kea DHCPv4 subnets (uuid, CIDR, pools, router, DNS)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Filter by text"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_kea_leases",
+      "description": "List current DHCPv4 leases from Kea: address, MAC, hostname, interface, expiry, whether reserved",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Match address, MAC or hostname"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Only leases on this interface (identifier such as opt3, or its description)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_kea_reservations",
+      "description": "List Kea DHCPv4 host reservations (static IP per MAC)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Filter by IP, MAC, hostname or description"
+          },
+          "subnet": {
+            "type": "string",
+            "description": "Only this subnet (uuid or CIDR)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create_kea_reservation",
+      "description": "Reserve an IPv4 address for a MAC in Kea DHCPv4 and apply. The subnet is the one containing the IP unless given. Refuses an IP or MAC already reserved in that subnet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "description": "IPv4 address to reserve"
+          },
+          "mac": {
+            "type": "string",
+            "description": "Client MAC address"
+          },
+          "hostname": {
+            "type": "string",
+            "description": "Hostname handed to the client"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description"
+          },
+          "subnet": {
+            "type": "string",
+            "description": "Subnet uuid or CIDR (default: the subnet containing ip)"
+          }
+        },
+        "required": [
+          "ip",
+          "mac"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'create_kea_reservation' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: ip and mac are required"
+        }
+      }
+    },
+    {
+      "name": "delete_kea_reservation",
+      "description": "Delete a Kea DHCPv4 reservation by uuid, IP or MAC (must match exactly one) and apply",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reservation": {
+            "type": "string",
+            "description": "Reservation uuid, reserved IP or MAC"
+          }
+        },
+        "required": [
+          "reservation"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'delete_kea_reservation' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: reservation is required"
+        }
+      }
+    },
+    {
+      "name": "list_dhcp_leases",
+      "description": "List DHCPv4 leases from every DHCP server the firewall runs (ISC, Kea, dnsmasq), merged",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Filter by interface (optional)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

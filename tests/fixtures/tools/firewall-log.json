@@ -1,0 +1,150 @@
+{
+  "tools": [
+    {
+      "name": "get_firewall_log",
+      "description": "Read the live firewall (filter) log, newest first, to see what was passed or blocked and by which rule. The log is a small ring buffer (often only minutes on a busy firewall). Filters are applied after reading `limit` lines.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Log lines to scan, newest first (default 500, max 5000)"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "block",
+              "reject"
+            ],
+            "description": "Only this action"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Interface device (vlan0.200) or description (IoT), case-insensitive"
+          },
+          "host": {
+            "type": "string",
+            "description": "IP that is either source or destination"
+          },
+          "src": {
+            "type": "string",
+            "description": "Exact source IP"
+          },
+          "dst": {
+            "type": "string",
+            "description": "Exact destination IP"
+          },
+          "port": {
+            "type": "string",
+            "description": "Source or destination port"
+          },
+          "rule": {
+            "type": "string",
+            "description": "Substring of the matching rule description, e.g. \"Default deny\""
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"scanned\": 0,\n  \"entries\": []\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_firewall_states",
+      "description": "List live pf states (active connections) tracked by the firewall, optionally filtered by text or by the rule that created them",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Free-text filter: address, port or protocol"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "Only states created by this rule (its uuid)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Max rows (default 100)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "21.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"total\": 0,\n  \"rows\": []\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "clear_firewall_states",
+      "description": "Drop existing firewall states (connections) matching an address/network or created by one rule, so they are re-evaluated against the current rules. Needs a filter or ruleId; never drops everything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "Address or network whose states to drop"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "pf rule id (as get_firewall_log reports it) whose states to drop"
+          }
+        }
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "21.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'clear_firewall_states' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: clear_firewall_states failed: Give a filter (address/network) or a ruleId; refusing to drop every state."
+        }
+      }
+    }
+  ]
+}

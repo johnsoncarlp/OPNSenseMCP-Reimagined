@@ -1,0 +1,165 @@
+{
+  "tools": [
+    {
+      "name": "get_gateway_status",
+      "description": "Status of every gateway as dpinger sees it: online/offline, packet loss, latency, monitor address",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "20.7.4"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ping_host",
+      "description": "Ping a host from the firewall for a few seconds and return sent/received/loss and round-trip times. Changes nothing on the firewall.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Hostname or address"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "How long to ping, 1-30 (default 4, one packet per second)"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "ip",
+              "ip6"
+            ],
+            "description": "IPv4 (ip, default) or IPv6 (ip6)"
+          },
+          "sourceAddress": {
+            "type": "string",
+            "description": "Send from this firewall address, e.g. an interface address to test from that VLAN"
+          }
+        },
+        "required": [
+          "host"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1.6"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: host parameter is required"
+        }
+      }
+    },
+    {
+      "name": "traceroute_host",
+      "description": "Traceroute from the firewall to a host. Changes nothing on the firewall; can take up to a minute.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Hostname or address"
+          },
+          "ipproto": {
+            "type": "string",
+            "enum": [
+              "inet",
+              "inet6"
+            ],
+            "description": "IPv4 (default) or IPv6"
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "icmp",
+              "udp"
+            ],
+            "description": "Probe protocol (default icmp)"
+          },
+          "sourceAddress": {
+            "type": "string",
+            "description": "Send from this firewall address"
+          }
+        },
+        "required": [
+          "host"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: host parameter is required"
+        }
+      }
+    },
+    {
+      "name": "get_wireguard_status",
+      "description": "WireGuard instances, peers and live handshake status (private keys are never returned)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-wireguard"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"enabled\": false,\n  \"instances\": [],\n  \"peers\": [],\n  \"status\": {}\n}"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

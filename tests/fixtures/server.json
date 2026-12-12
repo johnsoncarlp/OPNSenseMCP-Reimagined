@@ -1,0 +1,306 @@
+{
+  "resources": [
+    {
+      "name": "VLANs",
+      "uri": "opnsense://vlans",
+      "description": "List of all configured VLANs",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "Firewall Rules",
+      "uri": "opnsense://firewall/rules",
+      "description": "List of all firewall rules",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "Network Interfaces",
+      "uri": "opnsense://interfaces",
+      "description": "Available network interfaces",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "Connection Status",
+      "uri": "opnsense://status",
+      "description": "OPNsense connection status",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "DHCP Leases",
+      "uri": "opnsense://dhcp/leases",
+      "description": "Current DHCP leases",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "DNS Blocklist",
+      "uri": "opnsense://dns/blocklist",
+      "description": "DNS blocklist entries",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "HAProxy Backends",
+      "uri": "opnsense://haproxy/backends",
+      "description": "HAProxy backend configurations",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "HAProxy Frontends",
+      "uri": "opnsense://haproxy/frontends",
+      "description": "HAProxy frontend configurations",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "HAProxy Statistics",
+      "uri": "opnsense://haproxy/stats",
+      "description": "HAProxy statistics and health status",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "Recorded Macros",
+      "uri": "opnsense://macros",
+      "description": "List of recorded API macros",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "ARP Table",
+      "uri": "opnsense://arp",
+      "description": "ARP table entries showing IP to MAC mappings",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "IaC Resource Types",
+      "uri": "opnsense://iac/resources",
+      "description": "Available infrastructure resource types",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "Deployments",
+      "uri": "opnsense://iac/deployments",
+      "description": "Current infrastructure deployments",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "Resource State",
+      "uri": "opnsense://iac/state",
+      "description": "Current state of managed resources",
+      "mimeType": "application/json"
+    }
+  ],
+  "noIacResources": [
+    "opnsense://vlans",
+    "opnsense://firewall/rules",
+    "opnsense://interfaces",
+    "opnsense://status",
+    "opnsense://dhcp/leases",
+    "opnsense://dns/blocklist",
+    "opnsense://haproxy/backends",
+    "opnsense://haproxy/frontends",
+    "opnsense://haproxy/stats",
+    "opnsense://macros",
+    "opnsense://arp"
+  ],
+  "reads": {
+    "unconfigured": {
+      "opnsense://vlans": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://firewall/rules": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://interfaces": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://status": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://dhcp/leases": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://dns/blocklist": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://haproxy/backends": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://haproxy/frontends": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://haproxy/stats": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://macros": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://arp": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://iac/resources": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://iac/deployments": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://iac/state": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://nope": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      }
+    },
+    "readOnly": {
+      "opnsense://vlans": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://firewall/rules": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://interfaces": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://status": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://dhcp/leases": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://dns/blocklist": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://haproxy/backends": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://haproxy/frontends": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://haproxy/stats": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://macros": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://arp": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://iac/resources": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://iac/deployments": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://iac/state": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "opnsense://nope": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      }
+    },
+    "dryRun": {
+      "opnsense://vlans": [
+        {
+          "uri": "opnsense://vlans",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://firewall/rules": [
+        {
+          "uri": "opnsense://firewall/rules",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://interfaces": [
+        {
+          "uri": "opnsense://interfaces",
+          "mimeType": "application/json",
+          "text": "{}"
+        }
+      ],
+      "opnsense://status": [
+        {
+          "uri": "opnsense://status",
+          "mimeType": "application/json",
+          "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\"\n}"
+        }
+      ],
+      "opnsense://dhcp/leases": [
+        {
+          "uri": "opnsense://dhcp/leases",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://dns/blocklist": [
+        {
+          "uri": "opnsense://dns/blocklist",
+          "mimeType": "application/json",
+          "text": "{\n  \"subscriptions\": [],\n  \"manualBlocks\": []\n}"
+        }
+      ],
+      "opnsense://haproxy/backends": [
+        {
+          "uri": "opnsense://haproxy/backends",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://haproxy/frontends": [
+        {
+          "uri": "opnsense://haproxy/frontends",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://haproxy/stats": [
+        {
+          "uri": "opnsense://haproxy/stats",
+          "mimeType": "application/json",
+          "text": "{\n  \"frontends\": {},\n  \"backends\": {}\n}"
+        }
+      ],
+      "opnsense://macros": [
+        {
+          "uri": "opnsense://macros",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://arp": [
+        {
+          "uri": "opnsense://arp",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://iac/resources": [
+        {
+          "uri": "opnsense://iac/resources",
+          "mimeType": "application/json",
+          "text": "{\n  \"types\": [\n    \"opnsense:network:vlan\",\n    \"opnsense:firewall:rule\"\n  ],\n  \"definitions\": {\n    \"opnsense:network:vlan\": {\n      \"category\": \"network\",\n      \"description\": \"Virtual LAN (VLAN) interface configuration\",\n      \"schema\": {\n        \"type\": \"object\",\n        \"shape\": {\n          \"interface\": {\n            \"def\": {\n              \"type\": \"string\"\n            },\n            \"type\": \"string\"\n          },\n          \"tag\": {\n            \"def\": {\n              \"type\": \"number\",\n              \"checks\": [\n                {},\n                {}\n              ]\n            },\n            \"type\": \"number\",\n            \"isFinite\": true\n          },\n          \"description\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"pcp\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"optional\",\n                  \"innerType\": {\n                    \"def\": {\n                      \"type\": \"number\",\n                      \"checks\": [\n                        {},\n                        {}\n                      ]\n                    },\n                    \"type\": \"number\",\n                    \"isFinite\": true\n                  }\n                },\n                \"type\": \"optional\"\n              },\n              \"defaultValue\": 0\n            },\n            \"type\": \"default\"\n          },\n          \"enabled\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"optional\",\n                  \"innerType\": {\n                    \"def\": {\n                      \"type\": \"boolean\"\n                    },\n                    \"type\": \"boolean\"\n                  }\n                },\n                \"type\": \"optional\"\n              },\n              \"defaultValue\": true\n            },\n            \"type\": \"default\"\n          }\n        }\n      },\n      \"examples\": [\n        {\n          \"name\": \"Guest Network VLAN\",\n          \"description\": \"Create a VLAN for guest network isolation\",\n          \"properties\": {\n            \"interface\": \"igc1\",\n            \"tag\": 100,\n            \"description\": \"Guest Network VLAN\"\n          }\n        },\n        {\n          \"name\": \"IoT VLAN\",\n          \"description\": \"Create a VLAN for IoT devices\",\n          \"properties\": {\n            \"interface\": \"igc1\",\n            \"tag\": 200,\n            \"description\": \"IoT Devices VLAN\",\n            \"pcp\": 1\n          }\n        }\n      ]\n    },\n    \"opnsense:firewall:rule\": {\n      \"category\": \"firewall\",\n      \"description\": \"Firewall filter rule configuration\",\n      \"schema\": {\n        \"type\": \"object\",\n        \"shape\": {\n          \"enabled\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"boolean\"\n                },\n                \"type\": \"boolean\"\n              },\n              \"defaultValue\": true\n            },\n            \"type\": \"default\"\n          },\n          \"action\": {\n            \"def\": {\n              \"type\": \"enum\",\n              \"entries\": {\n                \"pass\": \"pass\",\n                \"block\": \"block\",\n                \"reject\": \"reject\"\n              }\n            },\n            \"type\": \"enum\",\n            \"enum\": {\n              \"pass\": \"pass\",\n              \"block\": \"block\",\n              \"reject\": \"reject\"\n            },\n            \"options\": [\n              \"pass\",\n              \"block\",\n              \"reject\"\n            ]\n          },\n          \"interface\": {\n            \"def\": {\n              \"type\": \"string\"\n            },\n            \"type\": \"string\"\n          },\n          \"direction\": {\n            \"def\": {\n              \"type\": \"enum\",\n              \"entries\": {\n                \"in\": \"in\",\n                \"out\": \"out\"\n              }\n            },\n            \"type\": \"enum\",\n            \"enum\": {\n              \"in\": \"in\",\n              \"out\": \"out\"\n            },\n            \"options\": [\n              \"in\",\n              \"out\"\n            ]\n          },\n          \"ipprotocol\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"enum\",\n                  \"entries\": {\n                    \"inet\": \"inet\",\n                    \"inet6\": \"inet6\",\n                    \"inet46\": \"inet46\"\n                  }\n                },\n                \"type\": \"enum\",\n                \"enum\": {\n                  \"inet\": \"inet\",\n                  \"inet6\": \"inet6\",\n                  \"inet46\": \"inet46\"\n                },\n                \"options\": [\n                  \"inet\",\n                  \"inet6\",\n                  \"inet46\"\n                ]\n              },\n              \"defaultValue\": \"inet\"\n            },\n            \"type\": \"default\"\n          },\n          \"protocol\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              },\n              \"defaultValue\": \"any\"\n            },\n            \"type\": \"default\"\n          },\n          \"source\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              },\n              \"defaultValue\": \"any\"\n            },\n            \"type\": \"default\"\n          },\n          \"sourcePort\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"destination\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              },\n              \"defaultValue\": \"any\"\n            },\n            \"type\": \"default\"\n          },\n          \"destinationPort\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"gateway\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"log\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"boolean\"\n                },\n                \"type\": \"boolean\"\n              },\n              \"defaultValue\": false\n            },\n            \"type\": \"default\"\n          },\n          \"description\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"category\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"string\"\n                },\n                \"type\": \"string\"\n              }\n            },\n            \"type\": \"optional\"\n          },\n          \"quick\": {\n            \"def\": {\n              \"type\": \"default\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"boolean\"\n                },\n                \"type\": \"boolean\"\n              },\n              \"defaultValue\": true\n            },\n            \"type\": \"default\"\n          },\n          \"sequence\": {\n            \"def\": {\n              \"type\": \"optional\",\n              \"innerType\": {\n                \"def\": {\n                  \"type\": \"number\",\n                  \"checks\": []\n                },\n                \"type\": \"number\",\n                \"isFinite\": true\n              }\n            },\n            \"type\": \"optional\"\n          }\n        }\n      },\n      \"examples\": [\n        {\n          \"name\": \"Allow SSH\",\n          \"description\": \"Allow SSH access to the firewall\",\n          \"properties\": {\n            \"enabled\": true,\n            \"action\": \"pass\",\n            \"interface\": \"wan\",\n            \"direction\": \"in\",\n            \"protocol\": \"tcp\",\n            \"source\": \"any\",\n            \"destination\": \"any\",\n            \"destinationPort\": \"22\",\n            \"description\": \"Allow SSH access\"\n          }\n        },\n        {\n          \"name\": \"Block All\",\n          \"description\": \"Block all incoming traffic on WAN\",\n          \"properties\": {\n            \"enabled\": true,\n            \"action\": \"block\",\n            \"interface\": \"wan\",\n            \"direction\": \"in\",\n            \"protocol\": \"any\",\n            \"source\": \"any\",\n            \"destination\": \"any\",\n            \"description\": \"Block all incoming traffic\"\n          }\n        }\n      ]\n    }\n  }\n}"
+        }
+      ],
+      "opnsense://iac/deployments": [
+        {
+          "uri": "opnsense://iac/deployments",
+          "mimeType": "application/json",
+          "text": "[]"
+        }
+      ],
+      "opnsense://iac/state": [
+        {
+          "uri": "opnsense://iac/state",
+          "mimeType": "application/json",
+          "text": "{}"
+        }
+      ],
+      "opnsense://nope": {
+        "error": "MCP error -32600: MCP error -32600: Unknown resource: opnsense://nope"
+      }
+    }
+  },
+  "pluginProbes": {
+    "os-firewall": "/firewall/filter/get",
+    "os-wireguard": "/wireguard/general/get",
+    "os-haproxy": "/haproxy/settings/get",
+    "os-acme-client": "/acmeclient/settings/get"
+  }
+}

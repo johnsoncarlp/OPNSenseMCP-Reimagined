@@ -1,0 +1,307 @@
+{
+  "tools": [
+    {
+      "name": "ssh_execute",
+      "description": "Execute arbitrary command via SSH on OPNsense (full CLI access)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Command to execute via SSH"
+          },
+          "timeout": {
+            "type": "number",
+            "description": "Timeout in milliseconds",
+            "default": 30000
+          },
+          "sudo": {
+            "type": "boolean",
+            "description": "Execute command with sudo",
+            "default": false
+          }
+        },
+        "required": [
+          "command"
+        ]
+      },
+      "writes": "ssh",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_reload_firewall",
+      "description": "Reload firewall rules via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "firewall",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "readOnly",
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_reload_firewall' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_reload_firewall' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_reload_firewall' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_show_routing",
+      "description": "Show routing table via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_routing' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_routing' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_routing' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_show_pf_rules",
+      "description": "Show packet filter rules via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "verbose": {
+            "type": "boolean",
+            "description": "Show verbose output",
+            "default": false
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_pf_rules' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_pf_rules' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_show_pf_rules' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_backup_config",
+      "description": "Backup OPNsense configuration via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "backupName": {
+            "type": "string",
+            "description": "Optional file name in /conf/backup, ending in .xml (letters, digits, \".\", \"_\", \"-\")"
+          }
+        }
+      },
+      "writes": "firewall",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "readOnly",
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_backup_config' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_backup_config' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_backup_config' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_restore_config",
+      "description": "Restore OPNsense configuration via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "backupPath": {
+            "type": "string",
+            "description": "Backup to restore: a .xml file directly in /conf/backup, as a file name or full path"
+          }
+        },
+        "required": [
+          "backupPath"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "readOnly",
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_restore_config' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_restore_config' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_restore_config' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_system_status",
+      "description": "Get comprehensive system status via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_system_status' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_system_status' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_system_status' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_test_vlan_connectivity",
+      "description": "Test connectivity between VLANs",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceInterface": {
+            "type": "string",
+            "description": "Source interface name (OS name, e.g. igb0 or vlan0.10)"
+          },
+          "targetIP": {
+            "type": "string",
+            "description": "Target IPv4 address to test connectivity to"
+          }
+        },
+        "required": [
+          "sourceInterface",
+          "targetIP"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_test_vlan_connectivity' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_test_vlan_connectivity' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_test_vlan_connectivity' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    },
+    {
+      "name": "ssh_batch_execute",
+      "description": "Execute multiple commands in sequence via SSH",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of commands to execute"
+          },
+          "stopOnError": {
+            "type": "boolean",
+            "description": "Stop execution if a command fails",
+            "default": false
+          }
+        },
+        "required": [
+          "commands"
+        ]
+      },
+      "writes": "ssh",
+      "requires": {
+        "ssh": true
+      },
+      "hidden": [
+        "noSsh"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_batch_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_batch_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        },
+        "dryRun": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'ssh_batch_execute' needs SSH: set OPNSENSE_SSH_HOST and OPNSENSE_SSH_KEY_PATH (or OPNSENSE_SSH_PASSWORD)."
+        }
+      }
+    }
+  ]
+}
