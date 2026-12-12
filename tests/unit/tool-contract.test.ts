@@ -102,6 +102,13 @@ describe('tool contract', () => {
     expect(all.filter(n => !writes.has(n) && !readOnlyTools.includes(n))).toEqual([]);
   });
 
+  // ssh_reload_firewall and ssh_backup_config only ever write, so read-only
+  // mode can never run them (#148). The command runners also serve reads.
+  it('offers the SSH command runners in read-only mode, but no SSH tool that only writes', () => {
+    expect(readOnlyTools).toEqual(expect.arrayContaining(['ssh_execute', 'ssh_batch_execute']));
+    expect(readOnlyTools.filter(n => ['ssh_reload_firewall', 'ssh_backup_config', 'ssh_restore_config'].includes(n))).toEqual([]);
+  });
+
   it('hides the ssh_* tools, and only those, when SSH is not configured', () => {
     const all = tools.map(t => t.name);
     expect(all.filter(n => n.startsWith('ssh_')).length).toBeGreaterThan(0);

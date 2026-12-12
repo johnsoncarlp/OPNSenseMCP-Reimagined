@@ -8,9 +8,10 @@
  *
  * - `firewall`: changes the firewall. Hidden and refused when
  *   OPNSENSE_READ_ONLY=true, simulated when OPNSENSE_DRY_RUN=true.
- * - `ssh`: runs shell commands over SSH that may change the firewall. Listed
- *   in read-only mode; SSHExecutor checks each command instead
- *   (src/resources/ssh/read-only-commands.ts).
+ * - `ssh`: runs the caller's shell commands over SSH, which may or may not
+ *   change the firewall. Listed in read-only mode; SSHExecutor checks each
+ *   command instead (src/resources/ssh/read-only-commands.ts). An SSH tool
+ *   that always writes is `firewall`.
  * - `local`: changes only this server's own state (connection settings,
  *   backups, macros, plans and other files on this machine) or starts
  *   temporary diagnostic jobs on the firewall (packet captures). Not hidden
@@ -166,10 +167,10 @@ export const TOOL_WRITES: Record<string, ToolWrites> = {
   acme_add_action: 'firewall',
   acme_delete_action: 'firewall',
   ssh_execute: 'ssh',
-  ssh_reload_firewall: 'ssh',
+  ssh_reload_firewall: 'firewall',
   ssh_show_routing: 'none',
   ssh_show_pf_rules: 'none',
-  ssh_backup_config: 'ssh',
+  ssh_backup_config: 'firewall',
   ssh_restore_config: 'firewall',
   ssh_system_status: 'none',
   ssh_test_vlan_connectivity: 'none',
