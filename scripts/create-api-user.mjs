@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+/**
+ * Creates an OPNsense API user for the MCP server with only the privileges
+ * the chosen features need, and prints its API key once.
+ *
+ *   node scripts/create-api-user.mjs --name mcp --features firewall-rules,dns [--read-only]
+ *   node scripts/create-api-user.mjs --list
+ *
+ * Run by a person, with an administrator's API key in the environment
+ * (OPNSENSE_ADMIN_KEY, OPNSENSE_ADMIN_SECRET). Deliberately not an MCP tool:
+ * an agent must not be able to create credentials. One file without
+ * dependencies, so it can be downloaded and run on its own.
+ *
+ * FEATURES and PRIVILEGES below are also the source of the tables in
+ * docs/PERMISSIONS.md (npm run docs:tools).
+ */
+/* global Buffer, URL, console, process */
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import https from 'node:https';
+import { pathToFileURL } from 'node:url';
+
+/** Needed whatever the features: lets the server read the OPNsense version (25.7 and later). */
+export const BASE = ['page-system-login-logout'];
+/** "Deny config write". */
+export const READ_ONLY = 'user-config-readonly';
+
+/**
+ * @type {Record<string, { read: string[], write: string[], note?: string }>}
+ * Feature (src/features/) -> privilege IDs. `write` is what its write tools
+ * need on top of `read`; mostly nothing, because an OPNsense privilege covers
+ * a page, both reading and changing it.
+ */
+export const FEATURES = {
+  'firewall-rules': { read: ['page-filter-api', 'page-firewall-rules'], write: [], note: '"Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin' },
+  'firewall-aliases': { read: ['page-firewall-aliases', 'page-diagnostics-tables'], write: ['page-firewall-alias-edit'] },
+  'firewall-log': { read: ['page-diagnostics-logs-firewall-dynamic', 'page-diagnostics-showstates'], write: [] },
+  nat: {
+    read: ['page-filter-snat-api', 'page-firewall-nat-portforward-edit', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-diagnostics-configurationhistory'], write: [],
+    note: 'Configuration History is for reading rules the NAT API does not list. Changing port forwards and outbound rules before 26.1 also needs SSH',
+  },
+  dhcp: { read: ['page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases'], write: [], note: 'Only the privilege of the DHCP server you run is needed: Kea, Dnsmasq or ISC' },
+  dns: { read: ['page-services-unbound'], write: [] },
+  routing: { read: ['page-system-gateways', 'page-system-gatewaygroups', 'page-diagnostics-routingtables'], write: [], note: '`delete_route` needs "All pages"' },
+  interfaces: { read: ['page-status-interfaces', 'page-interfaces-assignnetworkports', 'page-interfaces-groups-edit', 'page-interfaces-vlan-edit'], write: [] },
+  vlans: { read: ['page-interfaces-vlan-edit'], write: [] },
+  devices: { read: ['page-diagnostics-arptable', 'page-interfaces-vlan-edit', 'page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases'], write: [], note: 'As for `dhcp`, only the privilege of the DHCP server you run is needed' },
+  diagnostics: { read: ['page-diagnostics-ping', 'page-diagnostics-traceroute', 'page-system-gateways', 'page-wireguard-config'], write: [] },
+  'packet-capture': { read: ['page-diagnostics-packetcapture', 'page-status-interfaces'], write: [] },
+  firmware: { read: ['page-system-firmware-manualupdate', 'page-snapshots'], write: [] },
+  backups: { read: ['page-diagnostics-configurationhistory'], write: [] },
+  monit: { read: ['page-services-monit'], write: [], note: 'From 26.1.11 on, changing Monit needs "All pages"' },
+  haproxy: { read: ['page-services-haproxy', 'page-system-certmanager'], write: [] },
+  acme: { read: ['page-services-acmeclient'], write: [] },
+  iac: { read: ['page-interfaces-vlan-edit', 'page-filter-api'], write: [] },
+};
+
+/**
+ * Features that need no privileges of their own, and why.
+ * @type {Record<string, string>}
+ */
+export const NO_PRIVILEGES = {
+  server: 'Only the ones every user gets',
+  macro: 'A macro needs those of the calls it plays',
+  ssh: 'Uses the SSH account (`OPNSENSE_SSH_*`), not the API user',
+};
+
+/**
+ * Privilege ID -> its name in the GUI (26.7), its name in older releases where
+ * that differs, and what else it allows that one may not expect.
+ * @type {Record<string, { name: string, older?: string, gives?: string }>}
+ */
+export const PRIVILEGES = {
+  'page-system-login-logout': { name: 'Lobby: Dashboard' },
+  [READ_ONLY]: { name: 'System: Deny config write' },
+  'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter' },
+  'page-firewall-rules': { name: 'Firewall: Rules [legacy]', older: 'before 26.7: Firewall: Rules' },
+  'page-firewall-aliases': { name: 'Firewall: Aliases' },
+  'page-firewall-alias-edit': { name: 'Firewall: Alias: Edit' },
+  'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses' },
+  'page-diagnostics-logs-firewall-dynamic': { name: 'Diagnostics: Logs: Firewall: Live View' },
+  'page-diagnostics-showstates': { name: 'Diagnostics: Show States', gives: 'dropping firewall states, even with "Deny config write"' },
+  'page-filter-snat-api': { name: 'Firewall: NAT: Source NAT', older: '25.x: Firewall: Automation: Source NAT' },
+  'page-firewall-nat-portforward-edit': { name: 'Firewall: NAT: Destination NAT', older: '25.x: Firewall: NAT: Port Forward: Edit' },
+  'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1' },
+  'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6' },
+  'page-diagnostics-configurationhistory': { name: 'Diagnostics: Configuration History', gives: 'downloading the whole configuration, with its password hashes and keys, and reverting to an older one' },
+  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)' },
+  'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings' },
+  'page-status-dhcpleases': { name: 'Services: ISC DHCPv4: Leases', older: '25.x: Status: DHCP leases' },
+  'page-services-unbound': { name: 'Services: Unbound', older: '25.x: Services: Unbound (MVC)' },
+  'page-system-gateways': { name: 'System: Gateways' },
+  'page-system-gatewaygroups': { name: 'System: Gateway Groups' },
+  'page-diagnostics-routingtables': { name: 'Diagnostics: Routing tables' },
+  'page-status-interfaces': { name: 'Status: Interfaces' },
+  'page-interfaces-assignnetworkports': { name: 'Interfaces: Assign network ports' },
+  'page-interfaces-groups-edit': { name: 'Firewall: Groups', older: '25.1: Interfaces: Groups: Edit' },
+  'page-interfaces-vlan-edit': { name: 'Interfaces: VLAN' },
+  'page-diagnostics-arptable': { name: 'Diagnostics: ARP Table' },
+  'page-diagnostics-ping': { name: 'Diagnostics: Ping' },
+  'page-diagnostics-traceroute': { name: 'Diagnostics: Traceroute' },
+  'page-wireguard-config': { name: 'VPN: WireGuard: Configuration', older: '25.1: VPN: WireGuard', gives: 'reading WireGuard private keys' },
+  'page-diagnostics-packetcapture': { name: 'Diagnostics: Packet Capture', gives: 'recording network traffic' },
+  'page-system-firmware-manualupdate': { name: 'System: Firmware', gives: 'updating the firewall, installing plugins and rebooting, even with "Deny config write"' },
+  'page-snapshots': { name: 'System: Snapshots', gives: 'creating, activating and deleting snapshots, even with "Deny config write"' },
+  'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page' },
+  'page-services-haproxy': { name: 'Services: HAProxy' },
+  'page-system-certmanager': { name: 'System: Trust: Certificates', older: 'before 26.7: System: Certificate Manager', gives: 'reading certificate private keys' },
+  'page-services-acmeclient': { name: 'Services: ACME Client' },
+};
+
+/** The privilege IDs for `features`, without duplicates. */
+export function privilegesFor(features, { readOnly = false } = {}) {
+  const ids = [...BASE];
+  for (const f of features) {
+    if (!Object.hasOwn(FEATURES, f)) throw new Error(`Unknown feature "${f}". Features: ${Object.keys(FEATURES).join(', ')}`);
+    ids.push(...FEATURES[f].read, ...(readOnly ? [] : FEATURES[f].write));
+  }
+  if (readOnly) ids.push(READ_ONLY);
+  return [...new Set(ids)];
+}
+
+/** Minimal API client: JSON in and out, errors for anything but a 2xx. */
+export function apiClient({ host, key, secret, ca, insecure }) {
+  const base = new URL(/^https?:\/\//i.test(host) ? host : `https://${host}`);
+  if (base.protocol !== 'https:') throw new Error('Use https://: an administrator key must not be sent unencrypted.');
+  return (method, path, body) => new Promise((resolve, reject) => {
+    const data = body === undefined ? undefined : JSON.stringify(body);
+    const req = https.request(new URL(`/api/${path}`, base), {
+      method, ca, rejectUnauthorized: !insecure, timeout: 30000,
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
+        ...(data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}),
+      },
+    }, res => {
+      let text = '';
+      res.setEncoding('utf8').on('data', c => { text += c; }).on('end', () => {
+        let json;
+        try { json = JSON.parse(text); } catch { /* reported below */ }
+        if (res.statusCode < 200 || res.statusCode >= 300 || json === undefined) {
+          reject(new Error(`${method} ${path}: HTTP ${res.statusCode}${json?.errorMessage || json?.message ? `: ${json.errorMessage ?? json.message}` : ''}`));
+        } else resolve(json);
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error(`${method} ${path}: no answer in 30 s`)));
+    req.on('error', reject);
+    req.end(data);
+  });
+}
+
+/**
+ * Creates group `name` with the privileges and user `name` in it, and an API
+ * key for the user. The privileges go to a group because before 26.7
+ * OPNsense ignores "Deny config write" on a user that has other privileges
+ * too. Removes what it made if a step fails.
+ */
+export async function createApiUser(api, { name, privileges }) {
+  const offered = (await api('GET', 'auth/group/get')).group?.priv ?? {};
+  const grant = privileges.filter(p => Object.hasOwn(offered, p));
+  const missing = privileges.filter(p => !grant.includes(p));
+  if (missing.includes(READ_ONLY)) throw new Error('This firewall does not offer "Deny config write"; nothing was created.');
+
+  const rows = async what => (await api('POST', `auth/${what}/search`, { current: 1, rowCount: -1, searchPhrase: name })).rows ?? [];
+  for (const what of ['user', 'group']) {
+    if ((await rows(what)).some(r => r.name === name)) throw new Error(`A ${what} named "${name}" already exists; nothing was changed.`);
+  }
+
+  const undo = [];
+  const add = async (what, fields) => {
+    const r = await api('POST', `auth/${what}/add`, { [what]: fields });
+    if (r.result !== 'saved' || !r.uuid) throw new Error(`Could not create the ${what}: ${JSON.stringify(r.validations ?? r)}`);
+    undo.unshift(() => api('POST', `auth/${what}/del/${r.uuid}`, {}));
+  };
+  try {
+    // A random password nobody knows: the user is for the API only.
+    await add('user', { name, scrambled_password: '1', password: randomUUID(), descr: 'MCP server (API only)' });
+    const uid = (await rows('user')).find(r => r.name === name)?.uid;
+    if (!uid) throw new Error('The new user has no uid.');
+    await add('group', { name, priv: grant.join(','), member: String(uid), description: 'MCP server privileges' });
+    const made = await api('POST', `auth/user/add_api_key/${encodeURIComponent(name)}`, {});
+    if (!made.key || !made.secret) throw new Error('OPNsense did not return an API key.');
+    return { key: made.key, secret: made.secret, granted: grant, missing };
+  } catch (error) {
+    for (const step of undo) await step().catch(e => console.error(`Could not undo: ${e.message}`));
+    throw error;
+  }
+}
+
+const label = id => `${PRIVILEGES[id]?.name ?? id} (${id})`;
+
+const USAGE = `Create an OPNsense API user for the MCP server.
+
+  node create-api-user.mjs --host fw.example.net --name mcp --features firewall-rules,dns [--read-only]
+
+  --host <host>       the firewall; default: OPNSENSE_HOST
+  --name <name>       name of the new user and group
+  --features <list>   comma-separated features, or "all"
+  --read-only         leave out write-only privileges and add "Deny config write"
+  --dry-run           show the privileges and stop; contacts nothing
+  --ca <file>         CA certificate (PEM) to trust; default: OPNSENSE_CA_PATH
+  --insecure          do not check the certificate (test firewalls only)
+  --list              list the features and their privileges
+
+An administrator's API key is read from OPNSENSE_ADMIN_KEY and OPNSENSE_ADMIN_SECRET.
+Background and limits: docs/PERMISSIONS.md`;
+
+async function main(argv) {
+  const value = flag => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
+  const has = flag => argv.includes(flag);
+  if (!argv.length || has('--help')) { console.log(USAGE); return; }
+  if (has('--list')) {
+    for (const [f, p] of Object.entries(FEATURES)) {
+      console.log(`${f}\n${p.read.map(id => `  ${label(id)}`).join('\n')}${p.write.map(id => `\n  ${label(id)}, to make changes`).join('')}${p.note ? `\n  Note: ${p.note}` : ''}`);
+    }
+    return;
+  }
+  const name = value('--name') ?? '';
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(name)) throw new Error('--name: 1-32 letters, digits, ".", "_" or "-"');
+  const wanted = (value('--features') ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!wanted.length) throw new Error('--features: a comma-separated list, or "all" (see --list)');
+  const features = wanted.includes('all') ? Object.keys(FEATURES) : wanted;
+  const readOnly = has('--read-only');
+  const privileges = privilegesFor(features, { readOnly });
+
+  console.error(`Privileges for ${name}${readOnly ? ' (read-only)' : ''}:\n${privileges.map(p => `  ${label(p)}`).join('\n')}`);
+  for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
+  if (has('--dry-run')) return;
+
+  const host = value('--host') ?? process.env.OPNSENSE_HOST;
+  const { OPNSENSE_ADMIN_KEY: key, OPNSENSE_ADMIN_SECRET: secret } = process.env;
+  if (!host) throw new Error('--host or OPNSENSE_HOST is required');
+  if (!key || !secret) throw new Error('Set OPNSENSE_ADMIN_KEY and OPNSENSE_ADMIN_SECRET to an administrator\'s API key');
+  const caFile = value('--ca') ?? process.env.OPNSENSE_CA_PATH;
+  const api = apiClient({ host, key, secret, insecure: has('--insecure'), ca: caFile ? fs.readFileSync(caFile) : undefined });
+
+  const made = await createApiUser(api, { name, privileges });
+  for (const p of made.missing) console.error(`Not offered by this firewall, left out: ${label(p)}`);
+  console.error(`\nCreated user and group "${name}". The secret is shown only now:`);
+  console.log(`OPNSENSE_API_KEY=${made.key}\nOPNSENSE_API_SECRET=${made.secret}`);
+  if (readOnly) console.error('\nAlso set OPNSENSE_READ_ONLY=true for the server: "Deny config write" does not stop every action.');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  main(process.argv.slice(2)).catch(error => { console.error(`Error: ${error.message}`); process.exitCode = 1; });
+}

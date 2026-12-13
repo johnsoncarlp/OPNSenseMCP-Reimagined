@@ -86,6 +86,9 @@ Pull requests for new tools are welcome. A good tool:
   `writes`: `firewall` (hidden in read-only mode,
   simulated in dry-run), `ssh`, `local` or `none`. Reads that POST must match
   `OPNSenseAPIClient.isReadOnlyPost`.
+- **Has its privileges listed.** If it calls an endpoint its feature did not
+  use before, check in the OPNsense `ACL.xml` files which privilege covers it,
+  and add that to `FEATURES` in `scripts/create-api-user.mjs`.
 - **Is documented.** Run `npm run docs:tools` to regenerate `docs/TOOLS.md`,
   and add a CHANGELOG entry.
 - **Passes the contract tests.** They start the server and check every
