@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-13
+
+Bug fixes, and documentation of the privileges the API user needs. No new tools and no configuration changes.
+
 ### Added
 - [docs/PERMISSIONS.md](docs/PERMISSIONS.md): the OPNsense privileges each feature needs. `scripts/create-api-user.mjs` creates an API user with them (#171, #179).
 
