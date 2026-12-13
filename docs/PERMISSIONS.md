@@ -110,8 +110,8 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
   - It does not stop actions that save nothing: applying or reloading a
     service, dropping firewall states, firmware updates, rebooting, and
     creating, activating or deleting snapshots.
-  - On 26.7 it also breaks `ping_host` and `traceroute_host`, which save their
-    settings first.
+  - It also breaks `ping_host` and `traceroute_host`, which save their settings
+    first.
   - Give it through a **group**. Before 26.7 OPNsense ignores it on a user who
     has other privileges as well.
 - An OPNsense privilege covers a page, both viewing and changing it, so there
