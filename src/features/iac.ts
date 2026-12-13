@@ -64,11 +64,9 @@ export default defineFeature({
         required: ['name', 'resources']
       },
       writes: 'local',
-      connect: false,
       handler: async ({ res, args }) => {
-        const iac = ready(res);
         requireDeploymentName(args.name);
-        return planDeployment(iac, args);
+        return planDeployment(res, args);
       },
     },
     {
@@ -90,8 +88,7 @@ export default defineFeature({
         required: ['planId']
       },
       writes: 'firewall',
-      connect: false,
-      handler: async ({ res, args, ctx }) => applyDeployment(ready(res), ctx, args),
+      handler: async ({ res, args, ctx }) => applyDeployment(res, ctx, args),
     },
     {
       name: 'iac_destroy_deployment',
@@ -112,11 +109,9 @@ export default defineFeature({
         required: ['deploymentId']
       },
       writes: 'firewall',
-      connect: false,
       handler: async ({ res, args, ctx }) => {
-        const iac = ready(res);
         requireDeploymentName(args.deploymentId);
-        return destroyDeployment(iac, ctx, args);
+        return destroyDeployment(res, ctx, args);
       },
     },
     {
@@ -133,10 +128,7 @@ export default defineFeature({
       },
       writes: 'none',
       connect: false,
-      handler: async ({ res, args }) => {
-        ready(res);
-        return listResourceTypes(args);
-      },
+      handler: async ({ args }) => listResourceTypes(args),
     },
   ],
   mcpResources: [
@@ -163,17 +155,6 @@ export default defineFeature({
     },
   ],
 });
-
-/** Unlike other tools, these do not try to connect: they answer this until something has. */
-function ready(res: IaCResources | null): IaCResources {
-  if (!res) {
-    throw new McpError(
-      ErrorCode.InternalError,
-      'IaC components not initialized'
-    );
-  }
-  return res;
-}
 
 /** Deployment names become state file names: refuse anything but a plain name. */
 function requireDeploymentName(deployment: unknown): void {
