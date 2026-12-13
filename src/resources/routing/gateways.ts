@@ -5,7 +5,7 @@
 //   gateways (routing/settings)          24.1+
 //   gateway groups (routing/group_settings) 26.7+
 //   routing table (diagnostics/interface)  get_routes 19.7+, del_route 20.1+
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { OPNSenseAPIClient, OPNSenseAPIError } from '../../api/client.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bool = (v: unknown) => ['1', 'true', 'yes'].includes(String(v).toLowerCase());
@@ -177,7 +177,7 @@ export class GatewayResource {
   // ---- routing table ----
 
   async routes(opts: { family?: 'ipv4' | 'ipv6'; interface?: string; destination?: string } = {}): Promise<any[]> {
-    const res: any = await this.client.get('/diagnostics/interface/get_routes');
+    const res: any = await this.client.getEitherSpelling('/diagnostics/interface/get_routes', '/diagnostics/interface/getRoutes');
     let rows: any[] = Array.isArray(res) ? res : (res?.rows ?? []);
     if (opts.family) rows = rows.filter(r => r.proto === opts.family);
     if (opts.interface) {
@@ -193,7 +193,11 @@ export class GatewayResource {
 
   /** Remove one route from the kernel table (not from the configuration). */
   async deleteRoute(destination: string, gateway: string, family: 'ipv4' | 'ipv6' = 'ipv4'): Promise<WriteResult> {
-    const res: any = await this.client.post('/diagnostics/interface/del_route', { destination, gateway, family });
+    const res: any = await this.client.post('/diagnostics/interface/del_route', { destination, gateway, family })
+      .catch(error => {
+        if (!(error instanceof OPNSenseAPIError) || error.statusCode !== 403) throw error;
+        throw new Error('OPNsense refused this API key. No privilege covers removing a route, so it needs a user with "All pages".');
+      });
     if (res?.dryRun) return { dryRun: true };
     if (res?.message !== 'found') {
       throw new Error(res?.message === 'not_found'

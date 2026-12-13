@@ -20,6 +20,11 @@ export interface HarnessOptions {
   dryRun?: boolean;
   readOnly?: boolean;
   ssh?: Partial<SSHExecutor>;
+  /**
+   * The API paths the key's privileges cover, as OPNsense checks them: against
+   * the URL exactly as sent. Anything else is a 403. Omitted: full access.
+   */
+  allowed?: RegExp;
 }
 
 export function fakeApiClient(opts: HarnessOptions = {}): { client: OPNSenseAPIClient; requests: ApiRequest[] } {
@@ -32,6 +37,9 @@ export function fakeApiClient(opts: HarnessOptions = {}): { client: OPNSenseAPIC
     const path = String(config.url);
     const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
     requests.push({ method, path, body });
+    if (opts.allowed && !opts.allowed.test(path)) {
+      return { status: 403, statusText: 'Forbidden', headers: {}, config, data: { status: 403, message: 'Forbidden' } };
+    }
     const reply = opts.api?.[`${method} ${path}`];
     const found = reply !== undefined;
     return {

@@ -43,8 +43,11 @@ export class ArpTableResource {
         logger.debug('[ARP] Fetching ARP table...');
       }
 
-      // OPNsense exposes ARP table through diagnostics interface
-      const response = await this.client.get('/diagnostics/interface/getArp');
+      // In this spelling: OPNsense matches the "ARP Table" privilege against
+      // the URL as sent, and search_arp is the one every release lists.
+      const response = await this.client.post('/diagnostics/interface/search_arp', {
+        current: 1, rowCount: -1, sort: {}, searchPhrase: ''
+      });
 
       if (this.debugMode) {
         logger.debug('[ARP] Raw response:', JSON.stringify(response, null, 2));
@@ -69,15 +72,10 @@ export class ArpTableResource {
       
       // Try alternative endpoint
       try {
-        const altResponse = await this.client.post('/diagnostics/interface/searchArp', {
-          current: 1,
-          rowCount: 10000,
-          sort: {},
-          searchPhrase: ''
-        });
-        
-        if (altResponse && altResponse.rows) {
-          return altResponse.rows.map((entry: any) => this.normalizeArpEntry(entry));
+        const altResponse = await this.client.getEitherSpelling(
+          '/diagnostics/interface/get_arp', '/diagnostics/interface/getArp');
+        if (Array.isArray(altResponse)) {
+          return altResponse.map((entry: any) => this.normalizeArpEntry(entry));
         }
       } catch (altError) {
         if (this.debugMode) {

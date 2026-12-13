@@ -662,6 +662,21 @@ export class OPNSenseAPIClient {
     return data;
   }
 
+  /**
+   * GET an action whose privilege pattern changed spelling between releases.
+   * OPNsense runs `getRoutes` and `get_routes` alike, but matches privileges
+   * against the URL as sent, so one of them is a 403 for a limited key. Put
+   * the current spelling first.
+   */
+  async getEitherSpelling<T = any>(current: string, older: string): Promise<T> {
+    try {
+      return await this.get<T>(current);
+    } catch (error) {
+      if (!(error instanceof OPNSenseAPIError) || error.statusCode !== 403) throw error;
+      return this.get<T>(older);
+    }
+  }
+
   // ===== DNS/UNBOUND METHODS =====
 
   /**
