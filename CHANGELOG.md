@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- [docs/PERMISSIONS.md](docs/PERMISSIONS.md): the OPNsense privileges each feature needs. `scripts/create-api-user.mjs` creates an API user with them (#171).
+- [docs/PERMISSIONS.md](docs/PERMISSIONS.md): the OPNsense privileges each feature needs. `scripts/create-api-user.mjs` creates an API user with them (#171, #179).
 
 ### Fixed
 - `iac_plan_deployment`, `iac_apply_deployment` and `iac_destroy_deployment` connect first, like other tools, instead of answering "IaC components not initialized" when the connection at start-up failed. `iac_list_resource_types` works without a connection (#166).
