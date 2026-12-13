@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Overlapping `configure` calls run one after the other, and the last one stays. Before, the server could be connected to one firewall while showing and refusing tools by the version and plugins of the other (#165).
 - `macro_play` also counts a step as failed when OPNsense reports the failure in a normal answer: `not found` for an object that no longer exists, or an apply or reconfigure whose status isn't `ok` (#164).
 - `list_firewall_rules` and `find_firewall_rules` no longer show a made-up rule (`pf-0`, pass any to any) on a firewall without automation rules. Rule statistics were read as if they were a rule (#172).
 - Tools refused with "Forbidden" for a limited API key although its user had the right privilege now work: `list_arp_entries`, every `find_arp_by_*` and `get_arp_stats` (with "Diagnostics: ARP Table"; 25.7 and later), `list_routes` ("Diagnostics: Routing tables"; 25.1), and the interface names in `get_firewall_log` (25.7 and later). OPNsense checks privileges against the exact spelling of the URL, and the server used the other one. Keys with full access were not affected. `delete_route` now says that it needs "All pages" (#170).
