@@ -24,8 +24,9 @@ cannot change the safety modes.
 | `OPNSENSE_API_KEY` | API key (System > Access > Users > API keys) |
 | `OPNSENSE_API_SECRET` | API secret |
 
-Give the API user only the privileges you need. Reading NAT before 26.1 needs
-"Diagnostics: Configuration History".
+Give the API user only the privileges you need:
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature, with a script
+that creates the user.
 
 ## Safety modes
 

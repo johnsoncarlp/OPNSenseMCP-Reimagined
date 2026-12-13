@@ -352,6 +352,7 @@ automatically. Main groups:
 
 - [docs/TOOLS.md](docs/TOOLS.md): every tool, its inputs and what it needs (generated from the source)
 - [CONFIGURATION.md](CONFIGURATION.md): every setting
+- [docs/PERMISSIONS.md](docs/PERMISSIONS.md): the OPNsense privileges each feature needs, and a script that creates the API user
 - [docs/features/safety-modes.md](docs/features/safety-modes.md): how read-only and dry-run are enforced
 - [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -484,9 +485,10 @@ OPNSenseMCP-Reimagined/
 │   ├── fixtures/             # pinned tool definitions and answers, per feature
 │   └── integration/          # HTTP transports against a real firewall; skipped without OPNSENSE_* settings
 ├── scripts/
+│   ├── create-api-user.mjs   # creates an API user with only the privileges it needs
 │   ├── api-audit/            # checks every API path against the OPNsense source
-│   └── docs/                 # generates docs/TOOLS.md and the support matrix above
-├── docs/                     # TOOLS.md (generated), features/safety-modes.md
+│   └── docs/                 # generates docs/TOOLS.md, the support matrix above and the tables in docs/PERMISSIONS.md
+├── docs/                     # TOOLS.md (generated), PERMISSIONS.md, features/safety-modes.md
 ├── Dockerfile, docker-compose.sse.yml   # HTTP transport in a container
 └── CONFIGURATION.md, CHANGELOG.md, CONTRIBUTING.md
 ```
