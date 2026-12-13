@@ -21,6 +21,27 @@ import { MacroAnalyzer } from './analyzer.js';
 import { ToolGenerator } from './generator.js';
 import { OPNSenseAPIClient } from '../api/client.js';
 
+/**
+ * What went wrong according to an answer that OPNsense sent as a success
+ * (HTTP 200, no `result: "failed"`, which the client already throws on):
+ * the object to change does not exist, or an apply did not finish. The
+ * regular tools check for these themselves.
+ */
+function failureInAnswer(call: APICall, response: any): string | undefined {
+  if (call.method === 'GET' || !response || typeof response !== 'object' || response.dryRun) return undefined;
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/_/g, ' ') : undefined);
+  if (text(response.result) === 'not found' || text(response.message) === 'not found') {
+    return `OPNsense answered "not found": ${JSON.stringify(response).slice(0, 200)}`;
+  }
+  // Some applies answer "OK\n\n".
+  const applies = /^(apply|reconfigure)/i.test(call.path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/')[2] ?? '');
+  const status = text(response.status);
+  if (applies && status !== undefined && status !== 'ok') {
+    return `The change was not applied: ${JSON.stringify(response).slice(0, 200)}`;
+  }
+  return undefined;
+}
+
 export class MacroRecorder implements IMacroRecorder {
   private state: RecorderState = {
     isRecording: false,
@@ -215,6 +236,9 @@ export class MacroRecorder implements IMacroRecorder {
           }
           
           const duration = Date.now() - startTime;
+
+          const refusal = failureInAnswer(finalCall, response);
+          if (refusal) throw new Error(refusal);
           
           // Record the result
           const result = {
