@@ -63,4 +63,29 @@ describe('macro_play result', () => {
     expect(r.text).toMatch(/^Macro playback \(dry run\) completed:/);
     expect(client.post).not.toHaveBeenCalled();
   });
+
+  // OPNsense reports these in a normal answer, not as an HTTP error or result: "failed" (#164).
+  it.each([
+    ['/firewall/alias/delItem/x', { result: 'not found' }, /not found/],
+    ['/diagnostics/interface/del_route', { message: 'not_found' }, /not found/],
+    ['/firewall/filter/apply', { status: 'Error (1)' }, /was not applied.*Error \(1\)/],
+    ['/haproxy/service/reconfigure', { status: 'failed' }, /was not applied/],
+  ])('counts %s answering %j as a failed step', async (p, answer, reason) => {
+    client.post.mockImplementation(async (q: string) => (q === p ? answer : { result: 'saved' }));
+    const r = await play(['/x/one', p]);
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/^Macro playback failed: 1 of 2 calls failed/);
+    expect(r.text).toMatch(reason);
+  });
+
+  it.each([
+    ['/firewall/filter/apply', { status: 'OK\n\n' }],
+    ['/kea/service/reconfigure', { status: 'ok' }],
+    ['/unbound/settings/addDnsbl', { result: 'saved', uuid: 'u' }],
+    ['/core/service/status', { status: 'stopped' }],
+    ['/firewall/filter/apply', { dryRun: true, result: 'dry-run' }],
+  ])('counts %s answering %j as successful', async (p, answer) => {
+    client.post.mockImplementation(async () => answer);
+    expect((await play([p])).isError).toBeFalsy();
+  });
 });
