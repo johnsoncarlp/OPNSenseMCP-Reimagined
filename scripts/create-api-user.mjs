@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 /** Needed whatever the features: lets the server read the OPNsense version (25.7 and later). */
 export const BASE = ['page-system-login-logout'];
@@ -48,7 +49,7 @@ export const FEATURES = {
   vlans: { read: ['page-interfaces-vlan-edit'], write: [] },
   devices: { read: ['page-diagnostics-arptable', 'page-interfaces-vlan-edit', 'page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases'], write: [], note: 'As for `dhcp`, only the privilege of the DHCP server you run is needed' },
   diagnostics: { read: ['page-diagnostics-ping', 'page-diagnostics-traceroute', 'page-system-gateways', 'page-wireguard-config'], write: [] },
-  'packet-capture': { read: ['page-diagnostics-packetcapture', 'page-status-interfaces'], write: [] },
+  'packet-capture': { read: ['page-diagnostics-packetcapture', 'page-status-interfaces'], write: [], note: 'A user with "Deny config write" cannot start a capture' },
   firmware: { read: ['page-system-firmware-manualupdate', 'page-snapshots'], write: [] },
   backups: { read: ['page-diagnostics-configurationhistory'], write: [] },
   monit: { read: ['page-services-monit'], write: [], note: 'From 26.1.11 on, changing Monit needs "All pages"' },
@@ -105,10 +106,10 @@ export const PRIVILEGES = {
   'page-diagnostics-packetcapture': { name: 'Diagnostics: Packet Capture', gives: 'recording network traffic' },
   'page-system-firmware-manualupdate': { name: 'System: Firmware', gives: 'updating the firewall, installing plugins and rebooting, even with "Deny config write"' },
   'page-snapshots': { name: 'System: Snapshots', gives: 'creating, activating and deleting snapshots, even with "Deny config write"' },
-  'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page' },
+  'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page', gives: 'running any program as root, through Monit checks (before 26.1.11)' },
   'page-services-haproxy': { name: 'Services: HAProxy' },
   'page-system-certmanager': { name: 'System: Trust: Certificates', older: 'before 26.7: System: Certificate Manager', gives: 'reading certificate private keys' },
-  'page-services-acmeclient': { name: 'Services: ACME Client' },
+  'page-services-acmeclient': { name: 'Services: ACME Client', gives: 'reading ACME account keys and DNS provider credentials' },
 };
 
 /** The privilege IDs for `features`, without duplicates. */
@@ -207,33 +208,40 @@ An administrator's API key is read from OPNSENSE_ADMIN_KEY and OPNSENSE_ADMIN_SE
 Background and limits: docs/PERMISSIONS.md`;
 
 async function main(argv) {
-  const value = flag => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
-  const has = flag => argv.includes(flag);
-  if (!argv.length || has('--help')) { console.log(USAGE); return; }
-  if (has('--list')) {
+  // Strict: a mistyped --read-only must stop the script, not create a user with write access.
+  const { values: opt } = parseArgs({
+    args: argv, strict: true, allowPositionals: false,
+    options: {
+      host: { type: 'string' }, name: { type: 'string' }, features: { type: 'string' }, ca: { type: 'string' },
+      'read-only': { type: 'boolean' }, 'dry-run': { type: 'boolean' }, insecure: { type: 'boolean' },
+      list: { type: 'boolean' }, help: { type: 'boolean' },
+    },
+  });
+  if (!argv.length || opt.help) { console.log(USAGE); return; }
+  if (opt.list) {
     for (const [f, p] of Object.entries(FEATURES)) {
       console.log(`${f}\n${p.read.map(id => `  ${label(id)}`).join('\n')}${p.write.map(id => `\n  ${label(id)}, to make changes`).join('')}${p.note ? `\n  Note: ${p.note}` : ''}`);
     }
     return;
   }
-  const name = value('--name') ?? '';
+  const name = opt.name ?? '';
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(name)) throw new Error('--name: 1-32 letters, digits, ".", "_" or "-"');
-  const wanted = (value('--features') ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  const wanted = (opt.features ?? '').split(',').map(s => s.trim()).filter(Boolean);
   if (!wanted.length) throw new Error('--features: a comma-separated list, or "all" (see --list)');
   const features = wanted.includes('all') ? Object.keys(FEATURES) : wanted;
-  const readOnly = has('--read-only');
+  const readOnly = opt['read-only'] ?? false;
   const privileges = privilegesFor(features, { readOnly });
 
   console.error(`Privileges for ${name}${readOnly ? ' (read-only)' : ''}:\n${privileges.map(p => `  ${label(p)}`).join('\n')}`);
   for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
-  if (has('--dry-run')) return;
+  if (opt['dry-run']) return;
 
-  const host = value('--host') ?? process.env.OPNSENSE_HOST;
+  const host = opt.host ?? process.env.OPNSENSE_HOST;
   const { OPNSENSE_ADMIN_KEY: key, OPNSENSE_ADMIN_SECRET: secret } = process.env;
   if (!host) throw new Error('--host or OPNSENSE_HOST is required');
   if (!key || !secret) throw new Error('Set OPNSENSE_ADMIN_KEY and OPNSENSE_ADMIN_SECRET to an administrator\'s API key');
-  const caFile = value('--ca') ?? process.env.OPNSENSE_CA_PATH;
-  const api = apiClient({ host, key, secret, insecure: has('--insecure'), ca: caFile ? fs.readFileSync(caFile) : undefined });
+  const caFile = opt.ca ?? process.env.OPNSENSE_CA_PATH;
+  const api = apiClient({ host, key, secret, insecure: opt.insecure, ca: caFile ? fs.readFileSync(caFile) : undefined });
 
   const made = await createApiUser(api, { name, privileges });
   for (const p of made.missing) console.error(`Not offered by this firewall, left out: ${label(p)}`);

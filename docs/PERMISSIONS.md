@@ -50,7 +50,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | `dns` | Services: Unbound |  |  |
 | `routing` | System: Gateways<br>System: Gateway Groups<br>Diagnostics: Routing tables |  | `delete_route` needs "All pages" |
 | `diagnostics` | Diagnostics: Ping<br>Diagnostics: Traceroute<br>System: Gateways<br>VPN: WireGuard: Configuration |  |  |
-| `packet-capture` | Diagnostics: Packet Capture<br>Status: Interfaces |  |  |
+| `packet-capture` | Diagnostics: Packet Capture<br>Status: Interfaces |  | A user with "Deny config write" cannot start a capture |
 | `firmware` | System: Firmware<br>System: Snapshots |  |  |
 | `backups` | Diagnostics: Configuration History |  |  |
 | `monit` | Services: Monit |  | From 26.1.11 on, changing Monit needs "All pages" |
@@ -94,10 +94,10 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Diagnostics: Packet Capture | `page-diagnostics-packetcapture` |  | recording network traffic |
 | System: Firmware | `page-system-firmware-manualupdate` |  | updating the firewall, installing plugins and rebooting, even with "Deny config write" |
 | System: Snapshots | `page-snapshots` |  | creating, activating and deleting snapshots, even with "Deny config write" |
-| Services: Monit | `page-services-monit` | before 26.7: WebCfg - Services: Monit System Monitoring page |  |
+| Services: Monit | `page-services-monit` | before 26.7: WebCfg - Services: Monit System Monitoring page | running any program as root, through Monit checks (before 26.1.11) |
 | Services: HAProxy | `page-services-haproxy` |  |  |
 | System: Trust: Certificates | `page-system-certmanager` | before 26.7: System: Certificate Manager | reading certificate private keys |
-| Services: ACME Client | `page-services-acmeclient` |  |  |
+| Services: ACME Client | `page-services-acmeclient` |  | reading ACME account keys and DNS provider credentials |
 <!-- permissions:end -->
 
 ## Read-only users
@@ -110,8 +110,8 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
   - It does not stop actions that save nothing: applying or reloading a
     service, dropping firewall states, firmware updates, rebooting, and
     creating, activating or deleting snapshots.
-  - It also breaks `ping_host` and `traceroute_host`, which save their settings
-    first.
+  - It also breaks `ping_host`, `traceroute_host`, `capture_packets` and
+    `start_packet_capture`, which save their settings first.
   - Give it through a **group**. Before 26.7 OPNsense ignores it on a user who
     has other privileges as well.
 - An OPNsense privilege covers a page, both viewing and changing it, so there

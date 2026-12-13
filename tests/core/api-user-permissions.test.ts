@@ -3,6 +3,7 @@
 
 // scripts/create-api-user.mjs: the privileges per feature, and creating a user with them (#171).
 import { describe, it, expect } from '@jest/globals';
+import { spawnSync } from 'child_process';
 import { FEATURES as MCP_FEATURES } from '../../src/features/index.js';
 import {
   BASE, FEATURES, NO_PRIVILEGES, PRIVILEGES, READ_ONLY, apiClient, createApiUser, privilegesFor,
@@ -96,5 +97,25 @@ describe('createApiUser', () => {
 describe('apiClient', () => {
   it('does not send an administrator key over http', () => {
     expect(() => apiClient({ host: 'http://192.0.2.1', key: 'k', secret: 's' })).toThrow(/https/);
+  });
+});
+
+describe('the command line', () => {
+  const run = (...args: string[]) => spawnSync(process.execPath, ['scripts/create-api-user.mjs', '--name', 'mcp', '--features', 'firewall-aliases', ...args],
+    { encoding: 'utf8', env: { PATH: process.env.PATH } });
+
+  it.each(['--readonly', '--read-only=true', '--dryrun', 'read-only'])('stops at %s instead of ignoring it', option => {
+    const r = run(option);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/^Error: /);
+    expect(r.stderr).not.toMatch(/Privileges for/);
+  });
+
+  it('shows a read-only user as such, and contacts nothing in a dry run', () => {
+    const r = run('--read-only', '--dry-run');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/Privileges for mcp \(read-only\)/);
+    expect(r.stderr).toMatch(/Deny config write/);
+    expect(r.stderr).not.toMatch(/Alias: Edit/);
   });
 });
