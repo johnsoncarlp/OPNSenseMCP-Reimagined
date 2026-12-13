@@ -10,7 +10,7 @@ claude mcp add opnsense \
   -e OPNSENSE_HOST=https://192.168.1.1 \
   -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
   -e OPNSENSE_READ_ONLY=true \
-  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.2.0/opnsense-mcp-reimagined-1.2.0.tgz
+  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.2.1/opnsense-mcp-reimagined-1.2.1.tgz
 ```
 
 The `configure` tool can also supply the host and credentials at run time. It
