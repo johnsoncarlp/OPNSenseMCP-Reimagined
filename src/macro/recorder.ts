@@ -30,7 +30,7 @@ import { OPNSenseAPIClient } from '../api/client.js';
 function failureInAnswer(call: APICall, response: any): string | undefined {
   if (call.method === 'GET' || !response || typeof response !== 'object' || response.dryRun) return undefined;
   const text = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/_/g, ' ') : undefined);
-  if (text(response.result) === 'not found' || text(response.message) === 'not found') {
+  if ([response.result, response.message, response.status].some(v => text(v) === 'not found')) {
     return `OPNsense answered "not found": ${JSON.stringify(response).slice(0, 200)}`;
   }
   // Some applies answer "OK\n\n".
