@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `iac_plan_deployment`, `iac_apply_deployment` and `iac_destroy_deployment` connect first, like other tools, instead of answering "IaC components not initialized" when the connection at start-up failed. `iac_list_resource_types` works without a connection (#166).
 - Overlapping `configure` calls run one after the other, and the last one stays. Before, the server could be connected to one firewall while showing and refusing tools by the version and plugins of the other (#165).
 - `macro_play` also counts a step as failed when OPNsense reports the failure in a normal answer: `not found` for an object that no longer exists, or an apply or reconfigure whose status isn't `ok` (#164).
 - `list_firewall_rules` and `find_firewall_rules` no longer show a made-up rule (`pf-0`, pass any to any) on a firewall without automation rules. Rule statistics were read as if they were a rule (#172).
