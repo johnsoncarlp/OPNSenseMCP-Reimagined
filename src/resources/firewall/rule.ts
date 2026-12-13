@@ -52,7 +52,7 @@ export class FirewallRuleResource {
 
   /**
    * List all firewall rules
-   * Uses getAllRules() for API/automation rules and falls back to legacy pf rules
+   * Uses getAllRules() for API/automation rules and falls back to searchRule
    * to ensure GUI-configured rules are also returned (OPNsense 25.7+ compatibility)
    */
   async list(): Promise<FirewallRule[]> {
@@ -68,20 +68,19 @@ export class FirewallRuleResource {
         logger.debug(`[FirewallRuleResource] getAllRules() returned ${allRules.length} rules`);
       }
 
-      // If no rules found from the automation API, try legacy pf rule stats
-      // Many users configure rules via the GUI which only creates legacy pf rules
+      // filter/get lists automation rules only; searchRule may know others.
       if (allRules.length === 0) {
         if (this.debugMode) {
-          logger.debug('[FirewallRuleResource] No automation rules found, trying legacy pf rules');
+          logger.debug('[FirewallRuleResource] No automation rules found, trying searchRule');
         }
-        // filter/get answered and has no rules, so a failing legacy
-        // endpoint changes nothing: the answer is still "no rules".
-        const legacyRules = await this.getLegacyRules().catch(() => [] as FirewallRule[]);
-        if (legacyRules.length > 0) {
+        // filter/get answered and has no rules, so a failing
+        // searchRule changes nothing: the answer is still "no rules".
+        const found = await this.searchAllRules().catch(() => [] as FirewallRule[]);
+        if (found.length > 0) {
           if (this.debugMode) {
-            logger.debug(`[FirewallRuleResource] Found ${legacyRules.length} legacy pf rules`);
+            logger.debug(`[FirewallRuleResource] searchRule has ${found.length} rules`);
           }
-          return legacyRules;
+          return found;
         }
       }
 
@@ -102,18 +101,18 @@ export class FirewallRuleResource {
       return allRules;
     } catch (error) {
       // The primary endpoint failed (no privilege, timeout, or a release
-      // without it). Try the legacy endpoints; if they fail too, report the
+      // without it). Try searchRule; if it fails too, report the
       // original error. Never answer with an empty list or a stale cache:
       // "no rules" is a statement about the firewall.
-      logger.warn('Listing firewall rules via filter/get failed; trying the legacy endpoints:', error);
+      logger.warn('Listing firewall rules via filter/get failed; trying searchRule:', error);
       try {
-        const legacy = await this.getLegacyRules();
-        // An empty legacy answer after filter/get failed is not "no rules":
+        const found = await this.searchAllRules();
+        // An empty answer after filter/get failed is not "no rules":
         // the endpoint that knows was not readable.
-        if (legacy.length === 0) throw error;
-        return legacy;
-      } catch (legacyError) {
-        logger.debug('[FirewallRuleResource] Legacy rules fallback also failed:', legacyError);
+        if (found.length === 0) throw error;
+        return found;
+      } catch (searchError) {
+        logger.debug('[FirewallRuleResource] searchRule failed too:', searchError);
         throw error;
       }
     }
@@ -241,107 +240,46 @@ export class FirewallRuleResource {
   }
 
   /**
-   * Get legacy pf rules via filter_util endpoint
-   * These are rules configured through the standard OPNsense GUI (not the automation API)
-   * Essential for OPNsense 25.7+ where most users have GUI-configured rules
+   * All rules from searchRule, for when filter/get fails or has none.
+   * (filter_util/rule_stats is no source of rules: it has counters only.)
    */
-  async getLegacyRules(): Promise<FirewallRule[]> {
-    if (this.debugMode) {
-      logger.debug('[FirewallRuleResource] Fetching legacy pf rules');
-    }
-
+  private async searchAllRules(): Promise<FirewallRule[]> {
     const rules: FirewallRule[] = [];
-    let searchError: unknown;
+    const searchResponse = await this.client.post('/firewall/filter/searchRule', {
+      current: 1,
+      rowCount: 10000,
+      sort: {},
+      searchPhrase: ''
+    });
 
-    // Try /firewall/filter_util/ruleStats for active pf rule statistics
-    try {
-      const statsResponse = await this.client.get('/firewall/filter_util/ruleStats');
-      if (statsResponse && typeof statsResponse === 'object') {
-        const ruleEntries = Array.isArray(statsResponse) ? statsResponse :
-                           statsResponse.rows ? statsResponse.rows :
-                           Object.values(statsResponse);
-
-        for (const entry of ruleEntries) {
-          if (typeof entry !== 'object' || !entry) continue;
-
-          rules.push({
-            uuid: entry.uuid || entry.id || `pf-${rules.length}`,
-            enabled: entry.enabled ?? '1',
-            sequence: entry.seq || entry.sequence || String(rules.length),
-            action: entry.action || entry.type || 'pass',
-            quick: entry.quick || '1',
-            interface: entry.interface || entry.intf || '',
-            direction: entry.direction || entry.dir || 'in',
-            ipprotocol: entry.ipprotocol || entry.af || 'inet',
-            protocol: entry.protocol || entry.proto || 'any',
-            source_net: entry.source || entry.source_net || entry.src || 'any',
-            source_port: entry.source_port || entry.src_port || '',
-            destination_net: entry.destination || entry.destination_net || entry.dst || 'any',
-            destination_port: entry.destination_port || entry.dst_port || '',
-            gateway: entry.gateway || '',
-            log: entry.log || '0',
-            description: entry.description || entry.label || entry.descr || '',
-            category: entry.category || ''
-          });
-        }
-      }
-    } catch (error) {
-      if (this.debugMode) {
-        logger.debug('[FirewallRuleResource] filter_util/ruleStats failed:', error);
-      }
-    }
-
-    // Also try searchRule with pagination as another fallback
-    if (rules.length === 0) {
-      try {
-        const searchResponse = await this.client.post('/firewall/filter/searchRule', {
-          current: 1,
-          rowCount: 10000,
-          sort: {},
-          searchPhrase: ''
+    if (searchResponse?.rows && Array.isArray(searchResponse.rows)) {
+      for (const row of searchResponse.rows) {
+        rules.push({
+          uuid: row.uuid || `search-${rules.length}`,
+          enabled: row.enabled || '1',
+          sequence: row.sequence || String(rules.length),
+          action: row.action || 'pass',
+          quick: row.quick || '1',
+          interface: row.interface || '',
+          direction: row.direction || 'in',
+          ipprotocol: row.ipprotocol || 'inet',
+          protocol: row.protocol || 'any',
+          source_net: row.source_net || 'any',
+          source_not: row.source_not || '0',
+          source_port: row.source_port || '',
+          destination_net: row.destination_net || 'any',
+          destination_not: row.destination_not || '0',
+          destination_port: row.destination_port || '',
+          gateway: row.gateway || '',
+          log: row.log || '0',
+          description: row.description || '',
+          category: row.category || ''
         });
-
-        if (searchResponse?.rows && Array.isArray(searchResponse.rows)) {
-          for (const row of searchResponse.rows) {
-            rules.push({
-              uuid: row.uuid || `search-${rules.length}`,
-              enabled: row.enabled || '1',
-              sequence: row.sequence || String(rules.length),
-              action: row.action || 'pass',
-              quick: row.quick || '1',
-              interface: row.interface || '',
-              direction: row.direction || 'in',
-              ipprotocol: row.ipprotocol || 'inet',
-              protocol: row.protocol || 'any',
-              source_net: row.source_net || 'any',
-              source_not: row.source_not || '0',
-              source_port: row.source_port || '',
-              destination_net: row.destination_net || 'any',
-              destination_not: row.destination_not || '0',
-              destination_port: row.destination_port || '',
-              gateway: row.gateway || '',
-              log: row.log || '0',
-              description: row.description || '',
-              category: row.category || ''
-            });
-          }
-        }
-      } catch (error) {
-        searchError = error;
-        if (this.debugMode) {
-          logger.debug('[FirewallRuleResource] searchRule fallback also failed:', error);
-        }
       }
-    }
-
-    // searchRule is only tried when ruleStats gave nothing. If it then
-    // failed, every source failed or had nothing: an error, not "no rules".
-    if (searchError !== undefined && rules.length === 0) {
-      throw searchError;
     }
 
     if (this.debugMode) {
-      logger.debug(`[FirewallRuleResource] Legacy rules: found ${rules.length} total`);
+      logger.debug(`[FirewallRuleResource] searchRule: found ${rules.length} total`);
     }
 
     return rules;
