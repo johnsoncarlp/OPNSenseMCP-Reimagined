@@ -68,6 +68,7 @@ describe('macro_play result', () => {
   it.each([
     ['/firewall/alias/delItem/x', { result: 'not found' }, /not found/],
     ['/diagnostics/interface/del_route', { message: 'not_found' }, /not found/],
+    ['/core/backup/revert_backup/config-1.xml', { status: 'not_found' }, /not found/],
     ['/firewall/filter/apply', { status: 'Error (1)' }, /was not applied.*Error \(1\)/],
     ['/haproxy/service/reconfigure', { status: 'failed' }, /was not applied/],
   ])('counts %s answering %j as a failed step', async (p, answer, reason) => {
