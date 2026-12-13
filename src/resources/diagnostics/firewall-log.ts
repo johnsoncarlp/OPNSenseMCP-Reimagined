@@ -80,7 +80,8 @@ export class FirewallLogResource {
 
   private async interfaceNames(): Promise<Record<string, string>> {
     try {
-      const names = await this.client.get<Record<string, string>>('/diagnostics/interface/getInterfaceNames');
+      const names = await this.client.getEitherSpelling<Record<string, string>>(
+        '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames');
       return names && typeof names === 'object' ? names : {};
     } catch {
       return {}; // cosmetic only; entries keep the device name

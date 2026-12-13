@@ -14,9 +14,9 @@ function fakeClient(log: any[], names: any = { 'vlan0.200': 'IoT', igc0: 'WAN' }
   return {
     get: jest.fn(async (path: string) => {
       if (path.startsWith('/diagnostics/firewall/log')) return log;
-      if (path === '/diagnostics/interface/getInterfaceNames') return names;
       throw new Error('unexpected ' + path);
     }),
+    getEitherSpelling: jest.fn(async () => names),
     post: jest.fn(async () => states),
   };
 }
@@ -54,10 +54,7 @@ describe('getLog', () => {
 
   it('still works when interface names cannot be read', async () => {
     const c = fakeClient(log);
-    c.get.mockImplementation(async (p: string) => {
-      if (p.startsWith('/diagnostics/firewall/log')) return log;
-      throw new Error('403');
-    });
+    c.getEitherSpelling.mockImplementation(async () => { throw new Error('403'); });
     const { entries } = await new FirewallLogResource(c as any).getLog({ interface: 'vlan0.200' });
     expect(entries).toHaveLength(2);
     expect(entries[0].interfaceName).toBeUndefined();

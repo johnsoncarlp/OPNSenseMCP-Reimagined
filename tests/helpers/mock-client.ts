@@ -17,6 +17,7 @@ export function mock(routes: Record<string, unknown>, opts: { dryRun?: boolean }
   return {
     calls,
     get: jest.fn(async (p: string) => answer('GET', p)),
+    getEitherSpelling: jest.fn(async (p: string) => answer('GET', p)),
     post: jest.fn(async (p: string, b: any) => answer('POST', p, b)),
   };
 }
