@@ -48,34 +48,36 @@ export default defineFeature({
           } else if (config.dryRun) {
             logger.warn('OPNsense client (re)configured in DRY-RUN mode (OPNSENSE_DRY_RUN=true) — mutating calls will be simulated.');
           }
-          const client = new OPNSenseAPIClient(config);
-          const test = await client.testConnection();
-          const probeDenied = isProbeDeniedByPrivilege(test);
-          if (probeDenied) {
-            logger.warn(
-              'Connectivity probe GET /core/firmware/info was denied (403) for the ' +
-              'supplied credentials. Treating them as valid but least-privileged, ' +
-              'and configuring anyway.'
-            );
-          }
+          return await ctx.connectExclusively(async () => {
+            const client = new OPNSenseAPIClient(config);
+            const test = await client.testConnection();
+            const probeDenied = isProbeDeniedByPrivilege(test);
+            if (probeDenied) {
+              logger.warn(
+                'Connectivity probe GET /core/firmware/info was denied (403) for the ' +
+                'supplied credentials. Treating them as valid but least-privileged, ' +
+                'and configuring anyway.'
+              );
+            }
 
-          if (test.success || probeDenied) {
-            await ctx.adoptClient(client, test.version);
+            if (test.success || probeDenied) {
+              await ctx.adoptClient(client, test.version);
 
-            return {
-              content: [{
-                type: 'text',
-                text: probeDenied
-                  ? 'Configured. The credentials authenticated, but this key lacks ' +
-                    'page-system-firmware-manualupdate so the OPNsense version could ' +
-                    'not be read. All tools are registered; any the key is not ' +
-                    'privileged for will report their own permission error when used.'
-                  : `Successfully connected to OPNsense ${test.version}`
-              }]
-            };
-          } else {
-            throw new Error(test.error);
-          }
+              return {
+                content: [{
+                  type: 'text',
+                  text: probeDenied
+                    ? 'Configured. The credentials authenticated, but this key lacks ' +
+                      'page-system-firmware-manualupdate so the OPNsense version could ' +
+                      'not be read. All tools are registered; any the key is not ' +
+                      'privileged for will report their own permission error when used.'
+                    : `Successfully connected to OPNsense ${test.version}`
+                }]
+              };
+            } else {
+              throw new Error(test.error);
+            }
+          });
         } catch (error: any) {
           throw new McpError(
             ErrorCode.InvalidRequest,

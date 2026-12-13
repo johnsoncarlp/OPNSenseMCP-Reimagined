@@ -16,6 +16,8 @@ export interface ToolContext {
   ensureInitialized(): Promise<void>;
   /** Makes `client`, already tested, the connected firewall: detects its version and rebuilds every feature's resources. */
   adoptClient(client: OPNSenseAPIClient, version?: string): Promise<void>;
+  /** Runs a connection attempt once any other has finished. */
+  connectExclusively<T>(attempt: () => Promise<T>): Promise<T>;
   /** The resources `feature` built for the connected client; null before the first connection. */
   resourcesOf(feature: Feature): unknown;
   /** Confirmation text for a write; says plainly when dry-run mode sent nothing. */

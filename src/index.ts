@@ -72,6 +72,8 @@ class OPNSenseMCPServer implements ToolContext {
   // The initialize() in progress, shared by concurrent first calls so they
   // do not each build a client, resources and SSH executor.
   private initInFlight: Promise<boolean> | null = null;
+  // The last connection attempt queued by connectExclusively(), settled or not.
+  private connecting: Promise<unknown> = Promise.resolve();
   // Connected firewall's version, used to hide/block tools whose API is newer
   // than the firewall. null = unknown, which gates nothing.
   private firmwareVersion: OpnsenseVersion | null = null;
@@ -187,37 +189,53 @@ class OPNSenseMCPServer implements ToolContext {
    * or still bound to a previously configured firewall.
    */
   async adoptClient(client: OPNSenseAPIClient, version?: string): Promise<void> {
-    await this.detectFirmwareVersion(client, version);
+    const { firmwareVersion, pluginStates } = await this.probeFirewall(client, version);
 
     const recorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
     client.setRecorder((call) => recorder.recordAPICall(call));
     this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
+    // Together, with no await in between: the client, its resources and what
+    // gates the tools always describe the same firewall.
     this.featureResources = buildFeatureResources(FEATURES, { client, ssh: this.sshExecutor, recorder });
-    // Last, and with no await since: a call that sees the client also finds
-    // the resources built for it.
+    this.firmwareVersion = firmwareVersion;
+    this.pluginStates = pluginStates;
     this.client = client;
     this.lastInitError = null;
+  }
+
+  /**
+   * Run a connection attempt after any other has finished, so the one asked
+   * for last is the one that stays.
+   */
+  connectExclusively<T>(attempt: () => Promise<T>): Promise<T> {
+    const result = this.connecting.then(attempt);
+    this.connecting = result.catch(() => undefined);
+    return result;
   }
 
   resourcesOf(feature: Feature): unknown {
     return this.featureResources?.get(feature) ?? null;
   }
 
-  private async detectFirmwareVersion(client: OPNSenseAPIClient, known?: string): Promise<void> {
-    this.firmwareVersion = parseOpnsenseVersion(await client.detectVersion(known));
-    if (this.firmwareVersion) {
-      logger.info(`OPNsense version ${this.firmwareVersion.raw}: tools needing a newer release are hidden`);
+  /** What gates the tools: the firewall's version (null if unknown) and which plugins it has. */
+  private async probeFirewall(client: OPNSenseAPIClient, known?: string): Promise<{
+    firmwareVersion: OpnsenseVersion | null; pluginStates: Record<string, PluginState>;
+  }> {
+    const firmwareVersion = parseOpnsenseVersion(await client.detectVersion(known));
+    if (firmwareVersion) {
+      logger.info(`OPNsense version ${firmwareVersion.raw}: tools needing a newer release are hidden`);
     } else {
       logger.warn('Could not determine the OPNsense version; version-gated tools stay available');
     }
-    this.pluginStates = {};
-    for (const plugin of pluginsToProbe(this.firmwareVersion, TOOL_GATES)) {
-      this.pluginStates[plugin] = await client.probeEndpoint(PLUGIN_PROBES[plugin]);
+    const pluginStates: Record<string, PluginState> = {};
+    for (const plugin of pluginsToProbe(firmwareVersion, TOOL_GATES)) {
+      pluginStates[plugin] = await client.probeEndpoint(PLUGIN_PROBES[plugin]);
     }
-    const absent = Object.entries(this.pluginStates).filter(([, s]) => s === 'absent').map(([p]) => p);
+    const absent = Object.entries(pluginStates).filter(([, s]) => s === 'absent').map(([p]) => p);
     if (absent.length) {
       logger.info(`Plugins not installed: ${absent.join(', ')}; their tools are hidden`);
     }
+    return { firmwareVersion, pluginStates };
   }
 
   /**
@@ -242,7 +260,9 @@ class OPNSenseMCPServer implements ToolContext {
       // Try to initialize with environment variables. Single flight: calls
       // arriving while it runs wait for the same attempt. A failed attempt
       // is not cached, so a later call tries again.
-      this.initInFlight ??= this.initialize().finally(() => { this.initInFlight = null; });
+      // It waits for a `configure` in progress, and uses that connection if
+      // it worked.
+      this.initInFlight ??= this.connectExclusively(async () => this.client !== null || this.initialize()).finally(() => { this.initInFlight = null; });
       const initialized = await this.initInFlight;
       if (!initialized) {
         throw new McpError(
