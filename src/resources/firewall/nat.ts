@@ -138,6 +138,11 @@ export class NATResource {
 
   /** All outbound NAT rules: API rules, plus the GUI's legacy rules on releases before 26.1. */
   async listOutboundRules(): Promise<OutboundNATRule[]> {
+    return (await this.listOutbound()).rules;
+  }
+
+  /** The same, with a `note` when manual rules may be missing from the list. */
+  async listOutbound(): Promise<{ rules: OutboundNATRule[]; note: string | null }> {
     const rules: OutboundNATRule[] = [];
     if (await this.api.has('source_nat')) {
       rules.push(...(await this.api.listOutbound()).map(r => ({
@@ -147,7 +152,8 @@ export class NATResource {
         target: r.target, log: r.log ? '1' : '0', description: r.description,
       })));
     }
-    rules.push(...(await this.hiddenOutbound()).map(r => ({
+    const hidden = await this.hiddenOutbound();
+    rules.push(...hidden.rules.map(r => ({
       uuid: r.uuid, inactive: true, enabled: r.enabled ? '1' : '0', nonat: r.nonat ? '1' : '0',
       interface: r.interface, source_net: r.source_net, source_port: r.source_port,
       destination_net: r.destination_net, destination_port: r.destination_port,
@@ -156,25 +162,29 @@ export class NATResource {
     if (await this.legacyNat()) {
       rules.push(...(await this.legacy.read()).outbound.map(NATResource.fromLegacyOutbound));
     }
-    return rules;
+    return { rules, note: hidden.note };
   }
 
   /**
    * Manual outbound rules the source NAT API leaves out. From 26.1.11 its search
    * lists them only in hybrid and advanced (manual) mode, as they are not in
    * effect otherwise; they are still there and can be deleted, so read them
-   * from the config backup.
+   * from the config backup. When that fails, `note` says so for the caller to
+   * pass on: an empty list would read as "there are none".
    */
-  private async hiddenOutbound(): Promise<ModelOutbound[]> {
+  private async hiddenOutbound(): Promise<{ rules: ModelOutbound[]; note: string | null }> {
     let mode: string | null;
-    try { mode = await this.api.getMode(); } catch { return []; }
-    if (mode !== 'automatic' && mode !== 'disabled') return [];
+    try { mode = await this.api.getMode(); } catch { return { rules: [], note: null }; }
+    if (mode !== 'automatic' && mode !== 'disabled') return { rules: [], note: null };
     try {
-      return (await this.legacy.read()).modelOutbound;
-    } catch (error) {
-      logger.warn(`[NATResource] NAT mode is ${mode}, so the API hides manual outbound rules, and the config ` +
-        'backup could not be read to list them:', error instanceof Error ? error.message : error);
-      return [];
+      return { rules: (await this.legacy.read()).modelOutbound, note: null };
+    } catch (error: any) {
+      const reason = error?.cause?.message ?? error?.message ?? error;
+      const note = `Manual outbound rules may exist but could not be listed. The NAT mode is ${mode}, so they are not in ` +
+        `effect and the NAT API leaves them out, and the configuration backup could not be read (${reason}). ` +
+        'Reading it needs the "Diagnostics: Configuration History" privilege.';
+      logger.warn(`[NATResource] ${note}`);
+      return { rules: [], note };
     }
   }
 
@@ -228,7 +238,7 @@ export class NATResource {
   async deleteOutboundRule(identifier: string): Promise<boolean> {
     if (await this.api.has('source_nat') && !identifier.startsWith('#')) {
       const inApi = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(identifier) ||
-        (await this.apiOutbound()).some(r => !r.automatic && r.description === identifier);
+        (await this.apiOutbound()).rules.some(r => !r.automatic && r.description === identifier);
       if (inApi || !(await this.legacyNat())) {
         await this.api.delete('source_nat', await this.resolveApiRule('source_nat', identifier));
         return true;
@@ -286,16 +296,18 @@ export class NATResource {
     return true;
   }
 
-  /** A rule uuid from a uuid or an exact, unique description (manual rules only). */
   /** Outbound rules of the source NAT model, including the ones its search hides. */
-  private async apiOutbound(): Promise<{ uuid: string; description: string; automatic?: boolean }[]> {
-    return [...(await this.api.listOutbound()), ...(await this.hiddenOutbound())];
+  private async apiOutbound(): Promise<{ rules: { uuid: string; description: string; automatic?: boolean }[]; note: string | null }> {
+    const hidden = await this.hiddenOutbound();
+    return { rules: [...(await this.api.listOutbound()), ...hidden.rules], note: hidden.note };
   }
 
+  /** A rule uuid from a uuid or an exact, unique description (manual rules only). */
   private async resolveApiRule(family: 'source_nat' | 'd_nat', identifier: string): Promise<string> {
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(identifier)) return identifier;
-    const rules = family === 'source_nat' ? await this.apiOutbound() : await this.api.listPortForwards();
+    const { rules, note } = family === 'source_nat' ? await this.apiOutbound() : { rules: await this.api.listPortForwards(), note: null };
     const hits = rules.filter(r => !r.automatic && r.description === identifier);
+    if (!hits.length && note) throw new Error(`Cannot look up '${identifier}' by description. ${note} Pass the uuid instead.`);
     if (hits.length !== 1) {
       throw new Error(`${hits.length ? 'Several' : 'No'} ${family === 'd_nat' ? 'port forwards' : 'outbound NAT rules'} ` +
         `described '${identifier}'; pass the uuid instead.`);
@@ -342,7 +354,8 @@ export class NATResource {
 
     // Get current configuration
     const mode = await this.getOutboundMode();
-    const outboundRules = await this.listOutboundRules();
+    const { rules: outboundRules, note } = await this.listOutbound();
+    if (note) issues.push(`The outbound count may be too low. ${note}`);
     const portForwards = await this.listPortForwards();
     const oneToOneRules = await this.listOneToOneRules();
     const nptRules = await this.listNPTRules();
