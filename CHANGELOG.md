@@ -17,7 +17,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - README: how a call is checked, from the server's own gates to the API user's privileges on the firewall.
 - System: `control_service` starts, stops or restarts a service and waits until it is in the new state. The web interface and configd are refused, as is stopping a locked service (#194).
 - Firewall aliases: `alias_table_add`, `alias_table_remove` and `alias_table_flush` block or allow an address right now through an external alias, without changing the configuration (#40).
-- Backups: `diff_backups` shows what changed between two configuration revisions; the last change by default. Secret values are blanked (#33).
+- Backups: `diff_backups` shows what changed between two configuration revisions; the last change by default. Secret values are blanked, also keys that span several lines, such as PEM private keys and OpenVPN static keys (#33).
 
 - Roles (#155): `OPNSENSE_ROLE` limits which tools clients may use, per area
   and level (`read`, `operate`, `change`, `admin`). Built in: `viewer`,

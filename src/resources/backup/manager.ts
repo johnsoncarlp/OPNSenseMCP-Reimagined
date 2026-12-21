@@ -17,7 +17,51 @@ import path from 'path';
 import { OPNSenseAPIClient } from '../../api/client.js';
 
 /** Config tags whose values are secrets: password hashes, keys, shared secrets. */
-const SECRET_TAG = /pass|pw$|secret|key|token|priv|prv|psk|seed|otp|community|hash|bcrypt/i;
+const SECRET_TAG = /pass|pw$|secret|key|token|priv|prv|psk|seed|otp|community|hash|bcrypt|^tls$/i;
+/** A line that is key material on its own: PEM armour, or a long base64 or hex run. */
+const KEY_MATERIAL = /^\s*(-----(BEGIN|END) [A-Z0-9 ]+-----|[A-Za-z0-9+/]{40,}={0,2}|[0-9a-fA-F]{32,})\s*$/;
+
+/**
+ * Blank secret values in `diff -u` lines of config.xml. A value can span lines
+ * (PEM keys), so an open secret tag hides everything up to its closing tag,
+ * tracked apart for the old (-) and new (+) file; and a hunk can start inside
+ * one, so lines that look like key material are hidden on their own too.
+ */
+export function redactConfigDiff(lines: string[]): { lines: string[]; redacted: number } {
+  let redacted = 0;
+  const open: { old: string | null; new: string | null } = { old: null, new: null };
+  const out = lines.map(line => {
+    if (/^(@@|--- |\+\+\+ )/.test(line)) return line;
+    const mark = line[0] ?? '', body = line.slice(1);
+    const sides: ('old' | 'new')[] = mark === '-' ? ['old'] : mark === '+' ? ['new'] : ['old', 'new'];
+    const inside = sides.map(side => open[side]).find(Boolean);
+    if (inside) {
+      redacted++;
+      const end = body.indexOf(`</${inside}>`);
+      if (end < 0) return `${mark}[REDACTED]`;
+      for (const side of sides) if (open[side] === inside) open[side] = null;
+      return `${mark}[REDACTED]${body.slice(end)}`;
+    }
+    let text = body.replace(/<([A-Za-z0-9_-]+)>([^<]+)<\/\1>/g, (all, tag: string) => SECRET_TAG.test(tag) ? (redacted++, `<${tag}>[REDACTED]</${tag}>`) : all);
+    // The end of a value whose start is outside the hunk.
+    const closing = /^([^<]+)<\/([A-Za-z0-9_-]+)>/.exec(text);
+    if (closing && SECRET_TAG.test(closing[2]) && closing[1].trim()) {
+      redacted++;
+      text = text.replace(closing[1], closing[1].match(/^\s*/)![0] + '[REDACTED]');
+    }
+    const opening = /<([A-Za-z0-9_-]+)>([^<]*)$/.exec(text);
+    if (opening && SECRET_TAG.test(opening[1])) {
+      for (const side of sides) open[side] = opening[1];
+      redacted++;
+      text = `${text.slice(0, opening.index)}<${opening[1]}>[REDACTED]`;
+    } else if (KEY_MATERIAL.test(text)) {
+      redacted++;
+      text = text.replace(/\S[\s\S]*\S|\S/, '[REDACTED]');
+    }
+    return mark + text;
+  });
+  return { lines: out, redacted };
+}
 
 export interface FirewallConfigRevision {
   id: string;            // config-1796493216.16.xml, the id revert_backup takes
@@ -83,11 +127,7 @@ export class BackupManager {
     // OPNsense: diff -u <backup2> <backup1>, HTML-escaped
     const res = await this.client.get<any>(`/core/backup/diff/this/${encodeURIComponent(newer.id)}/${encodeURIComponent(older.id)}`);
     const unescape = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
-    let redacted = 0;
-    const lines = (Array.isArray(res?.items) ? res.items : []).map((l: string) => {
-      const line = unescape(String(l));
-      return line.replace(/<([A-Za-z0-9_-]+)>([^<]+)<\/\1>/g, (all, tag: string) => SECRET_TAG.test(tag) ? (redacted++, `<${tag}>[REDACTED]</${tag}>`) : all);
-    });
+    const { lines, redacted } = redactConfigDiff((Array.isArray(res?.items) ? res.items : []).map((l: unknown) => unescape(String(l))));
     const limit = Math.max(1, Math.trunc(opts.limit ?? 400));
     const changed = lines.filter((l: string) => /^[-+](?![-+]{2} )/.test(l)).length;
     return { from: older, to: newer, changed, lines: lines.slice(0, limit), truncated: lines.length > limit, redacted };

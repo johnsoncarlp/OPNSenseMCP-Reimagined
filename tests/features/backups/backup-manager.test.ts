@@ -5,7 +5,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { BackupManager, defaultBackupDir } from '../../../src/resources/backup/manager.js';
+import { BackupManager, redactConfigDiff, defaultBackupDir } from '../../../src/resources/backup/manager.js';
 
 const HISTORY = {
   items: [
@@ -74,6 +74,39 @@ describe('BackupManager', () => {
       .rejects.toThrow(/failed/);
     expect((await new BackupManager(fakeClient({ dryRun: true }) as any, dir).revertToRevision('config-1796400000.01.xml')).dryRun)
       .toBe(true);
+  });
+});
+
+describe('redactConfigDiff', () => {
+  const B64 = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7';
+  const shown = (lines: string[]) => redactConfigDiff(lines).lines.join('\n');
+
+  it('hides a key that spans lines, up to its closing tag, and keeps the rest', () => {
+    const out = shown(['@@ -1,3 +1,8 @@', '   <StaticKey uuid="x">', '+    <key>-----BEGIN OpenVPN Static key V1-----',
+      `+${B64}`, '+short tail', '+-----END OpenVPN Static key V1-----</key>', '+    <description>vpn</description>', '   </StaticKey>']);
+    expect(out).not.toMatch(/BEGIN|MIIE|short tail|END OpenVPN/);
+    expect(out).toContain('+    <key>[REDACTED]');
+    expect(out).toContain('+[REDACTED]</key>');
+    expect(out).toContain('+    <description>vpn</description>');
+  });
+
+  it('tracks removed and added lines apart when a key is replaced', () => {
+    const out = shown(['-    <privateKey>-----BEGIN PRIVATE KEY-----', `-${B64}`, '-old tail-----END PRIVATE KEY-----</privateKey>',
+      '+    <privateKey>-----BEGIN PRIVATE KEY-----', `+${B64.toLowerCase()}`, '+new tail', '+-----END PRIVATE KEY-----</privateKey>', '     <descr>kept</descr>']);
+    expect(out).not.toMatch(/BEGIN|MIIE|miie|tail/);
+    expect(out).toContain('     <descr>kept</descr>');
+  });
+
+  it('hides the older OpenVPN <tls> key and key material in a hunk that starts inside a key', () => {
+    expect(shown(['+      <tls>IyBzdGF0aWMga2V5</tls>'])).toBe('+      <tls>[REDACTED]</tls>');
+    const out = shown(['@@ -40,4 +40,4 @@', ` ${B64}`, `-${B64.slice(0, 44)}AAAA`, `+${'0123456789abcdef'.repeat(3)}`, ' -----END PRIVATE KEY-----</prv>']);
+    expect(out).not.toMatch(/MIIE|0123456789abcdef|END PRIVATE/);
+  });
+
+  it('counts what it hid, and leaves ordinary lines alone', () => {
+    const r = redactConfigDiff(['+<descr>Allow web to the server farm</descr>', '+<password>x</password>', '-<authkey>abc</authkey>']);
+    expect(r.redacted).toBe(2);
+    expect(r.lines[0]).toBe('+<descr>Allow web to the server farm</descr>');
   });
 });
 
