@@ -133,6 +133,7 @@ Every tool on every supported release:
 | **Firewall rules** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall aliases** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall log and states** | ✅ | ✅ | ✅ | ✅ |
+| **Log files** | ✅ | ✅ | ✅ | ✅ |
 | **NAT**, other tools | ✅ | ✅ | ✅ | ✅ |
 | NAT: `nat_list_outbound`, `nat_list_port_forwards` | ✅ ¹ | ✅ ¹ | ✅ | ✅ |
 | NAT: `nat_get_mode`, `nat_analyze_config` | ✅ ¹ | ✅ ¹ | ✅ ¹ < 26.1.11 | ✅ |

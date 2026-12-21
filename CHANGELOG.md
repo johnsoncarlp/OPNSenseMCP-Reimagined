@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `read_log` reads OPNsense's log files (system, audit, gateways, Kea, Unbound and others) over the API, with filters on words, severity and age. It needs new privileges, listed under `logs` in [docs/PERMISSIONS.md](docs/PERMISSIONS.md): add them to an existing limited API user (#48).
+
 ## [1.2.2] - 2026-12-21
 
 Bug fixes only. Every tool now checks its arguments before it runs, so a call with a mistyped or wrong argument that used to be accepted can be refused.

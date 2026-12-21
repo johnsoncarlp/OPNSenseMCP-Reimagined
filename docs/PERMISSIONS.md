@@ -42,6 +42,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | `firewall-rules` | Firewall: Rules<br>Firewall: Rules [legacy] |  | "Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin |
 | `firewall-aliases` | Firewall: Aliases<br>Diagnostics: PF Table IP addresses | Firewall: Alias: Edit |  |
 | `firewall-log` | Diagnostics: Logs: Firewall: Live View<br>Diagnostics: Show States |  |  |
+| `logs` | Diagnostics: Logs: System<br>Diagnostics: Logs: Gateways<br>Status: System logs: Routing<br>Diagnostics: Log: Firewall: General<br>Services: Unbound DNS: Log File<br>Services: Dnsmasq DNS/DHCP: Log File<br>Services: DHCP: Kea Log File<br>Diagnostics: Logs: DHCP<br>Status: System logs: NTP<br>VPN: WireGuard: Log<br>Status: System logs: OpenVPN<br>Status: System logs: IPsec VPN<br>Status: System logs: PPP<br>Status: System logs: Captive portal |  | Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of Monit, updates and intrusion detection come with the privilege of that service |
 | `nat` | Firewall: NAT: Source NAT<br>Firewall: NAT: Destination NAT<br>Firewall: NAT: 1:1<br>Firewall: NAT: NPTv6<br>Diagnostics: Configuration History |  | Configuration History is for reading rules the NAT API does not list. Changing port forwards and outbound rules before 26.1 also needs SSH |
 | `interfaces` | Status: Interfaces<br>Interfaces: Assign network ports<br>Firewall: Groups<br>Interfaces: VLAN |  |  |
 | `vlans` | Interfaces: VLAN |  |  |
@@ -71,6 +72,20 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Diagnostics: PF Table IP addresses | `page-diagnostics-tables` |  |  |
 | Diagnostics: Logs: Firewall: Live View | `page-diagnostics-logs-firewall-dynamic` |  |  |
 | Diagnostics: Show States | `page-diagnostics-showstates` |  | dropping firewall states, even with "Deny config write" |
+| Diagnostics: Logs: System | `page-diagnostics-logs-system` |  | clearing the logs |
+| Diagnostics: Logs: Gateways | `page-diagnostics-logs-gateways` |  | clearing the log |
+| Status: System logs: Routing | `page-status-systemlogs-routing` |  | clearing the log |
+| Diagnostics: Log: Firewall: General | `page-diagnostics-logs-firewall-general` |  | clearing the log |
+| Services: Unbound DNS: Log File | `page-diagnostics-logs-resolver` |  | clearing the log |
+| Services: Dnsmasq DNS/DHCP: Log File | `page-diagnostics-logs-dnsmasq` |  | clearing the log |
+| Services: DHCP: Kea Log File | `page-diagnostics-logs-kea` |  | clearing the log |
+| Diagnostics: Logs: DHCP | `page-diagnostics-logs-dhcp` | 25.x only: ISC DHCP | clearing the log |
+| Status: System logs: NTP | `page-status-systemlogs-ntpd` |  | clearing the log |
+| VPN: WireGuard: Log | `page-wireguard-logs` |  | clearing the log |
+| Status: System logs: OpenVPN | `page-status-systemlogs-openvpn` |  | clearing the log |
+| Status: System logs: IPsec VPN | `page-status-systemlogs-ipsecvpn` |  | clearing the log |
+| Status: System logs: PPP | `page-status-systemlogs-ppp` |  | clearing the log |
+| Status: System logs: Captive portal | `page-status-systemlogs-portalauth` |  | clearing the log |
 | Firewall: NAT: Source NAT | `page-filter-snat-api` | 25.x: Firewall: Automation: Source NAT |  |
 | Firewall: NAT: Destination NAT | `page-firewall-nat-portforward-edit` | 25.x: Firewall: NAT: Port Forward: Edit |  |
 | Firewall: NAT: 1:1 | `page-firewall-nat-1-1-edit` |  |  |

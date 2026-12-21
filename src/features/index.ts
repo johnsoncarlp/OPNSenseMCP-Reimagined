@@ -13,6 +13,7 @@ import server from './server.js';
 import firewallRules from './firewall-rules.js';
 import firewallAliases from './firewall-aliases.js';
 import firewallLog from './firewall-log.js';
+import logs from './logs.js';
 import nat from './nat.js';
 import interfaces from './interfaces.js';
 import vlans from './vlans.js';
@@ -36,6 +37,7 @@ export const FEATURES: readonly Feature[] = [
   firewallRules,
   firewallAliases,
   firewallLog,
+  logs,
   nat,
   interfaces,
   vlans,
