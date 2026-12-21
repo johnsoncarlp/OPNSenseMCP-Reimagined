@@ -505,6 +505,12 @@ forms. Install with Bun, though: `npm install` ignores `bun.lock` and resolves
 the ranges in `package.json` afresh. The published package is plain Node
 (`node dist/index.js`), so Bun is only needed to work *on* the project.
 
+The server's own dependencies are pinned to exact versions, the ones the lab
+suites ran with. npm cannot lock the packages those pull in when it installs
+from a release file: it ignores a lock file there. So those take the newest
+version their ranges allow. For a fully locked install, build from source with
+`bun install --frozen-lockfile`.
+
 ```bash
 git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git
 cd OPNSenseMCP-Reimagined

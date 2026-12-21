@@ -56,6 +56,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
 
 ### Changed
+- The server's dependencies are pinned to exact versions, so an install from a release file gets the versions it was tested with. The packages those depend on still take the newest version their ranges allow: npm ignores a lock file in a release file (#82).
 - `interface` of `create_firewall_rule` is a list. One name as text still works.
 - `list_firewall_states` returns one line per state instead of about 38, 50 by default. New exact filters `src`, `dst`, `host`, `port`, `proto` and `direction`, and `count_by` for totals per gateway, rule or host. `verbose: true` returns OPNsense's full rows. The answer is now `{ scanned, matched, returned, truncated, states }`, at most 1000 states (#149).
 - `get_firewall_rule` returns the values that are set instead of every value each field could have. `raw: true` returns the full model (#153).
