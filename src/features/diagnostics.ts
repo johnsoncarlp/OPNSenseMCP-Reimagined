@@ -5,6 +5,7 @@
 // Tools: Status and diagnostics: gateway status, ping, traceroute, WireGuard status.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { StatusResource } from '../resources/diagnostics/status.js';
+import { TrafficResource } from '../resources/diagnostics/traffic.js';
 import { WireGuardResource } from '../resources/services/vpn/wireguard.js';
 import { defineFeature } from './define.js';
 
@@ -22,6 +23,7 @@ export default defineFeature({
   },
   resources: ({ client }) => ({
     status: new StatusResource(client),
+    traffic: new TrafficResource(client),
     wireguard: new WireGuardResource(client),
   }),
   tools: [
@@ -74,6 +76,40 @@ export default defineFeature({
         protocol: args.protocol as 'udp' | 'icmp' | undefined,
         sourceAddress: args.sourceAddress as string | undefined,
       }),
+    },
+    {
+      name: 'port_probe',
+      description: 'Test from the firewall whether a TCP port accepts connections. Sends no data and changes nothing on the firewall; a closed or filtered port can take 10 seconds.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          host: { type: 'string', description: 'Hostname or address' },
+          port: { type: 'number', description: 'TCP port' },
+          ipproto: { type: 'string', enum: ['inet', 'inet6'], description: 'IPv4 (default) or IPv6' },
+          sourceAddress: { type: 'string', description: 'Send from this firewall address, e.g. to test from that VLAN' }
+        },
+        required: ['host', 'port']
+      },
+      writes: 'none',
+      requires: { minVersion: '23.1.7' },
+      json: async ({ res, args }) => res.status.portProbe(host(args), args.port as number, {
+        ipproto: args.ipproto as 'inet' | 'inet6' | undefined,
+        sourceAddress: args.sourceAddress as string | undefined,
+      }),
+    },
+    {
+      name: 'get_top_talkers',
+      description: 'Hosts using the most bandwidth now, per interface, with the addresses they talk to (a 2 second sample)',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          interface: { type: 'string', description: 'Only this interface: identifier (lan), name (LAN) or device. Default: all' },
+          limit: { type: 'number', description: 'Hosts per interface (default 10, max 200)' }
+        }
+      },
+      writes: 'none',
+      requires: { minVersion: '20.7.6' },
+      json: ({ res, args }) => res.traffic.topTalkers((args.interface as string) || undefined, (args.limit as number) || undefined),
     },
     {
       name: 'get_wireguard_status',

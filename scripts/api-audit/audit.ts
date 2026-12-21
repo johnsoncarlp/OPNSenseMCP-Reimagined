@@ -69,12 +69,15 @@ function releaseTags(repo: string): string[] {
     .sort(cmpVer);
 }
 
+/** Stands for any action: a controller that answers through __call has no list of them (diagnostics/log/<module>/<name>). */
+const ANY = '*';
+
 interface Cls { file: string; name: string; parent: string; actions: Set<string> }
 
 function parseClasses(repo: string, tag: string, pathspecs: string[]): Map<string, Cls> {
   let out = '';
   try {
-    out = git(repo, 'grep', '-n', '-E', String.raw`^\s*(abstract\s+)?class\s+\w+|function\s+\w+Action\s*\(`, tag, '--', ...pathspecs);
+    out = git(repo, 'grep', '-n', '-E', String.raw`^\s*(abstract\s+)?class\s+\w+|function\s+(\w+Action|__call)\s*\(`, tag, '--', ...pathspecs);
   } catch { /* git grep exits 1 when nothing matches */ }
   const classes = new Map<string, Cls>();
   for (const line of out.split('\n')) {
@@ -88,6 +91,8 @@ function parseClasses(repo: string, tag: string, pathspecs: string[]): Map<strin
     }
     const a = text.match(/function\s+(\w+)Action\s*\(/);
     if (a && classes.has(file)) classes.get(file)!.actions.add(a[1].toLowerCase());
+    // Not in Base/: there __call only answers "not found".
+    if (/function\s+__call\s*\(/.test(text) && classes.has(file) && !file.includes('/Base/')) classes.get(file)!.actions.add(ANY);
   }
   return classes;
 }
@@ -123,7 +128,7 @@ interface ApiIndex { core: Record<string, string[]>; plugins: Record<string, Rec
 
 function buildIndex(core: string, plugins: string): ApiIndex {
   const ctags = releaseTags(core), ptags = releaseTags(plugins);
-  const cacheFile = path.join(cacheDir, `index-${ctags.at(-1)}-${ptags.at(-1)}.json`);
+  const cacheFile = path.join(cacheDir, `index-v2-${ctags.at(-1)}-${ptags.at(-1)}.json`);
   if (fs.existsSync(cacheFile)) return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
   console.error(`indexing ${ctags.length} core and ${ptags.length} plugin release tags ...`);
   const idx: ApiIndex = { core: {}, plugins: {} };
@@ -168,7 +173,7 @@ function reachableFiles(entry: string): string[] {
 interface Use { endpoint: string; literal: string; where: string }
 
 function apiUses(files: string[]): Use[] {
-  const lit = /[`'"](\/?(?:api\/)?[a-z0-9]+\/[a-z_0-9]+\/[A-Za-z_0-9]+(?:[/?][^`'"\s]*)?)[`'"]/g;
+  const lit = /[`'"](\/?(?:api\/)?[a-z0-9]+\/[a-z_0-9]+\/(?:[A-Za-z_0-9]+|\$\{\w+\})(?:[/?][^`'"\s]*)?)[`'"]/g;
   const notApi = /^\/?(usr|var|etc|tmp|conf|dev|sbin|bin|root|home|cf|boot|proc|lib)\//;
   const uses: Use[] = [];
   for (const f of files) {
@@ -179,6 +184,8 @@ function apiUses(files: string[]): Use[] {
         const p = m[1];
         if (notApi.test(p)) continue;
         const segs = p.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').replace(/\$\{[^}]*\}/g, 'X').split('/');
+        // An action from a variable can only be checked on a controller that takes any (see classify).
+        if (/^\/?(?:api\/)?[^/]+\/[^/]+\/\$\{/.test(p)) segs[2] = ANY;
         uses.push({ endpoint: segs.slice(0, 3).map(norm).join('/'), literal: p, where: `${path.relative(REPO_ROOT, f)}:${i + 1}` });
       }
     });
@@ -196,9 +203,12 @@ function classify(idx: ApiIndex, uses: Use[]): Finding[] {
   for (const u of uses) byEp.set(u.endpoint, [...(byEp.get(u.endpoint) ?? []), u.where]);
   const out: Finding[] = [];
   for (const [ep, where] of [...byEp].sort()) {
-    const inCore = coreTags.filter(t => idx.core[t].includes(ep));
-    const pTag = [...pluginTags].reverse().find(t => ep in idx.plugins[t]);
-    const plugin = pTag ? idx.plugins[pTag][ep] : undefined;
+    const any = ep.replace(/[^/]*$/, ANY);
+    const takesAny = coreTags.some(t => idx.core[t].includes(any)) || pluginTags.some(t => any in idx.plugins[t]);
+    if (ep === any && !takesAny) continue;
+    const inCore = coreTags.filter(t => idx.core[t].includes(ep) || idx.core[t].includes(any));
+    const pTag = [...pluginTags].reverse().find(t => ep in idx.plugins[t] || any in idx.plugins[t]);
+    const plugin = pTag ? idx.plugins[pTag][ep] ?? idx.plugins[pTag][any] : undefined;
     const core: [string, string] | undefined = inCore.length ? [inCore[0], inCore.at(-1)!] : undefined;
     const status: Status = core && core[1] === latest ? 'core' : core && plugin ? 'moved' : plugin ? 'plugin' : core ? 'moved' : 'dead';
     out.push({ endpoint: ep, status, core, plugin, where });

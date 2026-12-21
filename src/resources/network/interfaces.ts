@@ -23,6 +23,8 @@ export interface InterfaceAssignment {
   gatewayv6: string;
   mtu: string;
   pending_action: string;
+  /** Set when something about the answer needs explaining. */
+  note?: string;
 }
 
 export interface InterfaceUpdateResult {
@@ -276,7 +278,15 @@ export class InterfaceConfigResource {
     const id = await this.resolveIdentifier(interfaceName);
     if (!id) return null;
     const res: any = await this.client.get(`/interfaces/assignment/get_item/${encodeURIComponent(id)}`);
-    return res?.interface ? InterfaceConfigResource.flattenAssignment(res.interface) : null;
+    if (!res?.interface) return null;
+    const config = InterfaceConfigResource.flattenAssignment(res.interface);
+    if (!config.device) {
+      // OPNsense waits 20 s for its device list and then answers without it.
+      const overview: any = await this.client.get('/interfaces/overview/interfacesInfo').catch(() => null);
+      config.device = (overview?.rows ?? []).find((r: any) => r.identifier === id)?.device ?? '';
+      if (!config.device) config.note = 'OPNsense did not say which device this interface uses.';
+    }
+    return config;
   }
 
   /** True when interface changes are staged but not applied (by anyone). */

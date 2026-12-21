@@ -134,6 +134,94 @@
       }
     },
     {
+      "name": "port_probe",
+      "description": "Test from the firewall whether a TCP port accepts connections. Sends no data and changes nothing on the firewall; a closed or filtered port can take 10 seconds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Hostname or address"
+          },
+          "port": {
+            "type": "number",
+            "description": "TCP port"
+          },
+          "ipproto": {
+            "type": "string",
+            "enum": [
+              "inet",
+              "inet6"
+            ],
+            "description": "IPv4 (default) or IPv6"
+          },
+          "sourceAddress": {
+            "type": "string",
+            "description": "Send from this firewall address, e.g. to test from that VLAN"
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: port_probe was not run: host is required; port is required. It takes: host, port, ipproto, sourceAddress."
+        },
+        "readOnly": {
+          "error": "MCP error -32602: MCP error -32602: port_probe was not run: host is required; port is required. It takes: host, port, ipproto, sourceAddress."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: port_probe was not run: host is required; port is required. It takes: host, port, ipproto, sourceAddress."
+        }
+      }
+    },
+    {
+      "name": "get_top_talkers",
+      "description": "Hosts using the most bandwidth now, per interface, with the addresses they talk to (a 2 second sample)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Only this interface: identifier (lan), name (LAN) or device. Default: all"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Hosts per interface (default 10, max 200)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "20.7.6"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{}"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "get_wireguard_status",
       "description": "WireGuard instances, peers and live handshake status (private keys are never returned)",
       "inputSchema": {

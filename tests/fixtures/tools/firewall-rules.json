@@ -36,13 +36,17 @@
     },
     {
       "name": "get_firewall_rule",
-      "description": "Get firewall rule details",
+      "description": "Get one firewall rule: the values that are set. raw also lists every value each field could have (about 1,000 lines).",
       "inputSchema": {
         "type": "object",
         "properties": {
           "uuid": {
             "type": "string",
             "description": "Firewall rule UUID"
+          },
+          "raw": {
+            "type": "boolean",
+            "description": "OPNsense's whole model, for debugging"
           }
         },
         "required": [
@@ -57,13 +61,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid, raw."
         },
         "readOnly": {
-          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid, raw."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid, raw."
         }
       }
     },

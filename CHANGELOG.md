@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Troubleshooting: read-only tools that show what is wrong right now.
+
+**Before you update:** Node.js 20 is no longer supported, and a limited API user needs more privileges for the new tools. [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature; without them everything else keeps working.
+
+### Added
+- Log files: `read_log` reads the system, audit, gateway, Kea, Unbound and other logs, with filters on words, severity and age (#48).
+- System: `get_system_status` (load, memory, disks, temperatures, alerts), `get_top_processes`, `get_system_health` (history of CPU, memory, states, traffic and more) (#34) and `list_services` (#41).
+- Interfaces: `get_interface_statistics` for error and drop counters (#192) and `get_interface_traffic` for live bandwidth (#195).
+- Network diagnostics: `port_probe` tests a TCP port from the firewall, `get_top_talkers` shows the busiest hosts (#71).
+- DNS: `search_dns_queries`, `test_dns_blocklist` (OPNsense 25.7.8 and later) (#36), `get_dns_stats` and `reverse_lookup` (#193).
+- Devices: `list_discovered_hosts` also finds hosts without a DHCP lease, and `find_device_by_mac` now falls back on it (OPNsense 25.7.11 and later) (#46).
+- VPN: `list_openvpn_sessions` and `list_ipsec_sessions` (#49).
+- [ROADMAP.md](ROADMAP.md): what the coming releases are for (#207).
+
+### Changed
+- `list_firewall_states` returns one line per state instead of about 38, 50 by default. New exact filters `src`, `dst`, `host`, `port`, `proto` and `direction`, and `count_by` for totals per gateway, rule or host. `verbose: true` returns OPNsense's full rows. The answer is now `{ scanned, matched, returned, truncated, states }`, at most 1000 states (#149).
+- `get_firewall_rule` returns the values that are set instead of every value each field could have. `raw: true` returns the full model (#153).
+- Node.js 20 is no longer supported: it reached end of life in April 2026. Use Node 22 or 24 (#206).
+- jsonpath-plus updated to 11, which includes upstream security fixes (#127).
+
+### Fixed
+- `get_interfaces` also lists the interfaces of a firewall without VLANs; it returned `{}` there (#211).
+- `find_arp_by_interface` finds an interface by description or identifier (`LAN`, `opt1`), not only by device. An unknown name is an error instead of "none found" (#212).
+- `add_dnsbl_subscription` can add the first blocklist, and `list_available_dnsbl` shows the lists before there is one. `list_dns_blocklist` shows the blocklist of OPNsense before 25.7.8, and domains blocked by name (#213).
+- `list_firewall_rule_order` shows rules on an interface group that has a sequence as `group` instead of `other`, and rules whose interfaces no longer exist as `not applied` (#209).
+- `interface_get_config` still names the device when OPNsense is slow to list its devices; it was empty (#214).
+
 ## [1.2.2] - 2026-12-21
 
 Bug fixes only. Every tool now checks its arguments before it runs, so a call with a mistyped or wrong argument that used to be accepted can be refused.

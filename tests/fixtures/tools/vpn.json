@@ -1,0 +1,65 @@
+{
+  "tools": [
+    {
+      "name": "list_openvpn_sessions",
+      "description": "OpenVPN servers and clients with their status, and who is connected: user, addresses, since when, traffic. For WireGuard use get_wireguard_status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1.5"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_ipsec_sessions",
+      "description": "IPsec connections: whether each is up, its addresses, traffic and tunnels (phase 2)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "22.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"connections\": [],\n  \"note\": \"None. OPNsense answers the same when IPsec is not running.\"\n}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "resources": []
+}

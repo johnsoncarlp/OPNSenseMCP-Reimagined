@@ -1,6 +1,166 @@
 {
   "tools": [
     {
+      "name": "search_dns_queries",
+      "description": "Queries Unbound answered, newest first: client, domain, passed or blocked, and by which list. The DNS side of \"why doesn't this site load?\". Needs Unbound DNS reporting to be on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Text in any column: domain, client name, blocklist"
+          },
+          "client": {
+            "type": "string",
+            "description": "Client address. Searches its own history; without it only the newest 1000 queries of all clients"
+          },
+          "hours": {
+            "type": "number",
+            "description": "How far back (default 24)"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "Pass",
+              "Block",
+              "Drop"
+            ],
+            "description": "Only queries with this outcome"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Queries to return (default 50, max 1000)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"matched\": 0,\n  \"queries\": [],\n  \"note\": \"Unbound is not recording queries: \\\"Reporting > Settings > Unbound DNS reporting\\\" is off.\"\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "test_dns_blocklist",
+      "description": "Would Unbound block this domain, and because of which list or policy?",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "Domain to test"
+          },
+          "source": {
+            "type": "string",
+            "description": "Test as this client address, for policies that apply to some networks only"
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "25.7.8"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: test_dns_blocklist was not run: domain is required. It takes: domain, source."
+        },
+        "readOnly": {
+          "error": "MCP error -32602: MCP error -32602: test_dns_blocklist was not run: domain is required. It takes: domain, source."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: test_dns_blocklist was not run: domain is required. It takes: domain, source."
+        }
+      }
+    },
+    {
+      "name": "get_dns_stats",
+      "description": "Unbound totals: queries, share blocked, busiest and most blocked domains. Needs Unbound DNS reporting to be on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "number",
+            "description": "Domains per list (default 10, max 100)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"since\": null,\n  \"total\": 0,\n  \"blocked\": {\n    \"queries\": 0,\n    \"percent\": 0\n  },\n  \"resolved\": {\n    \"queries\": 0,\n    \"percent\": 0\n  },\n  \"local\": {\n    \"queries\": 0,\n    \"percent\": 0\n  },\n  \"blocklistSize\": 0,\n  \"topDomains\": [],\n  \"topBlocked\": [],\n  \"note\": \"Unbound is not recording queries: \\\"Reporting > Settings > Unbound DNS reporting\\\" is off.\"\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reverse_lookup",
+      "description": "Names of IP addresses, as the firewall resolves them. null: no name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IP addresses"
+          }
+        },
+        "required": [
+          "addresses"
+        ]
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: reverse_lookup was not run: addresses is required. It takes: addresses."
+        },
+        "readOnly": {
+          "error": "MCP error -32602: MCP error -32602: reverse_lookup was not run: addresses is required. It takes: addresses."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: reverse_lookup was not run: addresses is required. It takes: addresses."
+        }
+      }
+    },
+    {
       "name": "list_dnsbl_policies",
       "description": "Unbound DNS blocklist policies with their allowlist, blocklist and source networks",
       "inputSchema": {
@@ -358,13 +518,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "Available DNSBL lists (0):\n\n"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: Failed to list available DNSBL lists: OPNsense did not return the lists it offers"
         }
       }
     },

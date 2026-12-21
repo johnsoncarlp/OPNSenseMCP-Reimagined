@@ -61,6 +61,49 @@
       }
     },
     {
+      "name": "list_discovered_hosts",
+      "description": "Hosts seen on the network with MAC, address (IPv4 and IPv6), interface, manufacturer and, from OPNsense 26.1 on, when first and last seen. Also finds hosts without a DHCP lease.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Text in any column: address, MAC, manufacturer"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Only this interface, by name, e.g. LAN"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Hosts to return, last seen first (default 100, max 5000)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "25.7.11"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"total\": 0,\n  \"hosts\": [],\n  \"note\": \"Nothing found. If this is empty without filters too, automatic discovery may be off (Interfaces > Neighbors > Automatic Discovery).\"\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "get_devices_by_interface",
       "description": "Group DHCP-leased devices by network interface",
       "inputSchema": {
@@ -184,7 +227,7 @@
         "properties": {
           "interface": {
             "type": "string",
-            "description": "Interface name (e.g., \"igc3_vlan6\", \"lan\")"
+            "description": "Device (igc3), description (LAN) or identifier (opt1)"
           }
         },
         "required": [

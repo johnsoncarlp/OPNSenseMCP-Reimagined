@@ -1,0 +1,63 @@
+{
+  "tools": [
+    {
+      "name": "read_log",
+      "description": "Read one of OPNsense's log files, newest line first (System > Log Files in the GUI). For passed and blocked packets use get_firewall_log.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "log": {
+            "type": "string",
+            "description": "system (general), audit (logins and configuration changes), configd (backend), lighttpd (web GUI), boot, gateways, routing, resolver (Unbound), dnsmasq, kea, dhcpd, dhcrelay, ntpd, firewall, wireguard, openvpn, ipsec, ppp, portalauth, suricata, monit, pkg (updates), hostwatch (25.7 and later); or module/name for a plugin's log"
+          },
+          "search": {
+            "type": "string",
+            "description": "Only lines with all these words, in any order, case-insensitive"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Emergency",
+              "Alert",
+              "Critical",
+              "Error",
+              "Warning",
+              "Notice",
+              "Informational",
+              "Debug"
+            ],
+            "description": "This severity and more severe ones, e.g. Warning"
+          },
+          "hours": {
+            "type": "number",
+            "description": "Only the last this many hours"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Lines to return (default 100, max 1000)"
+          }
+        },
+        "required": [
+          "log"
+        ]
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "20.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: read_log was not run: log is required. It takes: log, search, severity, hours, limit."
+        },
+        "readOnly": {
+          "error": "MCP error -32602: MCP error -32602: read_log was not run: log is required. It takes: log, search, severity, hours, limit."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: read_log was not run: log is required. It takes: log, search, severity, hours, limit."
+        }
+      }
+    }
+  ],
+  "resources": []
+}

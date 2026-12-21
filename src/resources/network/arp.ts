@@ -9,7 +9,8 @@ import { logger } from '../../utils/logger.js';
 export interface ArpEntry {
   ip: string;                // IP address
   mac: string;               // MAC address  
-  interface: string;         // Network interface
+  interface: string;         // Network device, such as igc3 or vlan0.55
+  interfaceName?: string;    // Its description, such as LAN
   expires?: number;          // Expiration time (seconds)
   permanent?: boolean;       // Is entry permanent
   hostname?: string;         // Resolved hostname
@@ -95,6 +96,7 @@ export class ArpTableResource {
       ip: raw.ip || raw.address || raw.ipaddr || '',
       mac: raw.mac || raw.hwaddr || raw.ethernet || '',
       interface: raw.intf || raw.interface || raw.if || '',
+      interfaceName: raw.intf_description || undefined,
       expires: raw.expires || raw.expire || raw.timeout,
       permanent: raw.permanent || raw.perm || raw.static || false,
       hostname: raw.hostname || raw.host || '',
@@ -135,11 +137,28 @@ export class ArpTableResource {
   }
 
   /**
-   * Find ARP entries by interface
+   * Find ARP entries by interface: device (igc3), description (LAN) or
+   * identifier (opt1), in any case. A name no interface has is an error, not
+   * "no entries".
    */
   async findByInterface(interfaceName: string): Promise<ArpEntry[]> {
+    const wanted = interfaceName.trim().toLowerCase();
+    const is = (name: unknown) => String(name ?? '').toLowerCase() === wanted;
     const entries = await this.list();
-    return entries.filter(entry => entry.interface === interfaceName);
+    const found = entries.filter(entry => is(entry.interface) || is(entry.interfaceName));
+    if (found.length) return found;
+
+    const devices: Record<string, string> = await this.client.getEitherSpelling(
+      '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames');
+    if (Object.entries(devices ?? {}).some(([device, name]) => is(device) || is(name))) return [];
+    // Identifiers are only in the interface overview, which needs a privilege of its own.
+    let identifiersKnown = true;
+    const overview: any = await this.client.get('/interfaces/overview/interfacesInfo').catch(() => { identifiersKnown = false; });
+    const device = (overview?.rows ?? []).find((r: any) => is(r.identifier))?.device;
+    if (device) return entries.filter(entry => entry.interface === device);
+    const known = Object.entries(devices ?? {}).map(([d, name]) => `${d} (${name})`).join(', ');
+    throw new Error(`There is no interface "${interfaceName}". Known: ${known}` +
+      (identifiersKnown ? '' : '. Identifiers such as opt1 cannot be looked up without the privilege "Status: Interfaces"'));
   }
 
   /**

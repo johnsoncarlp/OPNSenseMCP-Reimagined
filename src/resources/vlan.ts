@@ -125,15 +125,10 @@ export class VlanResource {
    * Get available interfaces for VLAN creation
    */
   async getAvailableInterfaces(): Promise<any> {
-    const settings = await this.client.getVlanSettings();
-    // Extract interface options from the first VLAN's 'if' field
-    if (settings?.vlan?.vlan) {
-      const firstVlan = Object.values(settings.vlan.vlan)[0] as any;
-      if (firstVlan?.if) {
-        return firstVlan.if;
-      }
-    }
-    return {};
+    // The choices for a new VLAN's parent: there without any VLAN too.
+    const choices = (await this.client.get('/interfaces/vlan_settings/getItem'))?.vlan?.if;
+    if (!choices || typeof choices !== 'object') throw new Error('OPNsense did not return its interfaces');
+    return Object.fromEntries(Object.entries<any>(choices).map(([device, o]) => [device, { value: o?.value ?? device }]));
   }
 }
 

@@ -8,13 +8,14 @@
 // that outranks the per-rule sequence number:
 //   000001-010000  automatic/system rules
 //   200000         floating: no interface, or several interfaces/groups
-//   300000         exactly one interface group
+//   300000-399999  exactly one interface group (300000 + the group's own sequence)
 //   400000         exactly one interface
+//   600000         its interfaces no longer exist; not loaded into pf (26.7)
 // So a block on a group (300000) beats a pass on a member interface
 // (400000) whatever their sequence numbers.
 import { OPNSenseAPIClient } from '../../api/client.js';
 
-export type RuleTier = 'automatic' | 'floating' | 'group' | 'interface' | 'other';
+export type RuleTier = 'automatic' | 'floating' | 'group' | 'interface' | 'not applied' | 'other';
 
 export interface OrderedRule {
   position: number;
@@ -40,8 +41,9 @@ export function tierOf(sortOrder: string): RuleTier {
   if (!Number.isFinite(group) || group < 1) return 'other';
   if (group <= 10000) return 'automatic';
   if (group === 200000) return 'floating';
-  if (group === 300000) return 'group';
+  if (group >= 300000 && group < 400000) return 'group';
   if (group === 400000) return 'interface';
+  if (group === 600000) return 'not applied';
   return 'other';
 }
 

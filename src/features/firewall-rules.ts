@@ -62,11 +62,12 @@ export default defineFeature({
     },
     {
       name: 'get_firewall_rule',
-      description: 'Get firewall rule details',
+      description: 'Get one firewall rule: the values that are set. raw also lists every value each field could have (about 1,000 lines).',
       inputSchema: {
         type: 'object',
         properties: {
-          uuid: { type: 'string', description: 'Firewall rule UUID' }
+          uuid: { type: 'string', description: 'Firewall rule UUID' },
+          raw: { type: 'boolean', description: "OPNsense's whole model, for debugging" }
         },
         required: ['uuid']
       },
@@ -89,7 +90,7 @@ export default defineFeature({
         return {
           content: [{
             type: 'text',
-            text: JSON.stringify(rule, null, 2)
+            text: JSON.stringify(args.raw ? rule : FirewallRuleResource.selected(rule), null, 2)
           }]
         };
       },

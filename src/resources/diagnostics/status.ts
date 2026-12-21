@@ -122,6 +122,17 @@ export class StatusResource {
     return res.response;
   }
 
+  /** Try a TCP connection from the firewall (nc -z, 10 second timeout). OPNsense 23.1.7+. */
+  async portProbe(host: string, port: number, opts: { ipproto?: 'inet' | 'inet6'; sourceAddress?: string } = {}): Promise<Record<string, unknown>> {
+    const settings: Record<string, string> = { hostname: host, port: String(port), ipproto: opts.ipproto || 'inet', showtext: '0' };
+    if (opts.sourceAddress) settings.source_address = opts.sourceAddress;
+    const res: any = await this.client.post('/diagnostics/portprobe/set', { portprobe: { settings } });
+    if (res?.result !== 'ok') throw new Error(`OPNsense refused the port probe: ${JSON.stringify(res?.validations ?? res)}`);
+    const message = String(res.response?.message ?? '');
+    if (!message) throw new Error('OPNsense gave no result, so the port was not tested.');
+    return { host, port, open: /succeeded!/.test(message), message };
+  }
+
   /**
    * Drop the firewall states that match `filter` (an address or network) or
    * were created by one rule (pf rule id, as get_firewall_log reports it).

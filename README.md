@@ -63,7 +63,7 @@ license requires.
 - Rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface) and hit counters, and a list of enabled rules nothing has matched
 - Firewall aliases (create, update, add/remove single entries), what each holds right now, and which aliases contain an address
 - Interface groups and their members
-- Firewall log with filters, live pf states, and clearing states for one host or rule
+- Firewall log with filters, live pf states (exact filters, counts per gateway or host), and clearing states for one host or rule
 
 ### 🌐 NAT
 - Outbound NAT rules, port forwards and the NAT mode (automatic/hybrid/manual/disabled); 1:1 NAT and NPTv6 rules are listed
@@ -84,11 +84,15 @@ license requires.
 - ZFS boot-environment snapshots before risky changes
 
 ### 🩺 Status and diagnostics
-- Ping, traceroute and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
-- WireGuard instances, peers and handshakes (private keys never returned)
+- System status and alerts, CPU, memory and traffic history, busiest processes, and every service with its state
+- OPNsense's log files, with filters on words, severity and age
+- Error and drop counters and live bandwidth per interface, and the hosts using the most of it
+- Ping, traceroute, a TCP port test and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
+- WireGuard instances, peers and handshakes (private keys never returned); OpenVPN and IPsec sessions
 
 ### 🔍 Network
 - ARP table inspection with vendor identification
+- Hosts seen on the network, with or without a DHCP lease (OPNsense 25.7.11+)
 - Interface overview and per-interface settings (block private/bogon networks, enable, MTU; OPNsense 26.7+)
 - VLAN management
 
@@ -104,7 +108,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 
 ### 📊 Additional Capabilities
 - Kea DHCP leases, subnets and static reservations
-- DNS blocklist configuration, including the DNSBL allowlist
+- DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test
 - HAProxy load balancer (plugin) and ACME certificates (plugin)
 - Monit services, tests and alerts
 - Configuration backups, plus the firewall's own config history and revert
@@ -130,9 +134,11 @@ Every tool on every supported release:
 | | 25.1 | 25.7 | 26.1 ² | 26.7 |
 |---|---|---|---|---|
 | **Server** | ✅ | ✅ | ✅ | ✅ |
+| **System health and services** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall rules** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall aliases** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall log and states** | ✅ | ✅ | ✅ | ✅ |
+| **Log files** | ✅ | ✅ | ✅ | ✅ |
 | **NAT**, other tools | ✅ | ✅ | ✅ | ✅ |
 | NAT: `nat_list_outbound`, `nat_list_port_forwards` | ✅ ¹ | ✅ ¹ | ✅ | ✅ |
 | NAT: `nat_get_mode`, `nat_analyze_config` | ✅ ¹ | ✅ ¹ | ✅ ¹ < 26.1.11 | ✅ |
@@ -142,13 +148,15 @@ Every tool on every supported release:
 | **Interfaces and interface groups**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Interfaces and interface groups: `interface_get_config`, `interface_update_config` | — | — | — | ✅ |
 | **VLANs** | ✅ | ✅ | ✅ | ✅ |
-| **Devices (ARP and DHCP)** | ✅ | ✅ | ✅ | ✅ |
+| **Devices (ARP and DHCP)**, other tools | ✅ | ✅ | ✅ | ✅ |
+| Devices (ARP and DHCP): `list_discovered_hosts` | — | 25.7.11+ | ✅ | ✅ |
 | **DHCP (Kea)** | ✅ | ✅ | ✅ | ✅ |
 | **DNS blocklist**, other tools | ✅ | ✅ | ✅ | ✅ |
-| DNS blocklist: `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
+| DNS blocklist: `test_dns_blocklist`, `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
 | **Gateways and routing**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Gateways and routing: `list_gateway_groups`, `create_gateway_group`, `update_gateway_group`, `delete_gateway_group` | — | — | — | ✅ |
 | **Status and diagnostics** | ✅ | ✅ | ✅ | ✅ |
+| **VPN sessions** | ✅ | ✅ | ✅ | ✅ |
 | **Packet capture** | ✅ | ✅ | ✅ | ✅ |
 | **Firmware and snapshots** | ✅ | ✅ | ✅ | ✅ |
 | **Backups** | ✅ | ✅ | ✅ | ✅ |
@@ -173,7 +181,7 @@ Business Edition 25.4, 25.10, 26.4, 26.10 behave like the community release each
 ## Installation
 
 ### Prerequisites
-- Node.js 20+ to run the server (Bun 1.1.39+ to develop on it)
+- Node.js 22 or 24 to run the server (Bun 1.1.39+ to develop on it)
 - OPNsense 25.1 or newer, or Business Edition 25.4 or newer (see [Supported OPNsense releases](#supported-opnsense-releases)). Tools a release cannot serve are hidden
 - API credentials for OPNsense
 - SSH access (optional: the `ssh_*` tools, and NAT changes before 26.1 / the NAT mode before 26.1.11)
@@ -336,15 +344,18 @@ automatically. Main groups:
   `nat_get_mode`, `nat_set_mode`, `nat_create_outbound_rule`, `nat_create_port_forward`
 - **Interfaces and VLANs:** `interface_list_overview`, `interface_get_config`, `interface_update_config`,
   `list_vlans`, `create_vlan`
-- **Devices and DHCP:** `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
+- **Devices and DHCP:** `list_discovered_hosts`, `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
   `create_kea_reservation`
 - **Gateways and routing:** `list_gateways`, `update_gateway`, `list_gateway_groups`, `list_routes`,
   `reload_interface`
 - **Firmware:** `get_firmware_status`, `check_firmware_updates`, `update_firmware`,
   `get_firmware_update_progress`, `create_snapshot`
-- **Status and diagnostics:** `get_gateway_status`, `ping_host`,
-  `traceroute_host`, `capture_packets`, `start_packet_capture`, `get_wireguard_status`
-- **DNS blocklist:** `block_domain`, `unblock_domain`, `list_dns_blocklist`
+- **System and logs:** `get_system_status`, `get_system_health`, `get_top_processes`, `list_services`, `read_log`
+- **Status and diagnostics:** `get_gateway_status`, `get_interface_statistics`, `get_interface_traffic`,
+  `get_top_talkers`, `ping_host`, `traceroute_host`, `port_probe`, `capture_packets`, `start_packet_capture`
+- **VPN:** `get_wireguard_status`, `list_openvpn_sessions`, `list_ipsec_sessions`
+- **DNS:** `search_dns_queries`, `get_dns_stats`, `test_dns_blocklist`, `reverse_lookup`, `block_domain`,
+  `unblock_domain`, `list_dns_blocklist`
 - **Backups:** `create_backup`, `list_backups`, `restore_backup`
 - **Shell (needs SSH):** `ssh_execute`, `ssh_show_routing`, `ssh_show_pf_rules`, `ssh_system_status`
 
@@ -354,6 +365,7 @@ automatically. Main groups:
 - [CONFIGURATION.md](CONFIGURATION.md): every setting
 - [docs/PERMISSIONS.md](docs/PERMISSIONS.md): the OPNsense privileges each feature needs, and a script that creates the API user
 - [docs/features/safety-modes.md](docs/features/safety-modes.md): how read-only and dry-run are enforced
+- [ROADMAP.md](ROADMAP.md): what the coming releases are for
 - [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Testing
@@ -490,7 +502,7 @@ OPNSenseMCP-Reimagined/
 │   └── docs/                 # generates docs/TOOLS.md, the support matrix above and the tables in docs/PERMISSIONS.md
 ├── docs/                     # TOOLS.md (generated), PERMISSIONS.md, features/safety-modes.md
 ├── Dockerfile, docker-compose.sse.yml   # HTTP transport in a container
-└── CONFIGURATION.md, CHANGELOG.md, CONTRIBUTING.md
+└── CONFIGURATION.md, CHANGELOG.md, CONTRIBUTING.md, ROADMAP.md
 ```
 
 ## Troubleshooting

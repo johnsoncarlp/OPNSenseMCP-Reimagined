@@ -30,7 +30,8 @@ A pull request does one thing and resolves one issue.
 - A refactor the change depends on gets its own issue and PR, merged first.
 - Keep it small. If a PR grows past what one review can follow, split the
   issue.
-- Exception: Dependabot PRs need no issue.
+- Exceptions: Dependabot PRs need no issue, and the maintainer may build a
+  feature release as one PR, with a `Fixes #N` line for each issue.
 
 ### Commits and pull request titles
 
@@ -64,6 +65,8 @@ New package releases are a common way in for supply-chain attacks, and most bad 
 - Every user-visible change adds an entry under `## [Unreleased]` in
   `CHANGELOG.md`, in the PR that makes the change.
 - Issues planned for a release are put in its milestone.
+- Every release PR updates [ROADMAP.md](ROADMAP.md): move the release to
+  "Released" and check that the coming ones still match the milestones.
 
 ## Adding a tool
 

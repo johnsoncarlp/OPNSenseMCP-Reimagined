@@ -23,6 +23,8 @@ interface OPNsenseDnsblEntry {
   enabled: '0' | '1';
   type: Record<string, OPNsenseTypeEntry>;
   lists: Record<string, OPNsenseSelectableList>;
+  blocklists?: Record<string, OPNsenseSelectableList>;
+  whitelists?: Record<string, OPNsenseSelectableList>;
   allowlists: Record<string, OPNsenseSelectableList>;
   wildcards: Record<string, OPNsenseSelectableList>;
   address: string;
@@ -62,6 +64,8 @@ export interface DnsblSubscription {
   enabled: boolean;
   selectedLists: string[];
   customLists: string[];
+  /** Domains blocked by name in this entry. */
+  blockedDomains: string[];
   allowlists: string[];
   wildcards: string[];
   address: string;
@@ -83,6 +87,11 @@ export interface DnsBlocklistResult {
  */
 export class DnsBlocklistResource {
   constructor(private client: OPNSenseAPIClient) {}
+
+  /** List key -> display name. */
+  private static listNames(type: Record<string, OPNsenseTypeEntry> | undefined): Record<string, string> {
+    return Object.fromEntries(Object.entries(type ?? {}).map(([key, info]) => [key, info.value || key]));
+  }
 
   /**
    * Extract selected keys from an OPNsense type map (entries where selected === 1).
@@ -127,6 +136,7 @@ export class DnsBlocklistResource {
    * List all DNS blocklist entries (both DNSBL subscriptions and manual blocks)
    */
   async list(): Promise<DnsBlocklistResult> {
+    const values = (o?: Record<string, OPNsenseSelectableList>) => o ? DnsBlocklistResource.extractListValues(o) : [];
     try {
       const response = await this.client.getUnboundSettings();
 
@@ -137,31 +147,32 @@ export class DnsBlocklistResource {
       const dnsblBlocklist = response?.unbound?.dnsbl?.blocklist as
         Record<string, OPNsenseDnsblEntry> | undefined;
 
-      if (dnsblBlocklist && typeof dnsblBlocklist === 'object') {
-        for (const [uuid, entry] of Object.entries(dnsblBlocklist)) {
-          if (!entry || typeof entry !== 'object') continue;
+      // Before 25.7.8 there is one blocklist, without a UUID: the settings themselves.
+      const single = response?.unbound?.dnsbl as OPNsenseDnsblEntry | undefined;
+      const entries: Record<string, OPNsenseDnsblEntry> = dnsblBlocklist && typeof dnsblBlocklist === 'object' ? dnsblBlocklist
+        : single?.type && (single.enabled === '1' || DnsBlocklistResource.extractSelectedKeys(single.type).length || values(single.blocklists).length) ? { '': single } : {};
+      for (const [uuid, entry] of Object.entries(entries)) {
+        if (!entry || typeof entry !== 'object') continue;
 
-          subscriptions.push({
-            uuid,
-            enabled: entry.enabled === '1',
-            selectedLists: entry.type
-              ? DnsBlocklistResource.extractSelectedNames(entry.type)
-              : [],
-            customLists: entry.lists
-              ? DnsBlocklistResource.extractListValues(entry.lists)
-              : [],
-            allowlists: entry.allowlists
-              ? DnsBlocklistResource.extractListValues(entry.allowlists)
-              : [],
-            wildcards: entry.wildcards
-              ? DnsBlocklistResource.extractListValues(entry.wildcards)
-              : [],
-            address: entry.address || '',
-            nxdomain: entry.nxdomain === '1',
-            cacheTtl: entry.cache_ttl || '',
-            description: entry.description || '',
-          });
-        }
+        subscriptions.push({
+          uuid,
+          enabled: entry.enabled === '1',
+          selectedLists: entry.type
+            ? DnsBlocklistResource.extractSelectedNames(entry.type)
+            : [],
+          customLists: entry.lists
+            ? DnsBlocklistResource.extractListValues(entry.lists)
+            : [],
+          blockedDomains: values(entry.blocklists),
+          allowlists: values(entry.allowlists ?? entry.whitelists),
+          wildcards: entry.wildcards
+            ? DnsBlocklistResource.extractListValues(entry.wildcards)
+            : [],
+          address: entry.address || '',
+          nxdomain: entry.nxdomain === '1',
+          cacheTtl: entry.cache_ttl || '',
+          description: entry.description || '',
+        });
       }
 
       // Parse manual host override blocks (pointing to 0.0.0.0)
@@ -357,24 +368,15 @@ export class DnsBlocklistResource {
    * Returns a map of list key to display name (e.g. { atf: "Abuse.ch - ThreatFox IOC database", ... })
    */
   async getAvailableDnsblLists(): Promise<Record<string, string>> {
-    const response = await this.client.getUnboundSettings();
-    const dnsblBlocklist = response?.unbound?.dnsbl?.blocklist as
-      Record<string, OPNsenseDnsblEntry> | undefined;
+    const dnsbl = (await this.client.getUnboundSettings())?.unbound?.dnsbl;
+    // Before 25.7.8 the choices are in the settings. Since then every blocklist
+    // has them, and so has the empty form for a new one: there may be none yet.
+    const type = dnsbl?.type
+      ?? (Object.values(dnsbl?.blocklist ?? {})[0] as OPNsenseDnsblEntry | undefined)?.type
+      ?? ((await this.client.get('/unbound/settings/getDnsbl')) as OPNsenseDnsblGetResponse | undefined)?.blocklist?.type;
+    if (!type || typeof type !== 'object') throw new Error('OPNsense did not return the lists it offers');
 
-    if (!dnsblBlocklist || typeof dnsblBlocklist !== 'object') {
-      return {};
-    }
-
-    const firstEntry = Object.values(dnsblBlocklist)[0];
-    if (!firstEntry?.type || typeof firstEntry.type !== 'object') {
-      return {};
-    }
-
-    const available: Record<string, string> = {};
-    for (const [key, info] of Object.entries(firstEntry.type)) {
-      available[key] = info.value || key;
-    }
-    return available;
+    return DnsBlocklistResource.listNames(type);
   }
 
   /**
@@ -449,7 +451,7 @@ export class DnsBlocklistResource {
       throw new Error(`DNSBL entry ${targetUuid} not found`);
     }
 
-    const available = await this.getAvailableDnsblLists();
+    const available = DnsBlocklistResource.listNames(current.blocklist.type);
     const currentTypes = DnsBlocklistResource.extractSelectedKeys(current.blocklist.type);
 
     if (!currentTypes.includes(listKey)) {
@@ -493,7 +495,7 @@ export class DnsBlocklistResource {
       throw new Error(`DNSBL entry ${targetUuid} not found`);
     }
 
-    const available = await this.getAvailableDnsblLists();
+    const available = DnsBlocklistResource.listNames(current.blocklist.type);
     const update: Record<string, unknown> = {};
 
     if (options.listKeys !== undefined) {

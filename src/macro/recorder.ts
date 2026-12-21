@@ -299,7 +299,7 @@ export class MacroRecorder implements IMacroRecorder {
     const resolve = (expression: string): unknown => {
       if (expression.startsWith('$')) {
         try {
-          const results = JSONPath({ path: expression, json: context });
+          const results = JSONPath({ path: expression, json: context }) as unknown[];
           return results.length > 0 ? results[0] : NOT_FOUND;
         } catch (error) {
           logger.warn(`Invalid JSONPath expression: ${expression}`, error);
