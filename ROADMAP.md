@@ -6,15 +6,11 @@ A minor release (`1.N.0`) brings new tools around one theme. A patch release (`1
 
 ## Coming releases
 
-### 1.3.0: Troubleshooting
-
-Read-only tools that show what is wrong right now: log files, interface errors and live traffic, system health, services, DNS queries, discovered hosts, VPN sessions and a port test. Firewall states and rules come back in a much shorter form. Drops Node.js 20. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/2)
-
 ### 1.4.0: Safer firewall changes
 
 First roles, which set per area what a server may do ([#155](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/155)), and separate API keys for reading and changing ([#185](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/185)). Then the tools that change things: moving and ordering rules, floating rules, temporary blocks, service control, and a diff between two configurations. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/4)
 
-Released together with 1.3.0, as a separate version: stay on 1.3.0 if you only want the troubleshooting tools.
+A separate version from 1.3.0: stay on 1.3.0 if you only want the troubleshooting tools.
 
 ### 1.5.0: Updates and health
 
@@ -40,6 +36,7 @@ Missing something, or want one of these sooner? [Open an issue](https://github.c
 
 ## Released
 
+- **1.3**: troubleshooting: read-only tools that show what is wrong right now, such as log files, interface errors and live traffic, system health, services, DNS queries, discovered hosts, VPN sessions and a port test. Drops Node.js 20
 - **1.2**: tools rebuilt as separate feature modules, a script that creates an API user with only the privileges it needs, and arguments checked before a tool runs
 - **1.1**: fixes from the first code review
 - **1.0**: first release of this project
