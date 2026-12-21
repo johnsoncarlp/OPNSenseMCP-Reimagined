@@ -16,6 +16,9 @@ import os from 'os';
 import path from 'path';
 import { OPNSenseAPIClient } from '../../api/client.js';
 
+/** Config tags whose values are secrets: password hashes, keys, shared secrets. */
+const SECRET_TAG = /pass|pw$|secret|key|token|priv|prv|psk|seed|otp|community|hash|bcrypt/i;
+
 export interface FirewallConfigRevision {
   id: string;            // config-1796493216.16.xml, the id revert_backup takes
   time: string;          // ISO timestamp
@@ -57,6 +60,37 @@ export class BackupManager {
       username: i.username ?? '',
       size: Number(i.filesize ?? 0),
     }));
+  }
+
+  /**
+   * What changed between two config history revisions (#33), as `diff -u`
+   * lines, oldest first. The newest revision is the configuration in use.
+   * Without `from`, the revision before `to`; without `to`, the newest. Values
+   * of secret fields are blanked, and at most `limit` lines are returned.
+   */
+  async diffRevisions(opts: { from?: string; to?: string; limit?: number } = {}): Promise<{ from: FirewallConfigRevision; to: FirewallConfigRevision; changed: number; lines: string[]; truncated: boolean; redacted: number }> {
+    const revisions = await this.listRevisions();
+    if (revisions.length < 2) throw new Error('The config history has fewer than two revisions: there is nothing to compare');
+    const find = (id: string) => {
+      const r = revisions.find(x => x.id === id || x.id === `config-${id}.xml`);
+      if (!r) throw new Error(`No revision "${id}". The newest: ${revisions.slice(0, 5).map(x => `${x.id} (${x.time}: ${x.description})`).join(', ')}`);
+      return r;
+    };
+    const to = opts.to ? find(opts.to) : revisions[0];
+    const from = opts.from ? find(opts.from) : revisions[revisions.indexOf(to) + 1];
+    if (!from) throw new Error(`${to.id} is the oldest revision: give from`);
+    const [older, newer] = Number(from.id.replace(/\D+/g, '')) <= Number(to.id.replace(/\D+/g, '')) ? [from, to] : [to, from];
+    // OPNsense: diff -u <backup2> <backup1>, HTML-escaped
+    const res = await this.client.get<any>(`/core/backup/diff/this/${encodeURIComponent(newer.id)}/${encodeURIComponent(older.id)}`);
+    const unescape = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
+    let redacted = 0;
+    const lines = (Array.isArray(res?.items) ? res.items : []).map((l: string) => {
+      const line = unescape(String(l));
+      return line.replace(/<([A-Za-z0-9_-]+)>([^<]+)<\/\1>/g, (all, tag: string) => SECRET_TAG.test(tag) ? (redacted++, `<${tag}>[REDACTED]</${tag}>`) : all);
+    });
+    const limit = Math.max(1, Math.trunc(opts.limit ?? 400));
+    const changed = lines.filter((l: string) => /^[-+](?![-+]{2} )/.test(l)).length;
+    return { from: older, to: newer, changed, lines: lines.slice(0, limit), truncated: lines.length > limit, redacted };
   }
 
   /** Copies saved on this machine by createBackup(), newest first. */

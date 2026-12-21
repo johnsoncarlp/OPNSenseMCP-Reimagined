@@ -76,3 +76,38 @@ describe('BackupManager', () => {
       .toBe(true);
   });
 });
+
+describe('diffRevisions (#33)', () => {
+  const OLD = 'config-1796400000.01.xml', NEW = 'config-1796493216.16.xml';
+  const diffClient = () => ({
+    get: jest.fn(async (p: string) => {
+      if (p === '/core/backup/backups/this') return HISTORY;
+      if (p === `/core/backup/diff/this/${NEW}/${OLD}`) return { items: [
+        `--- /conf/backup/${OLD}`, `+++ /conf/backup/${NEW}`, '@@ -1,4 +1,4 @@',
+        '-      &lt;descr&gt;old &amp;amp; plain&lt;/descr&gt;', '+      &lt;descr&gt;new&lt;/descr&gt;',
+        '-      &lt;password&gt;$2y$10$abc&lt;/password&gt;', '+      &lt;privkey&gt;secretkey=&lt;/privkey&gt;', '       &lt;content&gt;192.0.2.1&lt;/content&gt;',
+      ] };
+      throw new Error('unexpected ' + p);
+    }),
+  });
+
+  it('shows the last change by default, unescaped, with secrets blanked', async () => {
+    const d = await new BackupManager(diffClient() as any, dir).diffRevisions();
+    expect([d.from.id, d.to.id]).toEqual([OLD, NEW]);
+    expect(d.lines).toContain('-      <descr>old &amp; plain</descr>');
+    expect(d.lines).toContain('-      <password>[REDACTED]</password>');
+    expect(d.lines).toContain('+      <privkey>[REDACTED]</privkey>');
+    expect(d.lines).toContain('       <content>192.0.2.1</content>');
+    expect(JSON.stringify(d)).not.toMatch(/abc|secretkey/);
+    expect([d.changed, d.redacted, d.truncated]).toEqual([4, 2, false]);
+  });
+
+  it('takes the revisions in either order, and by time only', async () => {
+    const d = await new BackupManager(diffClient() as any, dir).diffRevisions({ from: NEW, to: '1796400000.01', limit: 2 });
+    expect([d.from.id, d.to.id, d.lines.length, d.truncated]).toEqual([OLD, NEW, 2, true]);
+  });
+
+  it('names the revisions there are when one is unknown', async () => {
+    await expect(new BackupManager(diffClient() as any, dir).diffRevisions({ from: 'config-1.xml' })).rejects.toThrow(/No revision "config-1.xml".*config-1796493216/);
+  });
+});

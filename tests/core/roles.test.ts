@@ -47,7 +47,7 @@ describe('tool levels', () => {
 
   it('has every tool that can get around the other levels as admin', () => {
     expect(TOOLS.filter(t => t.level === 'admin').map(t => t.definition.name)).toEqual([
-      'configure', 'update_firmware', 'create_backup', 'restore_backup', 'ssh_execute', 'ssh_backup_config', 'ssh_restore_config', 'ssh_batch_execute',
+      'configure', 'update_firmware', 'create_backup', 'diff_backups', 'restore_backup', 'ssh_execute', 'ssh_backup_config', 'ssh_restore_config', 'ssh_batch_execute',
     ]);
   });
 

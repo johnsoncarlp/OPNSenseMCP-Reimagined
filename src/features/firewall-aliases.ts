@@ -174,6 +174,53 @@ export default defineFeature({
       },
     },
     {
+      name: 'alias_table_add',
+      description: 'Block or allow an address right now: add it to the live table of an external alias, which rules refer to. Not saved: it lasts until the alias is loaded again (reboot, filter reload or a change to the alias). Host and network aliases are refused; use update_firewall_alias for those.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          alias: { type: 'string', description: 'Name of an alias of type external' },
+          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24' },
+        },
+        required: ['alias', 'address'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '19.7' },  // firewall/alias_util
+      json: async ({ res, args }) => res.aliases.changeTable(required(args, 'alias'), 'add', required(args, 'address')),
+    },
+    {
+      name: 'alias_table_remove',
+      description: 'Take an address out of the live table of an external alias, for example to end a block made with alias_table_add. Not saved.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          alias: { type: 'string', description: 'Name of an alias of type external' },
+          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24' },
+        },
+        required: ['alias', 'address'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '19.7' },  // firewall/alias_util
+      json: async ({ res, args }) => res.aliases.changeTable(required(args, 'alias'), 'delete', required(args, 'address')),
+    },
+    {
+      name: 'alias_table_flush',
+      description: 'Empty the live table of an external alias: every address added with alias_table_add is gone. Not saved.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          alias: { type: 'string', description: 'Name of an alias of type external' },
+        },
+        required: ['alias'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '19.7' },  // firewall/alias_util
+      json: async ({ res, args }) => res.aliases.changeTable(required(args, 'alias'), 'flush'),
+    },
+    {
       name: 'get_alias_contents',
       description: "What an alias holds in the firewall right now: host names resolved to addresses, MAC aliases to every address seen, URL tables to their entries",
       inputSchema: {

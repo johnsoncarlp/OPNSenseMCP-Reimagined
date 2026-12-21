@@ -14,6 +14,8 @@ Troubleshooting: read-only tools that show what is wrong right now.
 **Before you update:** Node.js 20 is no longer supported, and a limited API user needs more privileges for the new tools. [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature; without them everything else keeps working.
 
 ### Added
+- Firewall aliases: `alias_table_add`, `alias_table_remove` and `alias_table_flush` block or allow an address right now through an external alias, without changing the configuration (#40).
+- Backups: `diff_backups` shows what changed between two configuration revisions; the last change by default. Secret values are blanked (#33).
 
 - Roles (#155): `OPNSENSE_ROLE` limits which tools clients may use, per area
   and level (`read`, `operate`, `change`, `admin`). Built in: `viewer`,

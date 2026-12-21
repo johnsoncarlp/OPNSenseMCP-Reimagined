@@ -12,6 +12,8 @@ export default defineFeature({
   title: 'Backups',
   resources: ({ client }) => ({
     backups: process.env.BACKUP_ENABLED !== 'false' ? new BackupManager(client, process.env.BACKUP_PATH) : null,
+    // The firewall's own history needs no local copies.
+    history: new BackupManager(client, process.env.BACKUP_PATH),
   }),
   tools: [
     {
@@ -80,6 +82,22 @@ export default defineFeature({
           }]
         };
       },
+    },
+    {
+      name: 'diff_backups',
+      description: 'What changed in the firewall configuration between two config history revisions (list_backups), as a unified diff of config.xml. Without arguments: the last change. The newest revision is the configuration in use. Secret values are blanked.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', description: 'The older revision id (default: the one before to)' },
+          to: { type: 'string', description: 'The newer revision id (default: the newest, which is the configuration in use)' },
+          limit: { type: 'number', description: 'Most diff lines to return (default 400)' },
+        },
+      },
+      writes: 'none',
+      level: 'admin',
+      requires: { minVersion: '23.7.6' },  // core/backup/diff
+      json: async ({ res, args }) => res.history.diffRevisions({ from: args?.from as string | undefined, to: args?.to as string | undefined, limit: args?.limit as number | undefined }),
     },
     {
       name: 'restore_backup',
