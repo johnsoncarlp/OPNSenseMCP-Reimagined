@@ -8,6 +8,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OPNSenseAPIClient } from '../../src/api/client.js';
 import type { Feature } from '../../src/features/define.js';
 import { buildFeatureResources, registerFeatures } from '../../src/features/registry.js';
+import type { Access } from '../../src/roles.js';
 import type SSHExecutor from '../../src/resources/ssh/executor.js';
 
 /** 'GET /firewall/alias/get' -> the JSON body, or a function of the request body returning it. */
@@ -20,6 +21,8 @@ export interface HarnessOptions {
   dryRun?: boolean;
   readOnly?: boolean;
   ssh?: Partial<SSHExecutor>;
+  /** The active role; none when omitted. */
+  access?: Access;
   /**
    * The API paths the key's privileges cover, as OPNsense checks them: against
    * the URL exactly as sent. Anything else is a 403. Omitted: full access.
@@ -55,6 +58,7 @@ export function featureHarness(feature: Feature, opts: HarnessOptions = {}) {
   const resources = buildFeatureResources([feature], { client, ssh: (opts.ssh ?? null) as SSHExecutor | null, recorder: {} as any });
   const ctx: any = {
     client,
+    access: opts.access ?? null,
     ensureInitialized: async () => {},
     resourcesOf: (f: Feature) => resources.get(f),
     writeDone: (m: string) => client.isDryRun() ? `DRY RUN: nothing was sent to the firewall. Would have: ${m}` : `✅ ${m}`,

@@ -24,6 +24,7 @@ export default defineFeature({
         }
       },
       writes: 'local',
+      level: 'admin',
       requires: { minVersion: '23.7.6' },  // core/backup/backups, download, revert_backup
       handler: async ({ res, args }) => {
         if (!res.backups) {
@@ -91,6 +92,7 @@ export default defineFeature({
         required: ['backupId']
       },
       writes: 'firewall',
+      level: 'admin',
       requires: { minVersion: '23.7.6' },  // core/backup/backups, download, revert_backup
       handler: async ({ res, args }) => {
         if (!res.backups) {

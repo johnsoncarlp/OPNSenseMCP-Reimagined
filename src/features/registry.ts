@@ -5,7 +5,7 @@ import { ErrorCode, McpError, type CallToolResult, type Tool } from '@modelconte
 import type { GateTables } from '../utils/opnsense-version.js';
 import { checkArgs } from '../utils/validate-args.js';
 import type { ToolContext } from './context.js';
-import type { Feature, FeatureEnv, FeatureMcpResource, FeatureTool, ToolCall, ToolRequires, ToolWrites } from './define.js';
+import type { Feature, FeatureEnv, FeatureMcpResource, FeatureTool, ToolCall, ToolLevel, ToolRequires, ToolWrites } from './define.js';
 
 /** The resources of every feature that is on, for one connection. */
 export type FeatureResources = ReadonlyMap<Feature, unknown>;
@@ -20,7 +20,17 @@ export interface RegisteredTool {
   handler: (ctx: ToolContext, args: Record<string, unknown> | undefined) => Promise<CallToolResult>;
   feature: Feature;
   writes: ToolWrites;
+  level: ToolLevel;
   requires: ToolRequires;
+}
+
+/** The tool's level, declared or derived. Throws when it must be declared, or claims a firewall change is a read. */
+function levelOf({ name, writes, level }: Pick<FeatureTool<unknown>, 'name' | 'writes' | 'level'>): ToolLevel {
+  if (level === 'read' && writes === 'firewall') throw new Error(`Tool ${name} changes the firewall, so its level cannot be read`);
+  if (level) return level;
+  if (writes === 'none') return 'read';
+  if (writes === 'firewall') return 'change';
+  throw new Error(`Tool ${name} writes ${writes}, so it must declare a level`);
 }
 
 async function run(tool: FeatureTool<unknown>, call: ToolCall<unknown>): Promise<CallToolResult> {
@@ -85,7 +95,7 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
         if (v !== undefined && !VERSION.test(v)) throw new Error(`Tool ${name}: "${v}" is not an OPNsense release`);
       }
       out.push({
-        feature, writes, requires,
+        feature, writes, level: levelOf(tool), requires,
         definition: { name, description, inputSchema },
         handler: async (ctx, args) => {
           // Before connecting: a refused call sends nothing to the firewall.

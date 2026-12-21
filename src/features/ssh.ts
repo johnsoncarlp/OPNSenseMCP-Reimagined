@@ -36,6 +36,7 @@ export default defineFeature({
         required: ['command']
       },
       writes: 'ssh',
+      level: 'admin',
       requires: { ssh: true },
       handler: async ({ res, args }) => {
         if (!args || !args.command) {
@@ -78,6 +79,7 @@ export default defineFeature({
         properties: {}
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { ssh: true },
       handler: async ({ res }) => {
         try {
@@ -184,6 +186,7 @@ export default defineFeature({
         }
       },
       writes: 'firewall',
+      level: 'admin',
       requires: { ssh: true },
       handler: async ({ res, args }) => {
         try {
@@ -223,6 +226,7 @@ export default defineFeature({
         required: ['backupPath']
       },
       writes: 'firewall',
+      level: 'admin',
       requires: { ssh: true },
       handler: async ({ res, args }) => {
         if (!args || !args.backupPath) {
@@ -351,6 +355,7 @@ export default defineFeature({
         required: ['commands']
       },
       writes: 'ssh',
+      level: 'admin',
       requires: { ssh: true },
       handler: async ({ res, args }) => {
         if (!args || !args.commands || !Array.isArray(args.commands)) {

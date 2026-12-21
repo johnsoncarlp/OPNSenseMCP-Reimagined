@@ -85,6 +85,7 @@ export class OPNSenseAPIClient {
   private dryRun: boolean;
   private readOnly: boolean;
   private recorder?: (call: Omit<APICall, 'id' | 'timestamp'>) => void;
+  private writeCheck: ((method: string, path: string) => string | null) | null = null;
 
   constructor(private config: {
     host: string;
@@ -255,6 +256,14 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * The role's check on requests that change something: answers why one is
+   * refused, or null. The server sets it before any tool gets the client.
+   */
+  setWriteCheck(check: ((method: string, path: string) => string | null) | null): void {
+    this.writeCheck = check;
+  }
+
+  /**
    * Whether this client is running in dry-run mode (mutations simulated, not sent).
    */
   isDryRun(): boolean {
@@ -329,6 +338,13 @@ export class OPNSenseAPIClient {
     path: string,
     data?: any
   ): { result: string; dryRun?: boolean; readOnly?: boolean; message: string; wouldSend?: { method: string; path: string; data?: any } } | undefined {
+    const refused = this.writeCheck?.(method, path);
+    if (refused) {
+      logger.warn(`[API Role] Blocked: ${refused}`);
+      this.recordCall(method, path, undefined, data, undefined, 0, { code: 'ROLE', message: refused });
+      throw new OPNSenseAPIError(`${refused} No request was sent.`, 403);
+    }
+
     if (this.readOnly) {
       const message = `Blocked ${method} ${path}: client is in read-only mode (OPNSENSE_READ_ONLY). No request was sent.`;
       logger.warn('[API Read-Only] ' + message, { method, path, keys: payloadKeys(data) });

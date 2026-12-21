@@ -8,7 +8,17 @@ import { OPNSenseAPIClient } from '../api/client.js';
 import { isProbeDeniedByPrivilege } from '../utils/connection-probe.js';
 import { logger } from '../utils/logger.js';
 import { ConfigSchema, formatHostUrl, getSafetyConfig } from '../config.js';
+import type { ToolContext } from './context.js';
 import { defineFeature } from './define.js';
+
+/** Which role and safety mode apply, for clients that hide the server's log. */
+function accessStatus(ctx: ToolContext): { role: string; mode: string } {
+  const { readOnly, dryRun } = getSafetyConfig();
+  return {
+    role: ctx.access?.role ?? 'none set: every feature is open. From 1.6.0 on, a server without a role (OPNSENSE_ROLE) will only read',
+    mode: readOnly ? 'read-only' : dryRun ? 'dry-run' : 'normal',
+  };
+}
 
 export default defineFeature({
   name: 'server',
@@ -33,6 +43,7 @@ export default defineFeature({
         required: ['host', 'apiKey', 'apiSecret']
       },
       writes: 'local',
+      level: 'admin',
       connect: false,
       handler: async ({ ctx, args }) => {
         if (!args) {
@@ -103,7 +114,7 @@ export default defineFeature({
         return {
           content: [{
             type: 'text',
-            text: JSON.stringify(status, null, 2)
+            text: JSON.stringify({ ...status, ...accessStatus(ctx) }, null, 2)
           }]
         };
       },
@@ -114,7 +125,7 @@ export default defineFeature({
       uri: 'opnsense://status',
       name: 'Connection Status',
       description: 'OPNsense connection status',
-      read: ({ ctx }) => ctx.client!.testConnection(),
+      read: async ({ ctx }) => ({ ...await ctx.client!.testConnection(), ...accessStatus(ctx) }),
     },
   ],
 });

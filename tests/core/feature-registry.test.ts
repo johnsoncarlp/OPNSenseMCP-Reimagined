@@ -111,7 +111,7 @@ describe('how a tool runs', () => {
 
   it('ignores an extra argument to a tool without options, unless it changes the firewall', async () => {
     const f = defineFeature({ name: 'f', title: 'F', resources: () => ({}),
-      tools: [{ name: 'apply', description: 'x', inputSchema: schema, writes: 'local', handler: async () => text('applied') },
+      tools: [{ name: 'apply', description: 'x', inputSchema: schema, writes: 'local', level: 'operate', handler: async () => text('applied') },
         { name: 'update', description: 'x', inputSchema: schema, writes: 'firewall', handler: async () => text('updated') }] });
     const { content } = await featureHarness(f).call('apply', { dummy: '' });
     expect(content).toEqual([...text('applied').content, { type: 'text', text: expect.stringContaining('ignored the unknown argument "dummy"') }]);

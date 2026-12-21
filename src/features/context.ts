@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 import type { OPNSenseAPIClient } from '../api/client.js';
+import type { Access } from '../roles.js';
 import type { Feature } from './define.js';
 
 /**
@@ -10,6 +11,8 @@ import type { Feature } from './define.js';
  * resources. The server (src/index.ts) implements it and passes itself.
  */
 export interface ToolContext {
+  /** What the active role permits; null when no role is set. */
+  readonly access: Access | null;
   /** null until the server is connected. */
   readonly client: OPNSenseAPIClient | null;
   /** Connects with the environment's settings if not yet connected; throws if it cannot. */

@@ -14,6 +14,14 @@ Troubleshooting: read-only tools that show what is wrong right now.
 **Before you update:** Node.js 20 is no longer supported, and a limited API user needs more privileges for the new tools. [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature; without them everything else keeps working.
 
 ### Added
+
+- Roles (#155): `OPNSENSE_ROLE` limits which tools clients may use, per area
+  and level (`read`, `operate`, `change`, `admin`). Built in: `viewer`,
+  `operator`, `firewall-admin`, `dns-admin`, `admin`; combine them with commas,
+  or define your own in `OPNSENSE_ROLES_FILE`. No action is needed to upgrade:
+  without a role everything works as before, with a warning at startup. From
+  1.6.0 on, a server without a role will only read.
+- `test_connection` also shows the active role and safety mode (#155).
 - Log files: `read_log` reads the system, audit, gateway, Kea, Unbound and other logs, with filters on words, severity and age (#48).
 - System: `get_system_status` (load, memory, disks, temperatures, alerts), `get_top_processes`, `get_system_health` (history of CPU, memory, states, traffic and more) (#34) and `list_services` (#41).
 - Interfaces: `get_interface_statistics` for error and drop counters (#192) and `get_interface_traffic` for live bandwidth (#195).

@@ -30,6 +30,7 @@ export default defineFeature({
         required: ['action']
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { plugin: 'os-haproxy' },
       handler: async ({ res, args }) => {
         if (!args || !args.action) {

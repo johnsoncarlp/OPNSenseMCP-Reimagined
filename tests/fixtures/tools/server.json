@@ -80,7 +80,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\"\n}"
+              "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\",\n  \"role\": \"none set: every feature is open. From 1.6.0 on, a server without a role (OPNSENSE_ROLE) will only read\",\n  \"mode\": \"dry-run\"\n}"
             }
           ]
         }
@@ -105,7 +105,7 @@
           {
             "uri": "opnsense://status",
             "mimeType": "application/json",
-            "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\"\n}"
+            "text": "{\n  \"success\": true,\n  \"version\": \"26.1\",\n  \"product\": \"OPNsense\",\n  \"role\": \"none set: every feature is open. From 1.6.0 on, a server without a role (OPNSENSE_ROLE) will only read\",\n  \"mode\": \"dry-run\"\n}"
           }
         ]
       }

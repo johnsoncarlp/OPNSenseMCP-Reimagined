@@ -30,6 +30,20 @@ import type { ToolContext } from './context.js';
  */
 export type ToolWrites = 'firewall' | 'ssh' | 'local' | 'none';
 
+/**
+ * The permission a tool needs in its feature when a role is set (#155), as
+ * `<feature>:<level>`. The levels are separate: none includes another.
+ *
+ * - `read`: looks only.
+ * - `operate`: temporary or easily reversed (toggle a rule, clear states,
+ *   capture packets, renew a certificate).
+ * - `change`: creates, edits or deletes configuration.
+ * - `admin`: can get around the other levels: raw shell commands, firmware
+ *   updates, choosing the firewall, and reading, saving or restoring the
+ *   whole configuration, which holds password hashes and keys.
+ */
+export type ToolLevel = 'read' | 'operate' | 'change' | 'admin';
+
 /** What a feature's resources are built from. Rebuilt when `configure` connects to another firewall. */
 export interface FeatureEnv {
   client: OPNSenseAPIClient;
@@ -72,6 +86,11 @@ interface ToolDeclaration {
   inputSchema: Tool['inputSchema'];
   /** What the tool changes; see ToolWrites. */
   writes: ToolWrites;
+  /**
+   * Omitted: `read` for a tool that writes `none`, `change` for `firewall`.
+   * A tool that writes `local` or `ssh` must say.
+   */
+  level?: ToolLevel;
   requires?: ToolRequires;
 }
 
@@ -112,6 +131,8 @@ export interface FeatureMcpResource<R> {
   uri: string;
   name: string;
   description: string;
+  /** The level a role needs; `read` when omitted. */
+  level?: ToolLevel;
   read: (call: Pick<ToolCall<R>, 'res' | 'ctx'>) => Promise<unknown>;
 }
 

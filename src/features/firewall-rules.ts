@@ -353,6 +353,7 @@ export default defineFeature({
         required: ['uuid']
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
       handler: async ({ res, args }) => {
         if (!args || !args.uuid) {
@@ -390,6 +391,7 @@ export default defineFeature({
         required: ['uuid']
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { minVersion: '24.1', plugin: 'os-firewall' },  // firewall/filter in core
       handler: async ({ res, args }) => {
         if (!args || !args.uuid) {

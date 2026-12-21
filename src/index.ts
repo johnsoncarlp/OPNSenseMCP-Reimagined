@@ -54,7 +54,9 @@ import { ConfigSchema, formatHostUrl, getSafetyConfig } from './config.js';
 import { FEATURES, FIREWALL_WRITE_TOOLS, MCP_RESOURCES, PLUGIN_PROBES, TOOLS, TOOLS_BY_NAME, TOOL_GATES } from './features/index.js';
 import type { ToolContext } from './features/context.js';
 import { buildFeatureResources, type FeatureResources } from './features/registry.js';
-import type { Feature } from './features/define.js';
+import type { Feature, ToolLevel } from './features/define.js';
+import { loadAccess, type Access } from './roles.js';
+import type { RegisteredTool } from './features/registry.js';
 
 /**
  * Tools that change the firewall, used to hide them from ListTools and
@@ -62,6 +64,8 @@ import type { Feature } from './features/define.js';
  * what it changes (`writes`, src/features/define.ts).
  */
 const WRITE_TOOL_NAMES = FIREWALL_WRITE_TOOLS;
+
+const ROLES_DOC = 'https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/blob/main/docs/ROLES.md';
 
 class OPNSenseMCPServer implements ToolContext {
   private server: Server;
@@ -86,8 +90,15 @@ class OPNSenseMCPServer implements ToolContext {
   // Every feature's resources, built for `client`.
   private featureResources: FeatureResources | null = null;
 
-  constructor() {
+  constructor(readonly access: Access | null) {
     this.server = this.createMcpServer();
+  }
+
+  /** Why the role does not permit this tool, or null. test_connection is open to every role: it says which one is active. */
+  private roleBlocker(tool: RegisteredTool): string | null {
+    const { name } = tool.definition;
+    if (!this.access || name === 'test_connection') return null;
+    return this.access.refusal(`Tool '${name}'`, tool.feature.name, tool.level);
   }
 
   /**
@@ -193,6 +204,8 @@ class OPNSenseMCPServer implements ToolContext {
 
     const recorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
     client.setRecorder((call) => recorder.recordAPICall(call));
+    const { access } = this;
+    client.setWriteCheck(access && ((method, path) => access.writeRefusal(method, path)));
     this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
     // Together, with no await in between: the client, its resources and what
     // gates the tools always describe the same firewall.
@@ -280,7 +293,7 @@ class OPNSenseMCPServer implements ToolContext {
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       // Every tool, feature by feature, without the features that are off.
       const allTools = TOOLS
-        .filter(t => !t.feature.disabled?.())
+        .filter(t => !t.feature.disabled?.() && !this.roleBlocker(t))
         .map(t => t.definition);
 
       // In read-only mode, hide write-capable tools entirely so the model
@@ -315,12 +328,10 @@ class OPNSenseMCPServer implements ToolContext {
     // Resources: what each feature offers to read (mcpResources)
     server.setRequestHandler(ListResourcesRequestSchema, async () => ({
       resources: [...MCP_RESOURCES.values()]
-        .filter(r => !r.feature.disabled?.())
+        .filter(r => !r.feature.disabled?.() && !this.resourceBlocker(r))
         .map(({ uri, name, description }) => ({ uri, name, description, mimeType: 'application/json' }))
     }));
     server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-      await this.ensureInitialized();
-
       const uri = request.params.uri;
       const resource = MCP_RESOURCES.get(uri);
       if (!resource) {
@@ -333,6 +344,9 @@ class OPNSenseMCPServer implements ToolContext {
       if (disabled) {
         throw new McpError(ErrorCode.InvalidRequest, disabled);
       }
+      const refused = this.resourceBlocker(resource);
+      if (refused) throw new McpError(ErrorCode.InvalidRequest, refused);
+      await this.ensureInitialized();
       const data = await resource.read({ res: this.resourcesOf(resource.feature), ctx: this });
       return {
         contents: [{
@@ -371,7 +385,7 @@ class OPNSenseMCPServer implements ToolContext {
           `Unknown tool: ${name}`
         );
       }
-      const disabled = tool.feature.disabled?.();
+      const disabled = tool.feature.disabled?.() ?? this.roleBlocker(tool);
       if (disabled) {
         throw new McpError(ErrorCode.InvalidRequest, disabled);
       }
@@ -382,7 +396,21 @@ class OPNSenseMCPServer implements ToolContext {
     })()));
   }
 
+  /** The same for an opnsense:// resource. opnsense://status answers what test_connection does. */
+  private resourceBlocker({ uri, level = 'read', feature }: { uri: string; level?: ToolLevel; feature: Feature }): string | null {
+    if (!this.access || uri === 'opnsense://status') return null;
+    return this.access.refusal(`Resource ${uri}`, feature.name, level);
+  }
+
   async start() {
+    if (this.access) {
+      logger.info(`Role: ${this.access.role}`);
+    } else {
+      const { readOnly, dryRun } = getSafetyConfig();
+      const mode = readOnly ? 'read-only' : dryRun ? 'dry-run' : 'full';
+      logger.warn(`No role is set (OPNSENSE_ROLE), so clients have ${mode} access to every feature. ` +
+        `From 1.6.0 on, a server without a role will only read. Set one now, e.g. OPNSENSE_ROLE=viewer or OPNSENSE_ROLE=admin: ${ROLES_DOC}`);
+    }
     try {
       // Try to initialize with environment variables
       await this.initialize();
@@ -425,5 +453,13 @@ class OPNSenseMCPServer implements ToolContext {
 }
 
 // Start the server
-const server = new OPNSenseMCPServer();
+let access: Access | null = null;
+try {
+  access = loadAccess(process.env, FEATURES.map(f => f.name));
+} catch (error) {
+  // Never fall back to full access.
+  logger.error(`The server did not start: ${(error as Error).message}. See ${ROLES_DOC}`);
+  process.exit(1);
+}
+const server = new OPNSenseMCPServer(access);
 server.start().catch(error => logger.error('Server startup failed:', error));

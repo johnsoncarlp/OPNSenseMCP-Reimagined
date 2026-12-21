@@ -42,6 +42,7 @@ export default defineFeature({
         "properties": {}
       },
       writes: 'firewall',
+      level: 'admin',
       requires: { minVersion: '21.1.3' },
       json: ({ res }) => res.firmware.update(),
     },
