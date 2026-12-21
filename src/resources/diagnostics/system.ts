@@ -125,7 +125,7 @@ export class SystemResource {
       };
     });
     return {
-      report, title: r.title, unit: r['y-axis_label'] || undefined, hours, stepSeconds: r.set.step_size, series,
+      report, title: r.title?.trim(), unit: r['y-axis_label'] || undefined, hours, stepSeconds: r.set.step_size, series,
       ...(series.some(s => s.points.length) ? {} : { note: 'No data for this period.' }),
     };
   }
