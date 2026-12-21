@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `nat_list_outbound`, `nat_analyze_config` and `nat_delete_outbound_rule` (by description) say when manual outbound rules may exist but could not be read, and which privilege is missing. Before, on 26.1.11 and later in automatic or disabled mode, an API key without "Diagnostics: Configuration History" got answers as if there were none (#187).
+
 ## [1.2.1] - 2026-12-13
 
 Bug fixes, and documentation of the privileges the API user needs. No new tools and no configuration changes.

@@ -24,12 +24,12 @@ export default defineFeature({
       requires: { configReadBefore: '26.1' },
       handler: async ({ res }) => {
         try {
-          const rules = await res.nat.listOutboundRules();
+          const { rules, note } = await res.nat.listOutbound();
           return {
-            content: [{
-              type: 'text',
-              text: JSON.stringify(rules, null, 2)
-            }]
+            content: [
+              { type: 'text', text: JSON.stringify(rules, null, 2) },
+              ...(note ? [{ type: 'text' as const, text: `Note: ${note}` }] : []),
+            ]
           };
         } catch (error: any) {
           throw new McpError(

@@ -145,7 +145,7 @@ export class LegacyNat {
     if (xml === null) {
       throw new Error('Cannot read the NAT configuration: this release keeps it outside the NAT API, ' +
         `the config backup API refused (${(apiError as any)?.message ?? apiError}) and SSH is not configured. ` +
-        'Give the API key the "Diagnostics: Configuration History" privilege, or configure SSH.');
+        'Give the API key the "Diagnostics: Configuration History" privilege, or configure SSH.', { cause: apiError });
     }
     const parsed = await parseStringPromise(xml, { explicitArray: false, ignoreAttrs: true });
     const config = legacyNatFromConfig(parsed?.opnsense ?? parsed);
