@@ -27,6 +27,12 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - Node.js 20 is no longer supported: it reached end of life in April 2026. Use Node 22 or 24 (#206).
 - jsonpath-plus updated to 11, which includes upstream security fixes (#127).
 
+### Fixed
+- `get_interfaces` also lists the interfaces of a firewall without VLANs; it returned `{}` there (#211).
+- `find_arp_by_interface` finds an interface by description or identifier (`LAN`, `opt1`), not only by device. An unknown name is an error instead of "none found" (#212).
+- `add_dnsbl_subscription` can add the first blocklist, and `list_available_dnsbl` shows the lists before there is one. `list_dns_blocklist` shows the blocklist of OPNsense before 25.7.8, and domains blocked by name (#213).
+- `list_firewall_rule_order` shows rules on an interface group that has a sequence as `group` instead of `other`, and rules whose interfaces no longer exist as `not applied` (#209).
+
 ## [1.2.2] - 2026-12-21
 
 Bug fixes only. Every tool now checks its arguments before it runs, so a call with a mistyped or wrong argument that used to be accepted can be refused.

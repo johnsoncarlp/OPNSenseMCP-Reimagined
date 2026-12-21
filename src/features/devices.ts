@@ -320,7 +320,7 @@ export default defineFeature({
         properties: {
           interface: {
             type: 'string',
-            description: 'Interface name (e.g., "igc3_vlan6", "lan")'
+            description: 'Device (igc3), description (LAN) or identifier (opt1)'
           }
         },
         required: ['interface']

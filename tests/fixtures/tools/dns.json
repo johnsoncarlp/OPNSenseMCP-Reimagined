@@ -518,13 +518,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "Available DNSBL lists (0):\n\n"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: Failed to list available DNSBL lists: OPNsense did not return the lists it offers"
         }
       }
     },

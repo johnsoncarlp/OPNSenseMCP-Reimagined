@@ -7,7 +7,7 @@ import { RuleOrderResource, tierOf } from '../../../src/resources/firewall/rule-
 describe('tierOf', () => {
   it.each([
     ['000001.1000001', 'automatic'], ['010000.0000003', 'automatic'], ['200000.0000002', 'floating'],
-    ['300000.0000010', 'group'], ['400000.0000100', 'interface'], ['500000.1', 'other'], ['', 'other'],
+    ['300000.0000010', 'group'], ['300005.0000010', 'group'], ['600000.0000010', 'not applied'], ['400000.0000100', 'interface'], ['500000.1', 'other'], ['', 'other'],
   ])('%s -> %s', (so, tier) => expect(tierOf(so)).toBe(tier));
 });
 

@@ -78,14 +78,27 @@ describe('DnsBlocklistResource - DNSBL Subscriptions', () => {
       });
     });
 
-    it('returns empty object when no DNSBL entries exist', async () => {
+    const type = { atf: { value: 'ThreatFox', selected: 0 } };
+
+    it('knows the lists when no blocklist exists yet, so the first one can be added', async () => {
       const client = createMockClient({
-        getUnboundSettings: jest.fn().mockResolvedValue({ unbound: {} }),
+        getUnboundSettings: jest.fn().mockResolvedValue({ unbound: { dnsbl: { blocklist: [] } } }),
+        get: jest.fn().mockResolvedValue({ blocklist: { type } }),
       });
       const resource = new DnsBlocklistResource(client);
+      expect(await resource.getAvailableDnsblLists()).toEqual({ atf: 'ThreatFox' });
+      expect(client.get).toHaveBeenCalledWith('/unbound/settings/getDnsbl');
+      expect((await resource.addDnsblSubscription('atf')).uuid).toBe('new-uuid-123');
+    });
 
-      const available = await resource.getAvailableDnsblLists();
-      expect(available).toEqual({});
+    it('reads them from the settings before 25.7.8', async () => {
+      const client = createMockClient({ getUnboundSettings: jest.fn().mockResolvedValue({ unbound: { dnsbl: { enabled: '0', type } } }) });
+      expect(await new DnsBlocklistResource(client).getAvailableDnsblLists()).toEqual({ atf: 'ThreatFox' });
+    });
+
+    it('reports that they could not be read instead of "none"', async () => {
+      const client = createMockClient({ getUnboundSettings: jest.fn().mockResolvedValue({ unbound: {} }), get: jest.fn().mockResolvedValue({}) });
+      await expect(new DnsBlocklistResource(client).getAvailableDnsblLists()).rejects.toThrow(/did not return the lists/);
     });
   });
 
@@ -191,7 +204,12 @@ describe('DnsBlocklistResource - DNSBL Subscriptions', () => {
       const client = createMockClient({
         getDnsbl: jest.fn()
           .mockResolvedValueOnce({
-            blocklist: { enabled: '1', type: { oisd1: { value: 'OISD', selected: 1 } } },
+            // As OPNsense answers: every list it offers, selected or not.
+            blocklist: { enabled: '1', type: {
+              atf: { value: 'Abuse.ch - ThreatFox IOC database', selected: 0 },
+              hgz003: { value: '[hagezi] Multi PRO - Extended protection', selected: 0 },
+              oisd1: { value: 'OISD', selected: 1 },
+            } },
           })
           .mockResolvedValueOnce({
             blocklist: {
@@ -274,6 +292,18 @@ describe('DnsBlocklistResource - DNSBL Subscriptions', () => {
       expect(result.subscriptions[0].enabled).toBe(true);
       expect(result.subscriptions[0].selectedLists).toEqual(['OISD - Domain Blocklist Big']);
       expect(result.subscriptions[0].cacheTtl).toBe('72000');
+    });
+
+    it('shows the single blocklist of releases before 25.7.8, unless it is unused', async () => {
+      const dnsbl = {
+        enabled: '1', type: { atf: { value: 'ThreatFox', selected: 1 }, ag: { value: 'AdGuard', selected: 0 } },
+        lists: {}, blocklists: { 'bad.example': { value: 'bad.example', selected: 1 } }, whitelists: { 'good.example': { value: 'good.example', selected: 1 } }, wildcards: {},
+      };
+      const list = async (extra: object) => (await new DnsBlocklistResource(createMockClient({
+        getUnboundSettings: jest.fn().mockResolvedValue({ unbound: { dnsbl: { ...dnsbl, ...extra } } }),
+      })).list()).subscriptions;
+      expect(await list({})).toMatchObject([{ uuid: '', enabled: true, selectedLists: ['ThreatFox'], blockedDomains: ['bad.example'], allowlists: ['good.example'] }]);
+      expect(await list({ enabled: '0', type: {}, blocklists: {} })).toEqual([]);
     });
 
     it('returns empty when no DNSBL config exists', async () => {

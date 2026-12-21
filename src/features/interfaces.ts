@@ -45,7 +45,7 @@ export default defineFeature({
     },
     {
       name: 'get_interfaces',
-      description: 'List available network interfaces',
+      description: 'Network devices by name, with their interface: ports, LAGGs and VLANs. For addresses and state use interface_list_overview.',
       inputSchema: {
         type: 'object',
         properties: {}
