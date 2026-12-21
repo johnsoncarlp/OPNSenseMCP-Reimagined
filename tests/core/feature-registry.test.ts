@@ -109,11 +109,13 @@ describe('how a tool runs', () => {
     expect((await h.call('json_widgets')).content).toHaveLength(1);
   });
 
-  it('runs a tool that has no options although it gets one', async () => {
+  it('ignores an extra argument to a tool without options, unless it changes the firewall', async () => {
     const f = defineFeature({ name: 'f', title: 'F', resources: () => ({}),
-      tools: [{ name: 'apply', description: 'x', inputSchema: schema, writes: 'firewall', handler: async () => text('applied') }] });
+      tools: [{ name: 'apply', description: 'x', inputSchema: schema, writes: 'local', handler: async () => text('applied') },
+        { name: 'update', description: 'x', inputSchema: schema, writes: 'firewall', handler: async () => text('updated') }] });
     const { content } = await featureHarness(f).call('apply', { dummy: '' });
     expect(content).toEqual([...text('applied').content, { type: 'text', text: expect.stringContaining('ignored the unknown argument "dummy"') }]);
+    expect(await featureHarness(f).text('update', { dryRun: true })).toMatch(/update was not run: unknown argument "dryRun"/);
   });
 
   it('connects first, except for a tool with connect: false', async () => {

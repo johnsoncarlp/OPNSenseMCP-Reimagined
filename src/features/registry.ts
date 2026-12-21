@@ -40,8 +40,9 @@ async function run(tool: FeatureTool<unknown>, call: ToolCall<unknown>): Promise
 /**
  * The call's arguments, checked against the tool's schema and converted to
  * its types. A tool that makes changes refuses an argument it does not have,
- * as a mistyped option could make the wrong change. A read, or a tool without
- * any options to mistype, runs without it and `warning` says so.
+ * as a mistyped option could make the wrong change. A read runs without it and
+ * `warning` says so; so does a tool without options, unless it changes the
+ * firewall: update_firmware { dryRun: true } must not install anything.
  */
 function checkedCall(tool: FeatureTool<unknown>, input: unknown): { args: Record<string, unknown>; warning: string | null } {
   if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input))) {
@@ -51,7 +52,8 @@ function checkedCall(tool: FeatureTool<unknown>, input: unknown): { args: Record
   const names = Object.keys(tool.inputSchema.properties ?? {});
   const takes = names.length ? `It takes: ${names.join(', ')}.` : 'It takes no arguments.';
   const unknownText = `unknown argument${unknown.length > 1 ? 's' : ''} ${unknown.map(n => JSON.stringify(n)).join(', ')}`;
-  const problems = unknown.length && names.length && tool.writes !== 'none' ? [...errors, unknownText] : errors;
+  const refuseUnknown = tool.writes === 'firewall' || (tool.writes !== 'none' && names.length > 0);
+  const problems = unknown.length && refuseUnknown ? [...errors, unknownText] : errors;
   if (problems.length) {
     throw new McpError(ErrorCode.InvalidParams, `${tool.name} was not run: ${problems.join('; ')}. ${takes}`);
   }
