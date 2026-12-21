@@ -54,7 +54,7 @@
           "content": [
             {
               "type": "text",
-              "text": "[]"
+              "text": "{\n  \"connections\": [],\n  \"note\": \"None. OPNsense answers the same when IPsec is not running.\"\n}"
             }
           ]
         }

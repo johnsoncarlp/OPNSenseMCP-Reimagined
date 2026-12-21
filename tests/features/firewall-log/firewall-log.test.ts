@@ -63,8 +63,8 @@ describe('getLog', () => {
 
 describe('queryStates', () => {
   it('posts a bootgrid query with search phrase and rule id', async () => {
-    const c = fakeClient([], {}, { rows: [{ proto: 'tcp' }], total: 1310 });
-    const res = await new FirewallLogResource(c as any).queryStates({ search: '192.0.2.10', ruleId: 'abc', limit: 20 });
+    const c = fakeClient([], {}, { rows: [{ proto: 'tcp', src_addr: '192.0.2.10' }], total: 1310 });
+    const res = await new FirewallLogResource(c as any).queryStates({ host: '192.0.2.10', ruleId: 'abc', limit: 20 });
     expect(c.post).toHaveBeenCalledWith('/diagnostics/firewall/query_states', {
       current: 1, rowCount: 10000, searchPhrase: '192.0.2.10', ruleid: 'abc',
     });

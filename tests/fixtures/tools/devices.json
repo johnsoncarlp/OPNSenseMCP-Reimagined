@@ -62,7 +62,7 @@
     },
     {
       "name": "list_discovered_hosts",
-      "description": "Hosts seen on the network with MAC, address (IPv4 and IPv6), interface, manufacturer and when first and last seen. Also finds hosts without a DHCP lease.",
+      "description": "Hosts seen on the network with MAC, address (IPv4 and IPv6), interface, manufacturer and, from OPNsense 26.1 on, when first and last seen. Also finds hosts without a DHCP lease.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -72,7 +72,7 @@
           },
           "interface": {
             "type": "string",
-            "description": "Only this interface, by name (LAN)"
+            "description": "Only this interface, by name, e.g. LAN"
           },
           "limit": {
             "type": "number",

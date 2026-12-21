@@ -42,14 +42,32 @@ export class LogFilesResource {
       ...(q.severity ? { severity: SEVERITIES.slice(0, SEVERITIES.indexOf(q.severity) + 1) } : {}),
       ...(q.hours ? { validFrom: Math.floor(Date.now() / 1000 - q.hours * 3600) } : {}),
     });
-    const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
+    const all: any[] = Array.isArray(res?.rows) ? res.rows : [];
+    // OPNsense stops after the first match that is too old, but returns that one too.
+    const recent = q.hours && all.length ? await this.newerThan(q.hours) : null;
+    const rows = recent ? all.filter(recent) : all;
     return {
       log: `${module}/${name}`,
       returned: rows.length,
       // OPNsense stops counting one line after the last it returns.
-      more: Number(res?.total_rows ?? res?.total ?? 0) > rows.length,
+      more: rows.length === all.length && Number(res?.total_rows ?? res?.total ?? 0) > all.length,
       lines: rows.map(LogFilesResource.toLine),
       ...(rows.length ? {} : { note: 'No lines. OPNsense answers the same when nothing matches, the log is empty or there is no log with this name.' }),
+    };
+  }
+
+  /** Log times are mostly the firewall's local time without an offset, so they are compared with its clock. */
+  private async newerThan(hours: number): Promise<(row: any) => boolean> {
+    const age = hours * 3600_000;
+    const r: any = await this.client.getEitherSpelling('/diagnostics/system/system_time', '/diagnostics/system/systemTime');
+    // "Mon Dec 21 11:32:44 MST 2026": the zone's name is dropped and both sides are read as UTC.
+    const clock = Date.parse(`${String(r?.datetime ?? '').replace(/ \S+ (\d{4})$/, ' $1')} UTC`);
+    if (Number.isNaN(clock)) throw new Error(`OPNsense did not say what time it is, which hours needs: ${JSON.stringify(r?.datetime)}`);
+    return row => {
+      const stamp = String(row.timestamp ?? '');
+      const offset = /(Z|[+-]\d\d:?\d\d)$/.test(stamp.slice(10));
+      const time = Date.parse(offset ? stamp : `${stamp}Z`);
+      return Number.isNaN(time) || time >= (offset ? Date.now() : clock) - age;
     };
   }
 

@@ -116,7 +116,7 @@ export default defineFeature({
     },
     {
       name: 'get_interface_statistics',
-      description: 'Error, drop and traffic counters per interface: the first thing to check when a link is slow or drops out. They are totals since boot, so call twice to see whether errors still increase.',
+      description: 'Error, drop and traffic counters per interface: the first thing to check when a link is slow or drops out. They are totals since boot, so call twice to see whether errors still increase. OPNsense gives drops for outgoing packets only.',
       inputSchema: {
         type: 'object',
         properties: { interface: { type: 'string', description: 'Only this interface: device (igc0) or name (LAN)' } }

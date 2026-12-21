@@ -60,7 +60,7 @@ describe('get_system_health', () => {
   });
 
   it.each([[2, 0], [20, 0], [24, 1], [61, 2], [2000, 3], [99999, 3]])('%s hours read archive %s', async (hours, detail) => {
-    const fw = featureHarness(system, { api: { [`GET /diagnostics/systemhealth/get_system_health/processor-system/${detail}`]: { title: 'CPU', set: { step_size: 60, data: [] } } } });
+    const fw = featureHarness(system, { api: { [`GET /diagnostics/systemhealth/get_system_health/processor-system/${detail}`]: { title: 'CPU', set: { step_size: [60, 300, 3600, 86400][detail], data: [] } } } });
     expect((await json(fw, 'get_system_health', { report: 'processor-system', hours })).title).toBe('CPU');
   });
 
@@ -70,6 +70,30 @@ describe('get_system_health', () => {
     const [s] = (await json(fw, 'get_system_health', { report: 'processor-system', hours: 1 })).series;
     expect(s).toMatchObject({ key: 'user', latest: 20, min: 10, avg: 20, max: 30 });
     expect(s.points).toHaveLength(3);
+  });
+
+  it('finds the data on 25.1, which has one argument more', async () => {
+    const answer = (step_size: number, data: unknown[]) => ({ title: 'CPU', set: { step_size, data } });
+    const fw = featureHarness(system, { allowed: /getSystemHealth/, api: {
+      'GET /diagnostics/systemhealth/getSystemHealth/processor-system/1': answer(0, []),
+      'GET /diagnostics/systemhealth/getSystemHealth/processor-system/0/1': answer(300, [{ key: 'user', values: [[at(5), 7]] }]),
+      'GET /diagnostics/systemhealth/getSystemHealth/processor-system/2': answer(0, []),
+      'GET /diagnostics/systemhealth/getSystemHealth/processor-system/0/2': answer(60, []),
+    } });
+    expect(await json(fw, 'get_system_health', { report: 'processor-system' })).toMatchObject({ stepSeconds: 300, series: [{ key: 'user', latest: 7 }] });
+    expect(await fw.text('get_system_health', { report: 'processor-system', hours: 100 })).toMatch(/no data set/);
+  });
+
+  it('before 26.1.9 a gap is 0: left out of system reports, noted for the others', async () => {
+    const data = [{ key: 'a', values: [[at(50), 0], [at(40), 10], [at(30), 0]] }, { key: 'b', values: [[at(50), 0], [at(40), 0], [at(30), 5]] }];
+    const answer = { title: 'x', set: { step_size: 60, data } };
+    const fw = featureHarness(system, { api: { 'GET /diagnostics/systemhealth/get_system_health/processor-system/0': answer, 'GET /diagnostics/systemhealth/get_system_health/lan-traffic/0': answer } });
+    const cpu = await json(fw, 'get_system_health', { report: 'processor-system', hours: 1 });
+    expect(cpu.series[0]).toMatchObject({ avg: 5, points: [[expect.any(String), 10], [expect.any(String), 0]] });
+    expect(cpu.note).toBeUndefined();
+    const lan = await json(fw, 'get_system_health', { report: 'lan-traffic', hours: 1 });
+    expect(lan.series[0].points).toHaveLength(3);
+    expect(lan.note).toMatch(/Before OPNsense 26\.1\.9/);
   });
 
   it('never returns more than 48 points', async () => {

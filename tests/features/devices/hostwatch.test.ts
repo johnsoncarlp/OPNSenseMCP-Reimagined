@@ -22,3 +22,24 @@ it('find_device_by_mac falls back on host discovery when there is no lease', asy
   const fw = featureHarness(devices, { api: { ...api, ...leases, 'POST /dhcpv4/leases/searchLease': { rows: [] }, 'GET /dhcpv4/leases/searchLease': { rows: [] } } });
   expect(await fw.text('find_device_by_mac', { mac: '02-00-00-00-00-0A' })).toMatch(/192\.0\.2\.5 .* on LAN, no DHCP lease/);
 });
+
+it('on 25.7 the rows have device names and no times', async () => {
+  const old = (dev: string, ip: string) => ({ source: 'discovery', interface_name: dev, ether_address: '02:00:00:00:00:0a', ip_address: ip, organization_name: '' });
+  const fw = featureHarness(devices, { api: {
+    'POST /hostdiscovery/service/search': { rows: [old('igc0', '192.0.2.5'), old('igc1', '198.51.100.5')] },
+    'GET /diagnostics/interface/get_interface_names': { igc0: 'LAN', igc1: 'DMZ' },
+    'POST /kea/leases4/search': { rows: [] }, 'GET /kea/leases4/search': { rows: [] }, 'POST /dhcpv4/leases/searchLease': { rows: [] }, 'GET /dhcpv4/leases/searchLease': { rows: [] },
+  } });
+  const want = { total: 1, hosts: [{ mac: '02:00:00:00:00:0a', ip: '192.0.2.5', interface: 'LAN' }] };
+  expect(JSON.parse(await fw.text('list_discovered_hosts', { interface: 'lan' }))).toEqual(want);
+  expect(JSON.parse(await fw.text('list_discovered_hosts', { interface: 'igc0' }))).toEqual(want);
+  expect(JSON.parse(await fw.text('list_discovered_hosts', { interface: 'wan' })).note).toBe('No hosts on "wan". Interfaces: LAN, DMZ');
+  expect(await fw.text('find_device_by_mac', { mac: '02:00:00:00:00:0a' })).not.toMatch(/undefined/);
+});
+
+it('says when the answer is only the ARP table', async () => {
+  const fw = featureHarness(devices, { api: { 'POST /hostdiscovery/service/search': { rows: [{ ...host('192.0.2.5', ''), first_seen: '', source: 'arp-ndp' }] } } });
+  const r = JSON.parse(await fw.text('list_discovered_hosts'));
+  expect(r.note).toMatch(/discovery is off/);
+  expect(r.hosts[0]).not.toHaveProperty('lastSeen');
+});

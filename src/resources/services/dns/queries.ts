@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 // What Unbound answered: Reporting > Unbound DNS, and its blocklist tester.
+import { isIP } from 'node:net';
 import { OPNSenseAPIClient } from '../../../api/client.js';
 
 export interface DnsQuerySearch {
@@ -26,6 +27,8 @@ export class DnsQueryResource {
 
   /** Recorded queries, newest first. */
   async search(q: DnsQuerySearch): Promise<Record<string, unknown>> {
+    // OPNsense ignores a client that is not an address, and answers for all of them.
+    if (q.client && !isIP(q.client)) throw new Error(`client must be an IP address, not "${q.client}". To find a name, use search.`);
     const limit = Math.min(Math.max(Math.trunc(q.limit || 50), 1), 1000);
     const now = Math.floor(Date.now() / 1000);
     const hours = q.hours || 24;
@@ -78,6 +81,8 @@ export class DnsQueryResource {
 
   /** Names of addresses, as the firewall's own resolver answers. */
   async reverse(addresses: string[]): Promise<Record<string, string | null>> {
+    const bad = addresses.filter(a => !isIP(a));
+    if (bad.length) throw new Error(`Not an IP address: ${bad.map(a => JSON.stringify(a)).join(', ')}`);
     const query = addresses.map(a => `address[]=${encodeURIComponent(a)}`).join('&');
     const r: any = await this.client.get(`/diagnostics/dns/reverse_lookup?${query}`);
     // PHP answers the address itself when there is no name.

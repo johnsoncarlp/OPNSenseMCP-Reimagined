@@ -22,12 +22,24 @@ describe('read_log', () => {
   });
 
   it('passes the filters on: a severity includes the more severe ones', async () => {
-    const fw = firewall({ rows: [row(1)], total_rows: 1 });
+    const fw = featureHarness(logs, { api: { 'POST /diagnostics/log/core/gateways': { rows: [row(1)], total_rows: 1 }, 'GET /diagnostics/system/system_time': { datetime: 'Mon Dec 21 11:00:00 MST 2026' } } });
     const before = Math.floor(Date.now() / 1000);
     expect(JSON.parse(await fw.text('read_log', { log: 'gateways', search: 'alarm wan', severity: 'error', hours: 2, limit: 5000 })).more).toBe(false);
     const { body } = fw.requests[0];
     expect(body).toMatchObject({ rowCount: 1000, searchPhrase: 'alarm wan', severity: ['Emergency', 'Alert', 'Critical', 'Error'] });
     expect(Math.abs(body.validFrom - (before - 7200))).toBeLessThanOrEqual(5);
+  });
+
+  it('leaves out the line older than the period, which OPNsense returns too, by the clock of the firewall', async () => {
+    const rows = [row(9), row(1, { timestamp: '2026-12-21T09:30:00' }), row(2, { timestamp: '2026-12-20T10:00:00' })];
+    const fw = featureHarness(logs, { allowed: /log|systemTime/, api: { 'POST /diagnostics/log/core/gateways': { rows, total_rows: 9 }, 'GET /diagnostics/system/systemTime': { datetime: 'Mon Dec 21 10:15:00 MST 2026' } } });
+    expect(JSON.parse(await fw.text('read_log', { log: 'gateways', hours: 1 }))).toMatchObject({ returned: 2, more: false });
+  });
+
+  it('uses the offset when a line has one', async () => {
+    const at = (h: number) => new Date(Date.now() - h * 3600_000 - 7 * 3600_000).toISOString().slice(0, 19) + '-07:00';
+    const fw = featureHarness(logs, { api: { 'POST /diagnostics/log/core/gateways': { rows: [row(1, { timestamp: at(0.5) }), row(2, { timestamp: at(3) })], total_rows: 2 }, 'GET /diagnostics/system/system_time': { datetime: 'Mon Dec  7 10:15:00 UTC 2020' } } });
+    expect(JSON.parse(await fw.text('read_log', { log: 'gateways', hours: 1 })).returned).toBe(1);
   });
 
   it("reads a plugin's log as module/name", async () => {

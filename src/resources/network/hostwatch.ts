@@ -10,8 +10,9 @@ export interface DiscoveredHost {
   ip: string;
   interface: string;
   manufacturer?: string;
-  firstSeen: string;
-  lastSeen: string;
+  /** From 26.1 on. */
+  firstSeen?: string;
+  lastSeen?: string;
 }
 
 const bare = (mac: string) => mac.toLowerCase().replace(/[:-]/g, '');
@@ -21,17 +22,26 @@ export class HostwatchResource {
 
   async list(f: { search?: string; interface?: string; limit?: number } = {}): Promise<{ total: number; hosts: DiscoveredHost[]; note?: string }> {
     const r: any = await this.client.post('/hostdiscovery/service/search', { current: 1, rowCount: -1, searchPhrase: f.search ?? '' });
+    const rows = (r?.rows ?? []) as any[];
     const want = f.interface?.toLowerCase();
-    const hosts = ((r?.rows ?? []) as any[])
+    // 25.7 answers with device names and without times.
+    const names: Record<string, string> = rows.length && rows[0].last_seen === undefined
+      ? await this.client.getEitherSpelling<any>('/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames').catch(() => ({}))
+      : {};
+    const hosts = rows
       .map(h => ({
-        mac: h.ether_address, ip: h.ip_address, interface: h.interface_name, manufacturer: h.organization_name || undefined,
-        firstSeen: h.first_seen, lastSeen: h.last_seen,
+        mac: h.ether_address, ip: h.ip_address, interface: names?.[h.interface_name] ?? h.interface_name, device: h.interface_name, manufacturer: h.organization_name || undefined,
+        firstSeen: h.first_seen || undefined, lastSeen: h.last_seen || undefined,
       }))
-      .filter(h => !want || String(h.interface).toLowerCase() === want)
-      .sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen)));
+      .filter(h => !want || [h.interface, h.device].some(i => String(i).toLowerCase() === want))
+      .map(({ device: _device, ...h }) => h)
+      .sort((a, b) => (b.lastSeen ?? '').localeCompare(a.lastSeen ?? ''));
+    const note = !rows.length ? 'Nothing found. If this is empty without filters too, automatic discovery may be off (Interfaces > Neighbors > Automatic Discovery).'
+      : rows[0].source === 'arp-ndp' ? 'Automatic discovery is off, so these are only the hosts in the ARP and NDP tables now (Interfaces > Neighbors > Automatic Discovery).'
+        : !hosts.length ? `No hosts on "${f.interface}". Interfaces: ${[...new Set(rows.map(h => names?.[h.interface_name] ?? h.interface_name))].join(', ')}` : undefined;
     return {
       total: hosts.length, hosts: hosts.slice(0, Math.min(Math.max(Math.trunc(f.limit || 100), 1), 5000)),
-      ...(hosts.length ? {} : { note: 'Nothing found. If this is empty without filters too, automatic discovery may be off (Interfaces > Neighbors > Automatic Discovery).' }),
+      ...(note ? { note } : {}),
     };
   }
 

@@ -106,11 +106,25 @@ export class SystemResource {
     // The finest archive that goes back far enough.
     const at = HEALTH_ARCHIVES.findIndex(([, covers]) => covers >= hours);
     const detail = at < 0 ? HEALTH_ARCHIVES.length - 1 : at;
-    const r: any = await this.client.getEitherSpelling(
-      `/diagnostics/systemhealth/get_system_health/${report}/${detail}`, `/diagnostics/systemhealth/getSystemHealth/${report}/${detail}`);
-    if (r?.title === 'error' || !r?.set) throw new Error(`No health report "${report}". Call get_system_health without report for the list.`);
-    const series = ((r.set.data ?? []) as any[]).map(s => {
-      const values = (s.values as Array<[number, number | null]>).filter(([t, v]) => t >= from && v !== null) as Array<[number, number]>;
+    const read = async (args: string): Promise<any> => {
+      const answer: any = await this.client.getEitherSpelling(
+        `/diagnostics/systemhealth/get_system_health/${report}/${args}`, `/diagnostics/systemhealth/getSystemHealth/${report}/${args}`);
+      if (answer?.title === 'error' || !answer?.set) throw new Error(`No health report "${report}". Call get_system_health without report for the list.`);
+      return answer;
+    };
+    // 25.1 has an unused argument before the archive, and answers step 0 without it.
+    let r = await read(`${detail}`);
+    if (!r.set.step_size) r = await read(`0/${detail}`);
+    if (r.set.step_size !== HEALTH_ARCHIVES[detail][0]) throw new Error(`OPNsense returned no data set for "${report}" over ${hours} hours.`);
+    const data = (r.set.data ?? []) as Array<{ key: string; values: Array<[number, number | null]> }>;
+    // Before 26.1.9 a gap is 0, not null. When every series is 0 at once, a
+    // system report has a gap (the CPU or memory is never all 0); for traffic
+    // and packets it can also be an idle interface, so that is only noted.
+    const busy = new Set(data.flatMap(s => s.values.filter(([, v]) => v !== null && v !== 0).map(([t]) => t)));
+    const isGap = (t: number) => report.endsWith('-system') && !busy.has(t);
+    const zeros = data.some(s => s.values.some(([t, v]) => t >= from && v === 0 && !busy.has(t) && !isGap(t)));
+    const series = data.map(s => {
+      const values = s.values.filter(([t, v]) => t >= from && v !== null && !isGap(t)) as Array<[number, number]>;
       if (!values.length) return { key: s.key, points: [] };
       const all = values.map(([, v]) => v);
       const size = Math.ceil(values.length / MAX_POINTS);
@@ -126,7 +140,8 @@ export class SystemResource {
     });
     return {
       report, title: r.title?.trim(), unit: r['y-axis_label'] || undefined, hours, stepSeconds: r.set.step_size, series,
-      ...(series.some(s => s.points.length) ? {} : { note: 'No data for this period.' }),
+      ...(!series.some(s => s.points.length) ? { note: 'No data for this period.' }
+        : zeros ? { note: 'Before OPNsense 26.1.9, 0 can also mean that nothing was recorded, for example while the firewall was off.' } : {}),
     };
   }
 

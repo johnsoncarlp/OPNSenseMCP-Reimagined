@@ -16,8 +16,11 @@ const table = [
   state('2001:db8::4', '2001:db8:1::7', { dst_port: '53' }),
 ];
 const fake = (rows: unknown[]) => featureHarness(firewallLog, { readOnly: true, api: { 'POST /diagnostics/firewall/query_states': (b: any) => {
+  // As before 26.1.3: the phrase loses its colons, and without an address in it nothing matches.
+  const words = String(b.searchPhrase).replace(/:/g, '').split(' ').filter(Boolean);
+  const found = words.length ? rows.filter((r: any) => words.some(w => [r.src_addr, r.dst_addr, r.nat_addr].includes(w))) : rows;
   const from = (b.current - 1) * b.rowCount;
-  return { rows: rows.slice(from, from + b.rowCount), total: rows.length };
+  return { rows: found.slice(from, from + b.rowCount), total: found.length };
 } } });
 const run = async (args: Record<string, unknown>, rows: unknown[] = table) => JSON.parse(await fake(rows).text('list_firewall_states', args));
 
@@ -43,8 +46,14 @@ describe('list_firewall_states', () => {
     const fw = fake(table);
     await fw.text('list_firewall_states', { host: '192.0.2.4', search: 'https' });
     await fw.text('list_firewall_states', { host: '192.0.2.0/24' });
-    expect(fw.requests.map(r => r.body.searchPhrase)).toEqual(['https 192.0.2.4', '']);
+    await fw.text('list_firewall_states', { host: '2001:db8::4' });
+    expect(fw.requests.map(r => r.body.searchPhrase)).toEqual(['192.0.2.4', '', '']);
   });
+
+  it.each([['allow https', 4], ['HTTPS 198.51.100.7', 2], ['192.0.2.4', 2], ['192.0.2.40', 1], ['2001:db8::/32', 1], ['udp', 1], ['nothing', 0]])(
+    'search %j finds %s', async (search, n) => {
+      expect((await run({ search })).matched).toBe(n);
+    });
 
   it.each(['192.0.2', 'pc', '192.0.2.0/33', '192.0.2.0/24/1', '192.0.2.0/'])('refuses %j as an address', async host => {
     const fw = fake(table);

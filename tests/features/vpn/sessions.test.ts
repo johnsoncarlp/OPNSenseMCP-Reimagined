@@ -26,8 +26,10 @@ it('list_ipsec_sessions reads the tunnels of connected ones only', async () => {
     ] },
     'POST /ipsec/sessions/search_phase2': { rows: [{ name: 'c', phase2desc: 'LAN', state: 'INSTALLED', 'remote-host': '203.0.113.9', 'local-ts': '192.0.2.0/24', 'remote-ts': '198.51.100.0/24', 'bytes-in': '1', 'bytes-out': '2', 'install-time': '60' }] },
   } });
-  const r = JSON.parse(await fw.text('list_ipsec_sessions'));
+  const { connections: r } = JSON.parse(await fw.text('list_ipsec_sessions'));
   expect(r[0]).toMatchObject({ connection: 'Office', connected: true, tunnels: [{ name: 'LAN', state: 'INSTALLED', secondsUp: 60 }] });
   expect(r[1]).toMatchObject({ connection: 'con2', connected: false, tunnels: [] });
   expect(fw.requests.map(x => x.body.id).filter(Boolean)).toEqual(['con1']);
+  const none = featureHarness(vpn, { api: { 'POST /ipsec/sessions/search_phase1': { rows: [] } } });
+  expect(JSON.parse(await none.text('list_ipsec_sessions'))).toEqual({ connections: [], note: expect.stringMatching(/not running/) });
 });

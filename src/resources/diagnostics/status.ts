@@ -129,6 +129,7 @@ export class StatusResource {
     const res: any = await this.client.post('/diagnostics/portprobe/set', { portprobe: { settings } });
     if (res?.result !== 'ok') throw new Error(`OPNsense refused the port probe: ${JSON.stringify(res?.validations ?? res)}`);
     const message = String(res.response?.message ?? '');
+    if (!message) throw new Error('OPNsense gave no result, so the port was not tested.');
     return { host, port, open: /succeeded!/.test(message), message };
   }
 

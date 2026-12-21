@@ -41,7 +41,7 @@ export const FEATURES = {
   'firewall-log': { read: ['page-diagnostics-logs-firewall-dynamic', 'page-diagnostics-showstates'], write: [] },
   logs: {
     read: ['page-diagnostics-logs-system', 'page-diagnostics-logs-gateways', 'page-status-systemlogs-routing', 'page-diagnostics-logs-firewall-general', 'page-diagnostics-logs-resolver', 'page-diagnostics-logs-dnsmasq', 'page-diagnostics-logs-kea', 'page-diagnostics-logs-dhcp', 'page-status-systemlogs-ntpd', 'page-wireguard-logs', 'page-status-systemlogs-openvpn', 'page-status-systemlogs-ipsecvpn', 'page-status-systemlogs-ppp', 'page-status-systemlogs-portalauth'], write: [],
-    note: 'Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of Monit, updates and intrusion detection come with the privilege of that service',
+    note: 'Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of updates and intrusion detection come with the privilege of that service, from 26.7 on also those of Monit, DHCRelay and Hostwatch (its own log privilege); before that these three need "All pages"',
   },
   nat: {
     read: ['page-filter-snat-api', 'page-firewall-nat-portforward-edit', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-diagnostics-configurationhistory'], write: [],

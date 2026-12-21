@@ -7,7 +7,8 @@ import { OPNSenseAPIClient } from '../../api/client.js';
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const num = (v: unknown) => (v === undefined || v === null || v === '' || v === '-' ? null : Number(v));
-const mbit = (bytes: number, seconds: number) => Number(((bytes * 8) / seconds / 1e6).toFixed(3));
+const megabits = (bits: unknown) => Number((Number(bits ?? 0) / 1e6).toFixed(3));
+const mbit = (bytes: number, seconds: number) => megabits((bytes * 8) / seconds);
 
 export class TrafficResource {
   constructor(private client: OPNSenseAPIClient) {}
@@ -15,6 +16,8 @@ export class TrafficResource {
   /**
    * Counters since boot, one row per interface. netstat also has a row per
    * address, which counts part of the same traffic: only the link row is used.
+   * netstat gives incoming and outgoing drops the same name, and the outgoing
+   * one, which comes last, is the one that survives in OPNsense's answer.
    */
   async statistics(want?: string): Promise<Array<Record<string, unknown>>> {
     const r: any = await this.client.getEitherSpelling(
@@ -28,8 +31,8 @@ export class TrafficResource {
       byDevice.set(n.name, {
         device: n.name, name: label ?? n.name, mtu: num(n.mtu),
         in: { packets: num(n['received-packets']), bytes: num(n['received-bytes']), errors: num(n['received-errors']) },
-        out: { packets: num(n['sent-packets']), bytes: num(n['sent-bytes']), errors: num(n['send-errors']) },
-        drops: num(n['dropped-packets']), collisions: num(n.collisions),
+        out: { packets: num(n['sent-packets']), bytes: num(n['sent-bytes']), errors: num(n['send-errors']), drops: num(n['dropped-packets']) },
+        collisions: num(n.collisions),
       });
     }
     const rows = [...byDevice.values()];
@@ -77,7 +80,7 @@ export class TrafficResource {
       const label = `${id} (${interfaces[id].name})`;
       if (part.status !== 'ok') { out[label] = `no answer: ${part.status}`; continue; }
       out[label] = ((part.records ?? []) as any[]).slice(0, Math.min(Math.max(Math.trunc(limit) || 10, 1), 200)).map(h => ({
-        address: h.address, name: h.rname || undefined, in: h.rate_in, out: h.rate_out,
+        address: h.address, name: h.rname || undefined, inMbps: megabits(h.rate_bits_in), outMbps: megabits(h.rate_bits_out),
         peers: ((h.details ?? []) as any[]).sort((a, b) => b.rate_bits - a.rate_bits).slice(0, 3).map(d => d.address),
       }));
     }

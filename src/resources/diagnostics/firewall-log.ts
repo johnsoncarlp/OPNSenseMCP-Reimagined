@@ -101,16 +101,16 @@ export class FirewallLogResource {
   }
 
   /**
-   * The live pf state table. OPNsense only searches by text, so the exact
-   * filters run here, over every page. Paging stops early once `limit` states
+   * The live pf state table. The filters run here, over every page: OPNsense
+   * only searches by text, and before 26.1.3 a search without an address finds
+   * nothing and one for an IPv6 address loses its colons. Paging stops early once `limit` states
    * match, unless they are being counted.
    */
   async queryStates(q: FirewallStatesQuery = {}): Promise<FirewallStatesResult> {
     const limit = Math.min(Math.max(Math.trunc(q.limit || 50), 1), 1000);
     const matches = FirewallLogResource.stateFilter(q);
-    // A single address narrows the search on the firewall. A network doesn't: its text is in no row.
-    const addresses = [q.src, q.dst, q.host].filter((a): a is string => Boolean(a) && isIP(a!) !== 0);
-    const searchPhrase = [q.search, ...addresses].filter(Boolean).join(' ');
+    // A single IPv4 address narrows the search on the firewall, on every release.
+    const searchPhrase = [q.src, q.dst, q.host].filter(a => a && isIP(a) === 4).join(' ');
     const matched: any[] = [];
     let scanned = 0, total = 0;
     for (let page = 1; scanned < STATE_SCAN_MAX; page++) {
@@ -158,7 +158,14 @@ export class FirewallLogResource {
     const host = q.host ? addressMatcher(q.host, 'host') : null;
     const port = q.port === undefined || (q.port as unknown) === '' ? null : String(q.port);
     const proto = q.proto?.toLowerCase();
-    return r => (!src || src(r.src_addr)) && (!dst || dst(r.dst_addr))
+    // Every word must be in the row: an address or network as such, other text in any column.
+    const words = (q.search ?? '').toLowerCase().split(/\s+/).filter(Boolean).map(word => {
+      const address = isIP(word.split('/')[0]) ? addressMatcher(word, 'search') : null;
+      return (r: any) => (address
+        ? [r.src_addr, r.dst_addr, r.nat_addr, r.gateway].some(a => a && address(a))
+        : Object.values(r).some(v => String(v).toLowerCase().includes(word)));
+    });
+    return r => words.every(w => w(r)) && (!src || src(r.src_addr)) && (!dst || dst(r.dst_addr))
       && (!host || host(r.src_addr) || host(r.dst_addr))
       && (!port || String(r.src_port) === port || String(r.dst_port) === port)
       && (!proto || String(r.proto).toLowerCase() === proto)

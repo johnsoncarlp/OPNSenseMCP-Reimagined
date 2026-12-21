@@ -23,7 +23,7 @@ export class VpnSessionResource {
     }));
   }
 
-  async ipsec(): Promise<unknown[]> {
+  async ipsec(): Promise<{ connections: unknown[]; note?: string }> {
     const r: any = await this.client.post('/ipsec/sessions/search_phase1', ALL);
     const out: unknown[] = [];
     for (const c of (r?.rows ?? []) as any[]) {
@@ -38,6 +38,6 @@ export class VpnSessionResource {
         })),
       });
     }
-    return out;
+    return { connections: out, ...(out.length ? {} : { note: 'None. OPNsense answers the same when IPsec is not running.' }) };
   }
 }

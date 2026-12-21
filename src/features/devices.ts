@@ -98,7 +98,7 @@ export default defineFeature({
           // No lease: hosts with a fixed address show up in host discovery only.
           const seen = results.length ? [] : await res.hostwatch.byMac(args.mac as string).catch(() => []);
           if (seen.length) {
-            return { content: [{ type: 'text', text: seen.map(h => `${h.ip} (${h.mac}) on ${h.interface}, no DHCP lease, last seen ${h.lastSeen}`).join('\n') }] };
+            return { content: [{ type: 'text', text: seen.map(h => `${h.ip} (${h.mac}) on ${h.interface}, no DHCP lease${h.lastSeen ? `, last seen ${h.lastSeen}` : ''}`).join('\n') }] };
           }
 
           if (results.length === 0) {
@@ -130,12 +130,12 @@ export default defineFeature({
     },
     {
       name: 'list_discovered_hosts',
-      description: 'Hosts seen on the network with MAC, address (IPv4 and IPv6), interface, manufacturer and when first and last seen. Also finds hosts without a DHCP lease.',
+      description: 'Hosts seen on the network with MAC, address (IPv4 and IPv6), interface, manufacturer and, from OPNsense 26.1 on, when first and last seen. Also finds hosts without a DHCP lease.',
       inputSchema: {
         type: 'object',
         properties: {
           search: { type: 'string', description: 'Text in any column: address, MAC, manufacturer' },
-          interface: { type: 'string', description: 'Only this interface, by name (LAN)' },
+          interface: { type: 'string', description: 'Only this interface, by name, e.g. LAN' },
           limit: { type: 'number', description: 'Hosts to return, last seen first (default 100, max 5000)' }
         }
       },

@@ -23,6 +23,11 @@ describe('search_dns_queries', () => {
     expect(client).toBe('192.0.2.5');
     expect(timeEnd - timeStart).toBe(86400);
   });
+  it('refuses a client that is not an address: OPNsense would answer for all of them', async () => {
+    const fw = run([q('a.example')]);
+    expect(await fw.text('search_dns_queries', { client: 'laptop' })).toMatch(/must be an IP address/);
+    expect(fw.requests).toEqual([]);
+  });
   it('says so when queries are not recorded', async () => {
     expect(JSON.parse(await run([], '0').text('search_dns_queries')).note).toMatch(/not recording/);
     expect(JSON.parse(await run([]).text('search_dns_queries')).note).toBeUndefined();
@@ -60,4 +65,5 @@ it('get_dns_stats turns the maps into lists, and says when nothing is recorded',
 it('reverse_lookup answers null for an address without a name', async () => {
   const fw = featureHarness(dns, { api: { 'GET /diagnostics/dns/reverse_lookup?address[]=192.0.2.1&address[]=2001%3Adb8%3A%3A1': { '192.0.2.1': 'pc.example.net', '2001:db8::1': '2001:db8::1' } } });
   expect(JSON.parse(await fw.text('reverse_lookup', { addresses: ['192.0.2.1', '2001:db8::1'] }))).toEqual({ '192.0.2.1': 'pc.example.net', '2001:db8::1': null });
+  expect(await fw.text('reverse_lookup', { addresses: ['192.0.2.1', 'pc'] })).toMatch(/Not an IP address: "pc"/);
 });

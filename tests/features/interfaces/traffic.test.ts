@@ -14,7 +14,7 @@ const statistics = {
 };
 
 describe('get_interface_statistics', () => {
-  const row = { device: 'igc0', name: 'LAN', mtu: 1500, in: { packets: 10, bytes: 100, errors: 2 }, out: { packets: 20, bytes: 200, errors: 3 }, drops: 1, collisions: 0 };
+  const row = { device: 'igc0', name: 'LAN', mtu: 1500, in: { packets: 10, bytes: 100, errors: 2 }, out: { packets: 20, bytes: 200, errors: 3, drops: 1 }, collisions: 0 };
   it('returns one row per interface, from the link row', async () => {
     const fw = featureHarness(interfaces, { api: { 'GET /diagnostics/interface/get_interface_statistics': statistics } });
     const rows = JSON.parse(await fw.text('get_interface_statistics'));
@@ -43,14 +43,14 @@ it('get_interface_traffic compares two readings', async () => {
 });
 
 it('get_top_talkers asks for every interface, or the one named', async () => {
-  const host = { address: '192.0.2.5', rname: 'pc.example.net', rate_in: '1 mb', rate_out: '2 kb', details: [{ address: '198.51.100.7', rate_bits: 1 }, { address: '198.51.100.8', rate_bits: 9 }] };
+  const host = { address: '192.0.2.5', rname: 'pc.example.net', rate_in: '1 mb', rate_out: '2 kb', rate_bits_in: 1_000_000, rate_bits_out: 2000, details: [{ address: '198.51.100.7', rate_bits: 1 }, { address: '198.51.100.8', rate_bits: 9 }] };
   const fw = featureHarness(diagnostics, { api: {
     'GET /diagnostics/traffic/interface': reading(1, 0),
     'GET /diagnostics/traffic/top/lan,wan': { lan: { status: 'ok', records: [host] }, wan: { status: 'timeout', records: [] } },
     'GET /diagnostics/traffic/top/lan': { lan: { status: 'ok', records: [] } },
   } });
   expect(JSON.parse(await fw.text('get_top_talkers'))).toEqual({
-    'lan (LAN)': [{ address: '192.0.2.5', name: 'pc.example.net', in: '1 mb', out: '2 kb', peers: ['198.51.100.8', '198.51.100.7'] }],
+    'lan (LAN)': [{ address: '192.0.2.5', name: 'pc.example.net', inMbps: 1, outMbps: 0.002, peers: ['198.51.100.8', '198.51.100.7'] }],
     'wan (WAN)': 'no answer: timeout',
   });
   expect(JSON.parse(await fw.text('get_top_talkers', { interface: 'igc0' }))).toEqual({ 'lan (LAN)': [] });
@@ -64,6 +64,11 @@ describe('port_probe', () => {
     expect(open.requests[0].body).toEqual({ portprobe: { settings: { hostname: '192.0.2.1', port: '443', ipproto: 'inet', showtext: '0' } } });
     const closed = probe({ result: 'ok', response: { message: 'nc: connect to 192.0.2.1 port 9 (tcp) failed: Connection refused' } });
     expect(JSON.parse(await closed.text('port_probe', { host: '192.0.2.1', port: 9 }))).toMatchObject({ open: false, message: expect.stringContaining('refused') });
+  });
+  it('does not call a port closed when nothing was tested', async () => {
+    for (const response of [null, { message: '' }]) {
+      expect(await probe({ result: 'ok', response }).text('port_probe', { host: '192.0.2.1', port: 9 })).toMatch(/was not tested/);
+    }
   });
   it('passes on what OPNsense refuses', async () => {
     expect(await probe({ result: 'failed', validations: { 'portprobe.settings.port': 'Please specify a valid port number' } }).text('port_probe', { host: 'x', port: 99999 })).toMatch(/valid port number/);
