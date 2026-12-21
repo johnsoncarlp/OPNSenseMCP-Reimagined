@@ -3,7 +3,7 @@
 
 // The state of the firewall itself: the dashboard's system widgets, System >
 // Diagnostics > Activity and Services, and Reporting > Health.
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const mb = (bytes: unknown) => Math.round(Number(bytes) / 1024 / 1024);
@@ -145,6 +145,9 @@ export class SystemResource {
     };
   }
 
+  /** Start, stop or restart a service (see controlService). */
+  control(id: string, action: 'start' | 'stop' | 'restart') { return controlService(this.client, id, action); }
+
   /** Every service OPNsense knows, plugins included. */
   async services(running?: boolean): Promise<Array<Record<string, unknown>>> {
     const r: any = await this.client.post('/core/service/search', { current: 1, rowCount: -1, searchPhrase: '' });
@@ -152,6 +155,37 @@ export class SystemResource {
       .map(s => ({ id: s.id, description: s.description, running: Number(s.running) === 1, locked: Number(s.locked) === 1 }))
       .filter(s => running === undefined || s.running === running);
   }
+}
+
+/** Services that carry the API itself: stopping or restarting them cuts this server off mid-call. */
+const API_SERVICES = new Set(['configd', 'webgui']);
+
+/**
+ * Start, stop or restart a service by its id from list_services (#194). OPNsense
+ * always answers "ok", so the result is read back from the service list.
+ */
+export async function controlService(client: OPNSenseAPIClient, id: string, action: 'start' | 'stop' | 'restart',
+  wait: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))): Promise<Record<string, unknown>> {
+  const list = async () => (((await client.post('/core/service/search', { current: 1, rowCount: -1, searchPhrase: '' })) as any)?.rows ?? []) as any[];
+  const before = (await list()).find(s => s.id === id);
+  if (!before) throw new Error(`There is no service "${id}". Use list_services for the ids`);
+  const [name, instance = ''] = String(id).split('/');
+  if (API_SERVICES.has(name)) throw new Error(`"${id}" serves the API this server uses: ${action === 'start' ? 'it is running if this call arrived' : 'that would cut it off'}. Use the web interface or the console`);
+  const locked = Number(before.locked) === 1;
+  if (locked && action === 'stop') throw new Error(`"${id}" is locked: OPNsense does not offer to stop it`);
+  const res = await client.post(`/core/service/${action}/${encodeURIComponent(name)}${instance ? '/' + encodeURIComponent(instance) : ''}`, {});
+  const was = Number(before.running) === 1;
+  if (isDryRunResponse(res)) return { service: id, action, dryRun: true, wasRunning: was };
+  if ((res as any)?.result !== 'ok') throw new Error(`OPNsense did not ${action} "${id}": ${JSON.stringify(res)}`);
+  const want = action !== 'stop';
+  if (locked) return { service: id, action, wasRunning: was, running: 'not checked: OPNsense does not report the state of a locked service reliably' };
+  let now: any;
+  for (let i = 0; i < 15; i++) {
+    now = (await list()).find(s => s.id === id);
+    if ((Number(now?.running) === 1) === want) return { service: id, action, wasRunning: was, running: want };
+    await wait(1000);
+  }
+  throw new Error(`OPNsense answered "ok", but "${id}" is ${Number(now?.running) === 1 ? 'still running' : 'not running'} 15 seconds later`);
 }
 
 const round = (n: number) => Number(n.toPrecision(5));

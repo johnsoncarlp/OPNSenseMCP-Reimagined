@@ -3,7 +3,7 @@
 
 // Tools: System health and services.
 import { SystemResource } from '../resources/diagnostics/system.js';
-import { defineFeature } from './define.js';
+import { defineFeature, required } from './define.js';
 
 export default defineFeature({
   name: 'system',
@@ -55,6 +55,22 @@ export default defineFeature({
       writes: 'none',
       requires: { minVersion: '23.1.5' },
       json: ({ res, args }) => res.system.services(typeof args.running === 'boolean' ? args.running : undefined),
+    },
+    {
+      name: 'control_service',
+      description: 'Start, stop or restart a service, for example one an update left running on its old version. Waits until list_services shows the new state. The web interface and configd are refused: they carry the API. Stopping a locked service is refused too.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          service: { type: 'string', description: 'The id from list_services, such as unbound or openvpn/1' },
+          action: { type: 'string', enum: ['start', 'stop', 'restart'] },
+        },
+        required: ['service', 'action'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '23.1.5' },  // core/service
+      json: ({ res, args }) => res.system.control( required(args, 'service'), required(args, 'action') as 'start' | 'stop' | 'restart'),
     },
   ],
 });

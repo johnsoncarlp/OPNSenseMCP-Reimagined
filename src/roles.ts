@@ -35,7 +35,7 @@ const CONTROLLERS: Readonly<Record<string, { features: readonly string[]; operat
   'acmeclient/settings': { features: ['acme'] },
   'core/backup': { features: ['backups'], admin: true },
   'core/firmware': { features: ['firmware'], admin: true },
-  'core/service': { features: ['system'] },
+  'core/service': { features: ['system'], operate: ['start', 'stop', 'restart'] },
   'core/snapshots': { features: ['firmware'] },
   'core/system': { features: ['system'] },
   'diagnostics/activity': { features: ['system'] },

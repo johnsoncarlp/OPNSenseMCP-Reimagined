@@ -8,6 +8,7 @@ exports[`built-in roles admin permits these tools 1`] = `
   "get_top_processes",
   "get_system_health",
   "list_services",
+  "control_service",
   "list_firewall_rules",
   "get_firewall_rule",
   "create_firewall_rule",
@@ -269,6 +270,7 @@ exports[`built-in roles operator permits these tools 1`] = `
   "get_top_processes",
   "get_system_health",
   "list_services",
+  "control_service",
   "list_firewall_rules",
   "get_firewall_rule",
   "toggle_firewall_rule",
@@ -476,6 +478,7 @@ exports[`built-in roles viewer permits these tools 1`] = `
 
 exports[`tool levels has these as operate 1`] = `
 [
+  "control_service",
   "toggle_firewall_rule",
   "toggle_firewall_rule_log",
   "alias_table_add",
