@@ -38,7 +38,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
   `floating`, several interfaces, `quick`, and from OPNsense 26.1 on direction
   `any`. Both, and `create_firewall_preset`, say in which tier the rule is.
 - Categories: `list_firewall_categories`, `create_firewall_category` and
-  `delete_firewall_category`, and `categories` on a rule (#39). They need the
+  `delete_firewall_category`, and `categories` on a rule (#39). A category that a rule still uses is not deleted, also on 25.1, where OPNsense itself allows it. They need the
   privilege "Firewall: Categories".
 - `export_firewall_rules` returns the rules as CSV (OPNsense 26.1 and later) (#39).
 - Log files: `read_log` reads the system, audit, gateway, Kea, Unbound and other logs, with filters on words, severity and age (#48).

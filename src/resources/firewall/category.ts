@@ -39,7 +39,10 @@ export class FirewallCategoryResource {
     return { uuid: res.uuid };
   }
 
-  /** Delete by UUID or exact name. OPNsense refuses while a rule or alias uses the category. */
+  /**
+   * Delete by UUID or exact name, not while a rule uses it. OPNsense refuses
+   * only for rules it finds; 25.1 does not look at rules made through the API.
+   */
   async delete(category: string): Promise<FirewallCategory> {
     const all = await this.list();
     const wanted = category.trim();
@@ -47,6 +50,12 @@ export class FirewallCategoryResource {
       ? all.find(c => c.uuid.toLowerCase() === wanted.toLowerCase())
       : all.find(c => c.name === wanted);
     if (!found) throw new Error(`There is no category ${JSON.stringify(wanted)}. Categories: ${all.map(c => c.name).join(', ') || 'none'}`);
+    const rules = Object.entries<any>((await this.client.get('/firewall/filter/get'))?.filter?.rules?.rule ?? {})
+      .filter(([, r]) => Number(r?.categories?.[found.uuid]?.selected) === 1);
+    if (rules.length) {
+      throw new Error(`Category "${found.name}" is still used by ${rules.length} rule${rules.length > 1 ? 's' : ''}: ` +
+        rules.slice(0, 10).map(([uuid, r]) => r.description || uuid).join(', '));
+    }
     const res = await this.client.post(`/firewall/category/del_item/${found.uuid}`);
     if (!isDryRunResponse(res) && res?.result !== 'deleted') throw new Error(`OPNsense did not delete the category: ${JSON.stringify(res)}`);
     return found;

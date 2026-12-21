@@ -14,10 +14,20 @@ const harness = (opts: HarnessOptions = {}) => featureHarness(rules, { ...opts, 
   'POST /firewall/category/add_item': (b: any) => b.category.name === 'web'
     ? { result: 'failed', validations: { 'category.name': 'A category with this name already exists.' } } : { result: 'saved', uuid: id(3) },
   [`POST /firewall/category/del_item/${id(1)}`]: { result: 'deleted' },
+  'GET /firewall/filter/get': { filter: { rules: { rule: { [id(7)]: { description: 'other', categories: { [id(1)]: { value: 'web', selected: 0 } } } } } } },
   ...opts.api,
 } });
 
 describe('firewall categories', () => {
+  it('refuses to delete one a rule still uses, which 25.1 itself allows', async () => {
+    const fw = harness({ api: { 'GET /firewall/filter/get': { filter: { rules: { rule: {
+      [id(7)]: { description: 'Allow web', categories: { [id(1)]: { value: 'web', selected: 1 } } },
+      [id(8)]: { description: '', categories: { [id(1)]: { value: 'web', selected: 1 }, [id(2)]: { value: 'temporary', selected: 0 } } },
+    } } } } } });
+    expect(await fw.text('delete_firewall_category', { category: 'web' })).toMatch(new RegExp(`still used by 2 rules: Allow web, ${id(8)}`));
+    expect(fw.requests.some(r => r.path.includes('del_item'))).toBe(false);
+  });
+
   it('lists them', async () => {
     expect(JSON.parse(await harness().text('list_firewall_categories'))).toEqual({ categories: [
       { uuid: id(1), name: 'web', color: '2e7d32', automatic: false }, { uuid: id(2), name: 'temporary', color: '', automatic: true },
