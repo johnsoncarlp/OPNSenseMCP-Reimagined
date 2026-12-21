@@ -24,7 +24,11 @@ export default defineFeature({
           host: { type: 'string', description: 'OPNsense hostname or IP, optionally with port; https:// is assumed unless a URL is given' },
           apiKey: { type: 'string', description: 'API key' },
           apiSecret: { type: 'string', description: 'API secret' },
-          verifySsl: { type: 'boolean', description: 'Verify SSL certificate', default: true }
+          verifySsl: { type: 'boolean', description: 'Verify SSL certificate', default: true },
+          clientCertPath: { type: 'string', description: 'Client certificate file (PEM), with clientKeyPath, if the web GUI asks for one' },
+          clientKeyPath: { type: 'string', description: 'Key file of the client certificate' },
+          clientCertPfxPath: { type: 'string', description: 'Client certificate and key as one PKCS#12 file, instead of the two above' },
+          clientCertPassphrase: { type: 'string', description: 'Passphrase of the client key or PKCS#12 file' }
         },
         required: ['host', 'apiKey', 'apiSecret']
       },

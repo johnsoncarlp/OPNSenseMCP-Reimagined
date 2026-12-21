@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `nat_list_outbound`, `nat_analyze_config` and `nat_delete_outbound_rule` (by description) say when manual outbound rules may exist but could not be read, and which privilege is missing. Before, on 26.1.11 and later in automatic or disabled mode, an API key without "Diagnostics: Configuration History" got answers as if there were none (#187).
 - `get_firmware_status` answers `updatesAvailable: null` (unknown) when no update check has run or the last one failed, instead of `false`, which read as "up to date". It also returns OPNsense's own `status` and `statusMessage`, and counts updates that only remove or downgrade packages (#188).
+- Every tool's arguments are checked against its schema before it runs (#121). Before, a wrong type or a misspelled argument could be silently ignored.
+  - A missing argument, a wrong type or a value that isn't in the list is refused. The message names the argument, and nothing is sent to the firewall.
+  - Harmless mismatches are converted: `"5"` for `5`, `true` for `"1"`, `TCP` for `tcp`, one text for a list of texts. `null` for an optional argument counts as not given.
+  - An unknown argument is refused by a tool that makes changes. A read-only tool, or one that takes no arguments, runs without it and says so in its answer.
+- Schemas list what the tools already accepted (#121): the server and ACL options of `haproxy_backend_create` and `haproxy_frontend_create` (an ACL's `value` is required), the `first` and `static-rr` balance methods, `snaplen` and `description` of `capture_packets`, the client certificate settings of `configure`, the `advanced` mode of `nat_set_mode`, and the `rdr`, `nat` and `binat` actions of `get_firewall_log`.
 
 ## [1.2.1] - 2026-12-13
 

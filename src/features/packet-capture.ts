@@ -50,6 +50,8 @@ export default defineFeature({
           count: { type: 'number', description: 'Stop after this many packets (default 200)' },
           detail: { type: 'string', enum: ['normal', 'medium', 'high'], description: 'Decode detail (default normal)' },
           promiscuous: { type: 'boolean', description: 'Promiscuous mode (default off)' },
+          snaplen: { type: 'number', description: 'Bytes captured per packet' },
+          description: { type: 'string', description: 'Label for the job, useful with keep' },
           keep: { type: 'boolean', description: 'Keep the capture on the firewall to download it afterwards' }
         },
         required: ['interfaces']
@@ -139,9 +141,6 @@ export default defineFeature({
       writes: 'local',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => {
-        if (args.path !== undefined) {
-          throw new McpError(ErrorCode.InvalidParams, 'download_packet_capture no longer takes "path". Pass "fileName" (a plain file name); the file is saved in the captures directory (CAPTURE_PATH, default ~/.opnsense-mcp/captures).');
-        }
         return { savedTo: await res.captures.download(jobId(args), args.fileName as string | undefined) };
       },
     },

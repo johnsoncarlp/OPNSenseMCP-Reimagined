@@ -57,13 +57,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_alias was not run: alias is required. It takes: alias."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_alias was not run: alias is required. It takes: alias."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: alias is required"
+          "error": "MCP error -32602: MCP error -32602: get_firewall_alias was not run: alias is required. It takes: alias."
         }
       }
     },
@@ -113,13 +113,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required; content is required. It takes: name, type, content, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name, type and content (array) are required"
+          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required; content is required. It takes: name, type, content, description, enabled."
         }
       }
     },
@@ -176,13 +176,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: update_firewall_alias was not run: alias is required. It takes: alias, content, addEntries, removeEntries, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: alias is required"
+          "error": "MCP error -32602: MCP error -32602: update_firewall_alias was not run: alias is required. It takes: alias, content, addEntries, removeEntries, description, enabled."
         }
       }
     },
@@ -210,13 +210,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_firewall_alias was not run: alias is required. It takes: alias."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: alias is required"
+          "error": "MCP error -32602: MCP error -32602: delete_firewall_alias was not run: alias is required. It takes: alias."
         }
       }
     },
@@ -246,13 +246,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_alias_contents was not run: alias is required. It takes: alias, limit."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_alias_contents was not run: alias is required. It takes: alias, limit."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: alias is required"
+          "error": "MCP error -32602: MCP error -32602: get_alias_contents was not run: alias is required. It takes: alias, limit."
         }
       }
     },
@@ -278,13 +278,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_aliases_for_ip was not run: ip is required. It takes: ip."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_aliases_for_ip was not run: ip is required. It takes: ip."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: ip is required"
+          "error": "MCP error -32602: MCP error -32602: find_aliases_for_ip was not run: ip is required. It takes: ip."
         }
       }
     }

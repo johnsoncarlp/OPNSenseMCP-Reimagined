@@ -102,13 +102,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: update_gateway was not run: gateway is required. It takes: gateway, disabled, monitor, monitorDisable, priority, weight, forceDown, defaultGateway, description, latencyLow, latencyHigh, lossLow, lossHigh."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_gateway' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: gateway is required"
+          "error": "MCP error -32602: MCP error -32602: update_gateway was not run: gateway is required. It takes: gateway, disabled, monitor, monitorDisable, priority, weight, forceDown, defaultGateway, description, latencyLow, latencyHigh, lossLow, lossHigh."
         }
       }
     },
@@ -194,7 +194,7 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: create_gateway_group was not run: name is required; tiers is required. It takes: name, tiers, trigger, poolOptions, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_gateway_group' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
@@ -265,7 +265,7 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: update_gateway_group was not run: group is required. It takes: group, name, tiers, trigger, poolOptions, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_gateway_group' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
@@ -299,7 +299,7 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_gateway_group was not run: group is required. It takes: group."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'delete_gateway_group' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
@@ -393,13 +393,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_route was not run: destination is required; gateway is required. It takes: destination, gateway, family."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'delete_route' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: destination is required"
+          "error": "MCP error -32602: MCP error -32602: delete_route was not run: destination is required; gateway is required. It takes: destination, gateway, family."
         }
       }
     }

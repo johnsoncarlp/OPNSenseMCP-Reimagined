@@ -115,8 +115,8 @@ export default defineFeature({
         properties: {
           mode: {
             type: 'string',
-            enum: ['automatic', 'hybrid', 'manual', 'disabled'],
-            description: 'NAT mode to set'
+            enum: ['automatic', 'hybrid', 'manual', 'advanced', 'disabled'],
+            description: "NAT mode to set ('advanced' is OPNsense's name for manual)"
           }
         },
         required: ['mode']

@@ -156,9 +156,10 @@
               "automatic",
               "hybrid",
               "manual",
+              "advanced",
               "disabled"
             ],
-            "description": "NAT mode to set"
+            "description": "NAT mode to set ('advanced' is OPNsense's name for manual)"
           }
         },
         "required": [
@@ -174,13 +175,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: nat_set_mode was not run: mode is required. It takes: mode."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'nat_set_mode' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: mode parameter is required"
+          "error": "MCP error -32602: MCP error -32602: nat_set_mode was not run: mode is required. It takes: mode."
         }
       }
     },
@@ -233,13 +234,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: nat_create_outbound_rule was not run: interface is required; source_net is required; destination_net is required. It takes: interface, source_net, destination_net, target, nonat, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'nat_create_outbound_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: interface, source_net, and destination_net parameters are required"
+          "error": "MCP error -32602: MCP error -32602: nat_create_outbound_rule was not run: interface is required; source_net is required; destination_net is required. It takes: interface, source_net, destination_net, target, nonat, description, enabled."
         }
       }
     },
@@ -335,13 +336,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: nat_create_port_forward was not run: interface is required; protocol is required; destination_port is required; target is required. It takes: interface, protocol, destination_port, target, local_port, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'nat_create_port_forward' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: interface, protocol, destination_port, and target parameters are required"
+          "error": "MCP error -32602: MCP error -32602: nat_create_port_forward was not run: interface is required; protocol is required; destination_port is required; target is required. It takes: interface, protocol, destination_port, target, local_port, description, enabled."
         }
       }
     },
@@ -369,13 +370,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: nat_delete_port_forward was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'nat_delete_port_forward' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: nat_delete_port_forward was not run: uuid is required. It takes: uuid."
         }
       }
     },

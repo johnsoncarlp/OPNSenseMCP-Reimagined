@@ -75,7 +75,7 @@ export default defineFeature({
           mode: { type: 'string', enum: ['http', 'tcp'], description: 'Backend mode' },
           balance: {
             type: 'string',
-            enum: ['roundrobin', 'leastconn', 'source', 'uri', 'hdr', 'random'],
+            enum: ['roundrobin', 'leastconn', 'source', 'uri', 'hdr', 'random', 'first', 'static-rr'],
             description: 'Load balancing algorithm'
           },
           servers: {
@@ -88,7 +88,16 @@ export default defineFeature({
                 address: { type: 'string' },
                 port: { type: 'number' },
                 ssl: { type: 'boolean' },
-                verify: { type: 'string', enum: ['none', 'required'] }
+                verify: { type: 'string', enum: ['none', 'required'] },
+                sslVerify: { type: 'boolean', description: 'Verify the server certificate' },
+                sslSNI: { type: 'string', description: 'SNI host name to send' },
+                sslCA: { type: 'string', description: 'CA certificate uuid to verify with' },
+                weight: { type: 'number' },
+                backup: { type: 'boolean', description: 'Use only when the other servers are down' },
+                enabled: { type: 'boolean' },
+                checkEnabled: { type: 'boolean', description: 'Health checks' },
+                checkInterval: { type: 'number' },
+                maxConnections: { type: 'number' }
               },
               required: ['name', 'address', 'port']
             }
@@ -215,9 +224,12 @@ export default defineFeature({
               type: 'object',
               properties: {
                 name: { type: 'string' },
-                expression: { type: 'string' }
+                expression: { type: 'string', description: 'Expression type, as in haproxy_acl_create' },
+                value: { type: 'string', description: 'Value to match' },
+                negate: { type: 'boolean' },
+                enabled: { type: 'boolean' }
               },
-              required: ['name', 'expression']
+              required: ['name', 'expression', 'value']
             }
           },
           description: { type: 'string' }

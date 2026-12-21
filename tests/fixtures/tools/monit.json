@@ -125,13 +125,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_add_service was not run: name is required; type is required. It takes: name, type, enabled, description, address, path, tests, depends."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_add_service' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name and type are required"
+          "error": "MCP error -32602: MCP error -32602: monit_add_service was not run: name is required; type is required. It takes: name, type, enabled, description, address, path, tests, depends."
         }
       }
     },
@@ -182,13 +182,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_update_service was not run: uuid is required. It takes: uuid, enabled, description, address, path, tests."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_update_service' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: monit_update_service was not run: uuid is required. It takes: uuid, enabled, description, address, path, tests."
         }
       }
     },
@@ -216,13 +216,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_delete_service was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_delete_service' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: monit_delete_service was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -277,13 +277,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_add_test was not run: name is required; type is required; condition is required. It takes: name, type, condition, action, path."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_add_test' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name, type, and condition are required"
+          "error": "MCP error -32602: MCP error -32602: monit_add_test was not run: name is required; type is required; condition is required. It takes: name, type, condition, action, path."
         }
       }
     },
@@ -331,13 +331,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_update_test was not run: uuid is required. It takes: uuid, condition, action, path."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_update_test' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: monit_update_test was not run: uuid is required. It takes: uuid, condition, action, path."
         }
       }
     },
@@ -365,13 +365,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_delete_test was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_delete_test' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: monit_delete_test was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -428,13 +428,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_add_alert was not run: recipient is required. It takes: recipient, enabled, events, not_on, format, reminder, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_add_alert' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: recipient is required"
+          "error": "MCP error -32602: MCP error -32602: monit_add_alert was not run: recipient is required. It takes: recipient, enabled, events, not_on, format, reminder, description."
         }
       }
     },
@@ -489,13 +489,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_update_alert was not run: uuid is required. It takes: uuid, enabled, events, not_on, format, reminder, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_update_alert' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: monit_update_alert was not run: uuid is required. It takes: uuid, enabled, events, not_on, format, reminder, description."
         }
       }
     },
@@ -523,13 +523,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: monit_delete_alert was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'monit_delete_alert' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: monit_delete_alert was not run: uuid is required. It takes: uuid."
         }
       }
     }

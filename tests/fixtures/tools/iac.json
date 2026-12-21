@@ -55,13 +55,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: iac_plan_deployment was not run: name is required; resources is required. It takes: name, resources, dryRun."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: iac_plan_deployment was not run: name is required; resources is required. It takes: name, resources, dryRun."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: Invalid deployment name undefined. Deployment names are 1-64 letters, digits, \".\", \"_\" or \"-\", and do not start with a dot."
+          "error": "MCP error -32602: MCP error -32602: iac_plan_deployment was not run: name is required; resources is required. It takes: name, resources, dryRun."
         }
       }
     },
@@ -93,13 +93,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: iac_apply_deployment was not run: planId is required. It takes: planId, autoApprove."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'iac_apply_deployment' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: Plan not found: undefined"
+          "error": "MCP error -32602: MCP error -32602: iac_apply_deployment was not run: planId is required. It takes: planId, autoApprove."
         }
       }
     },
@@ -131,13 +131,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: iac_destroy_deployment was not run: deploymentId is required. It takes: deploymentId, force."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'iac_destroy_deployment' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: Invalid deployment name undefined. Deployment names are 1-64 letters, digits, \".\", \"_\" or \"-\", and do not start with a dot."
+          "error": "MCP error -32602: MCP error -32602: iac_destroy_deployment was not run: deploymentId is required. It takes: deploymentId, force."
         }
       }
     },

@@ -134,7 +134,7 @@ describe('firewall rule address family', () => {
 
   it('rejects any other value, and sends nothing', async () => {
     for (const [tool, args] of [['create_firewall_rule', base], ['update_firewall_rule', { uuid: UUID }]] as const) {
-      expect(await call(tool, { ...args, ipprotocol: 'ipv6' })).toMatch(/ipprotocol must be inet, inet6 or inet46/);
+      expect(await call(tool, { ...args, ipprotocol: 'ipv6' })).toMatch(/ipprotocol must be one of "inet", "inet6", "inet46"/);
     }
     expect(bodies).toEqual({});
   }, 30000);

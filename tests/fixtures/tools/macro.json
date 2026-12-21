@@ -25,13 +25,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_start_recording was not run: name is required; description is required. It takes: name, description."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_start_recording was not run: name is required; description is required. It takes: name, description."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name and description parameters are required"
+          "error": "MCP error -32602: MCP error -32602: macro_start_recording was not run: name is required; description is required. It takes: name, description."
         }
       }
     },
@@ -117,13 +117,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_play was not run: id is required. It takes: id, parameters, dryRun."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'macro_play' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+          "error": "MCP error -32602: MCP error -32602: macro_play was not run: id is required. It takes: id, parameters, dryRun."
         }
       }
     },
@@ -147,13 +147,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_delete was not run: id is required. It takes: id."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_delete was not run: id is required. It takes: id."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+          "error": "MCP error -32602: MCP error -32602: macro_delete was not run: id is required. It takes: id."
         }
       }
     },
@@ -177,13 +177,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_analyze was not run: id is required. It takes: id."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_analyze was not run: id is required. It takes: id."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+          "error": "MCP error -32602: MCP error -32602: macro_analyze was not run: id is required. It takes: id."
         }
       }
     },
@@ -212,13 +212,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_generate_tool was not run: id is required. It takes: id, save."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: macro_generate_tool was not run: id is required. It takes: id, save."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: id parameter is required"
+          "error": "MCP error -32602: MCP error -32602: macro_generate_tool was not run: id is required. It takes: id, save."
         }
       }
     }

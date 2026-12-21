@@ -74,13 +74,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: acme_update_certificate was not run: uuid is required. It takes: uuid, renew_interval, restart_actions, auto_renewal, enabled, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'acme_update_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: acme_update_certificate was not run: uuid is required. It takes: uuid, renew_interval, restart_actions, auto_renewal, enabled, description."
         }
       }
     },
@@ -108,13 +108,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: acme_renew_certificate was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'acme_renew_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: acme_renew_certificate was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -142,13 +142,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: acme_sign_certificate was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'acme_sign_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: acme_sign_certificate was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -176,13 +176,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: acme_revoke_certificate was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'acme_revoke_certificate' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: acme_revoke_certificate was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -224,13 +224,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: acme_add_action was not run: name is required; type is required. It takes: name, type, enabled, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'acme_add_action' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name and type are required"
+          "error": "MCP error -32602: MCP error -32602: acme_add_action was not run: name is required; type is required. It takes: name, type, enabled, description."
         }
       }
     },
@@ -258,13 +258,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: acme_delete_action was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'acme_delete_action' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid is required"
+          "error": "MCP error -32602: MCP error -32602: acme_delete_action was not run: uuid is required. It takes: uuid."
         }
       }
     }

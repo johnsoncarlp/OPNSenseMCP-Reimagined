@@ -15,6 +15,7 @@ class Widgets {
 }
 
 const schema = { type: 'object' as const, properties: {} };
+const named = { type: 'object' as const, properties: { name: { type: 'string' } } };
 const text = (t: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(t) }] });
 
 const widgets = defineFeature({
@@ -25,7 +26,7 @@ const widgets = defineFeature({
   tools: [
     { name: 'list_widgets', description: 'List the widgets', inputSchema: schema, writes: 'none', requires: { minVersion: '24.1', plugin: 'os-widget' },
       handler: async ({ res }) => text(await res.widgets.list()) },
-    { name: 'add_widget', description: 'Add one widget', inputSchema: schema, writes: 'firewall', requires: { sshBefore: '26.1.11' },
+    { name: 'add_widget', description: 'Add one widget', inputSchema: named, writes: 'firewall', requires: { sshBefore: '26.1.11' },
       handler: async ({ res, args, ctx }) => { await res.widgets.add(args.name); return text(ctx.writeDone(`added ${args.name}`)); } },
   ],
 });
@@ -39,7 +40,7 @@ describe('feature registry', () => {
   it('lists the tools in order, with only the MCP definition fields', () => {
     expect(registerFeatures([widgets]).map(t => t.definition)).toEqual([
       { name: 'list_widgets', description: 'List the widgets', inputSchema: schema },
-      { name: 'add_widget', description: 'Add one widget', inputSchema: schema },
+      { name: 'add_widget', description: 'Add one widget', inputSchema: named },
     ]);
   });
 
@@ -71,7 +72,7 @@ describe('how a tool runs', () => {
     resources: ({ client }) => ({ widgets: new Widgets(client) }),
     tools: [
       { name: 'json_widgets', description: 'x', inputSchema: schema, writes: 'none', json: ({ res }) => res.widgets.list() },
-      { name: 'json_add', description: 'x', inputSchema: schema, writes: 'firewall', json: async ({ res, args }) => res.widgets.add(required(args, 'name')) },
+      { name: 'json_add', description: 'x', inputSchema: named, writes: 'firewall', json: async ({ res, args }) => res.widgets.add(required(args, 'name')) },
       { name: 'offline', description: 'x', inputSchema: schema, writes: 'none', connect: false, handler: async ({ res }) => text(res === null ? 'no connection' : 'connected') },
     ],
     mcpResources: [{ uri: 'opnsense://widgets', name: 'Widgets', description: 'x', read: ({ res }) => res.widgets.list() }],
@@ -85,6 +86,34 @@ describe('how a tool runs', () => {
   it('keeps argument errors as they are and says what a dry run would have done', async () => {
     expect(await featureHarness(modes).text('json_add')).toMatch(/: name is required$/);
     expect(await featureHarness(modes, { dryRun: true }).text('json_add', { name: 'a' })).toMatch(/^DRY RUN: .*json_add \{"name":"a"\}/);
+  });
+
+  it('refuses bad arguments before connecting', async () => {
+    let connected = 0;
+    const ctx: any = { ensureInitialized: async () => { connected++; }, resourcesOf: () => null };
+    const tool = (name: string) => registerFeatures([modes]).find(t => t.definition.name === name)!;
+    await expect(tool('json_add').handler(ctx, { name: {} })).rejects.toThrow(/json_add was not run: name must be text, got an object\. It takes: name\./);
+    await expect(tool('json_add').handler(ctx, [] as any)).rejects.toThrow(/must be an object/);
+    expect(connected).toBe(0);
+  });
+
+  it('refuses an unknown argument to a tool that makes changes, and warns about one to a read', async () => {
+    const h = featureHarness(modes, { api: { 'GET /widget/list': [], 'POST /widget/add': { result: 'saved' } } });
+    expect(await h.text('json_add', { name: 'a', nmae: 'b' })).toMatch(/json_add was not run: unknown argument "nmae"/);
+    expect(h.requests).toEqual([]);
+    const { content } = await h.call('json_widgets', { limt: 5 });
+    expect(content).toEqual([
+      { type: 'text', text: '[]' },
+      { type: 'text', text: 'Warning: json_widgets ignored the unknown argument "limt". It takes no arguments.' },
+    ]);
+    expect((await h.call('json_widgets')).content).toHaveLength(1);
+  });
+
+  it('runs a tool that has no options although it gets one', async () => {
+    const f = defineFeature({ name: 'f', title: 'F', resources: () => ({}),
+      tools: [{ name: 'apply', description: 'x', inputSchema: schema, writes: 'firewall', handler: async () => text('applied') }] });
+    const { content } = await featureHarness(f).call('apply', { dummy: '' });
+    expect(content).toEqual([...text('applied').content, { type: 'text', text: expect.stringContaining('ignored the unknown argument "dummy"') }]);
   });
 
   it('connects first, except for a tool with connect: false', async () => {
