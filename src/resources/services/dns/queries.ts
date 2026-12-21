@@ -53,6 +53,8 @@ export class DnsQueryResource {
 
   /** Would this domain be blocked, and by which list? OPNsense 25.7.8+. */
   async testBlocklist(domain: string, source?: string): Promise<Record<string, unknown>> {
+    // 26.7 would test each comma-separated part; this answers for one domain.
+    if (/[,\s]/.test(domain.trim())) throw new Error('domain: one domain, without commas or spaces');
     // Before 26.7 an empty source is not the same as none.
     const r: any = await this.client.post('/unbound/diagnostics/test_blocklist', { domain, ...(source ? { src: source } : {}) });
     // 26.7 answers a list with the policy merged in, older releases one entry with the policy inside.

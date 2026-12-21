@@ -23,6 +23,17 @@ it('find_device_by_mac falls back on host discovery when there is no lease', asy
   expect(await fw.text('find_device_by_mac', { mac: '02-00-00-00-00-0A' })).toMatch(/192\.0\.2\.5 .* on LAN, no DHCP lease/);
 });
 
+const noLease = { 'POST /kea/leases4/search': { rows: [] }, 'GET /kea/leases4/search': { rows: [] }, 'POST /dhcpv4/leases/searchLease': { rows: [] }, 'GET /dhcpv4/leases/searchLease': { rows: [] } };
+
+it('find_device_by_mac finds a host past the first 5000, and says when host discovery failed (#218)', async () => {
+  const many = Array.from({ length: 6000 }, (_, i) => ({ ...host(`198.51.100.${i % 250}`, `2026-12-21T00:00:00Z`), ether_address: `02:00:00:00:${(i >> 8).toString(16).padStart(2, '0')}:${(i & 255).toString(16).padStart(2, '0')}` }));
+  const last = { ...host('192.0.2.9', '2026-01-01T00:00:00Z'), ether_address: '02:00:00:00:ff:01' };
+  const fw = featureHarness(devices, { api: { ...noLease, 'POST /hostdiscovery/service/search': { rows: [...many, last] } } });
+  expect(await fw.text('find_device_by_mac', { mac: '02:00:00:00:ff:01' })).toMatch(/192\.0\.2\.9 .* no DHCP lease/);
+  const failing = featureHarness(devices, { api: noLease, allowed: /lease/ });
+  expect(await failing.text('find_device_by_mac', { mac: '02:00:00:00:ff:01' })).toMatch(/No device found .*Host discovery could not be checked/);
+});
+
 it('on 25.7 the rows have device names and no times', async () => {
   const old = (dev: string, ip: string) => ({ source: 'discovery', interface_name: dev, ether_address: '02:00:00:00:00:0a', ip_address: ip, organization_name: '' });
   const fw = featureHarness(devices, { api: {

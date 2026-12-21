@@ -26,7 +26,7 @@ export default defineFeature({
         properties: {
           search: { type: 'string', description: 'Text in any column: domain, client name, blocklist' },
           client: { type: 'string', description: 'Client address. Searches its own history; without it only the newest 1000 queries of all clients' },
-          hours: { type: 'number', description: 'How far back (default 24)' },
+          hours: { type: 'number', description: 'Only queries from the last hours. With client the default is 24; without it, the newest 1000 queries of any age' },
           action: { type: 'string', enum: ['Pass', 'Block', 'Drop'], description: 'Only queries with this outcome' },
           limit: { type: 'number', description: 'Queries to return (default 50, max 1000)' }
         }
