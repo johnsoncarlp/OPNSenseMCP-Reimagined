@@ -1,0 +1,144 @@
+{
+  "tools": [
+    {
+      "name": "get_system_status",
+      "description": "State of the firewall itself: versions, uptime, load, memory, swap, disks, temperatures, network buffers and the alerts of the GUI. A part that cannot be read is listed under `unavailable`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"alerts\": []\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_top_processes",
+      "description": "The busiest processes and threads now, as `top` sorts them (by CPU), with its summary lines",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Processes to return (default 15, max 200)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"summary\": [],\n  \"processes\": []\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_system_health",
+      "description": "History of one value: CPU, memory, states, temperature, traffic or packets per interface, gateway quality. Lowest, average, highest and up to 48 points. Without `report` it lists the reports.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "string",
+            "description": "Report name from the list, e.g. processor-system"
+          },
+          "hours": {
+            "type": "number",
+            "description": "How far back (default 24). Longer periods have a coarser resolution."
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "24.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"reports\": {},\n  \"note\": \"No history is kept: Reporting > Settings > Round-Robin-Database is off.\"\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_services",
+      "description": "Every service with whether it is running, those of plugins included",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean",
+            "description": "true: only running ones, false: only stopped ones"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "23.1.5"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "resources": []
+}

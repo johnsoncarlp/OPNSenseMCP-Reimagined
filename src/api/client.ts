@@ -304,17 +304,17 @@ export class OPNSenseAPIClient {
     const segments = path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/');
     const action = segments[2];
     if (!action) return false;
-    // Ping and traceroute keep their settings in memory (<mount>:memory:)
+    // Ping, traceroute and the port probe keep their settings in memory (<mount>:memory:)
     // and change nothing on the firewall, so they stay usable read-only.
     // Packet captures likewise: settings in memory, the capture file in /tmp,
     // nothing in the firewall configuration.
-    if (segments[0] === 'diagnostics' && ['ping', 'traceroute', 'packet_capture', 'packetCapture'].includes(segments[1])) return true;
+    if (segments[0] === 'diagnostics' && ['ping', 'traceroute', 'portprobe', 'packet_capture', 'packetCapture'].includes(segments[1])) return true;
     // A log file: diagnostics/log/<module>/<name>. One segment more (/clear) empties it.
     if (segments[0] === 'diagnostics' && segments[1] === 'log') return segments.length === 4 && segments[3] !== '';
     // Reads that happen to be POSTs, and the update-catalogue refresh (no config change).
     const route = segments.slice(0, 3).map(x => x.replace(/_/g, '').toLowerCase()).join('/');
     if (['firewall/aliasutil/list', 'firewall/aliasutil/findreferences', 'interfaces/overview/interfacesinfo',
-      'core/firmware/check'].includes(route)) return true;
+      'core/firmware/check', 'unbound/diagnostics/testblocklist'].includes(route)) return true;
     return /^(search|query)([A-Z_]|$)/.test(action);
   }
 

@@ -39,18 +39,20 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Feature | Privileges | Also, to make changes | Notes |
 |---|---|---|---|
 | `server` | none | | Only the ones every user gets |
+| `system` | System: Status<br>Diagnostics: System Activity<br>Diagnostics: System Health<br>Status: Services |  | "Status: Services" is only needed for `list_services` |
 | `firewall-rules` | Firewall: Rules<br>Firewall: Rules [legacy] |  | "Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin |
 | `firewall-aliases` | Firewall: Aliases<br>Diagnostics: PF Table IP addresses | Firewall: Alias: Edit |  |
 | `firewall-log` | Diagnostics: Logs: Firewall: Live View<br>Diagnostics: Show States |  |  |
 | `logs` | Diagnostics: Logs: System<br>Diagnostics: Logs: Gateways<br>Status: System logs: Routing<br>Diagnostics: Log: Firewall: General<br>Services: Unbound DNS: Log File<br>Services: Dnsmasq DNS/DHCP: Log File<br>Services: DHCP: Kea Log File<br>Diagnostics: Logs: DHCP<br>Status: System logs: NTP<br>VPN: WireGuard: Log<br>Status: System logs: OpenVPN<br>Status: System logs: IPsec VPN<br>Status: System logs: PPP<br>Status: System logs: Captive portal |  | Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of Monit, updates and intrusion detection come with the privilege of that service |
 | `nat` | Firewall: NAT: Source NAT<br>Firewall: NAT: Destination NAT<br>Firewall: NAT: 1:1<br>Firewall: NAT: NPTv6<br>Diagnostics: Configuration History |  | Configuration History is for reading rules the NAT API does not list. Changing port forwards and outbound rules before 26.1 also needs SSH |
-| `interfaces` | Status: Interfaces<br>Interfaces: Assign network ports<br>Firewall: Groups<br>Interfaces: VLAN |  |  |
+| `interfaces` | Status: Interfaces<br>Interfaces: Assign network ports<br>Firewall: Groups<br>Interfaces: VLAN<br>Diagnostics: Netstat<br>Reporting: Traffic |  |  |
 | `vlans` | Interfaces: VLAN |  |  |
-| `devices` | Diagnostics: ARP Table<br>Interfaces: VLAN<br>Services: DHCP: Kea(v4)<br>Services: Dnsmasq DNS/DHCP: Settings<br>Services: ISC DHCPv4: Leases |  | As for `dhcp`, only the privilege of the DHCP server you run is needed |
+| `devices` | Diagnostics: ARP Table<br>Interfaces: VLAN<br>Services: DHCP: Kea(v4)<br>Services: Dnsmasq DNS/DHCP: Settings<br>Services: ISC DHCPv4: Leases<br>Interfaces: Hostwatch |  | As for `dhcp`, only the privilege of the DHCP server you run is needed. "Interfaces: Hostwatch" exists from 25.7.11 on |
 | `dhcp` | Services: DHCP: Kea(v4)<br>Services: Dnsmasq DNS/DHCP: Settings<br>Services: ISC DHCPv4: Leases |  | Only the privilege of the DHCP server you run is needed: Kea, Dnsmasq or ISC |
-| `dns` | Services: Unbound |  |  |
+| `dns` | Services: Unbound<br>Status: DNS Overview<br>Diagnostics: Network Insight |  |  |
 | `routing` | System: Gateways<br>System: Gateway Groups<br>Diagnostics: Routing tables |  | `delete_route` needs "All pages" |
-| `diagnostics` | Diagnostics: Ping<br>Diagnostics: Traceroute<br>System: Gateways<br>VPN: WireGuard: Configuration |  |  |
+| `diagnostics` | Diagnostics: Ping<br>Diagnostics: Traceroute<br>System: Gateways<br>VPN: WireGuard: Configuration<br>Diagnostics: Test Port<br>Reporting: Traffic |  |  |
+| `vpn` | Status: OpenVPN<br>Status: IPsec |  |  |
 | `packet-capture` | Diagnostics: Packet Capture<br>Status: Interfaces |  | A user with "Deny config write" cannot start a capture |
 | `firmware` | System: Firmware<br>System: Snapshots |  |  |
 | `backups` | Diagnostics: Configuration History |  |  |
@@ -108,6 +110,18 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | VPN: WireGuard: Configuration | `page-wireguard-config` | 25.1: VPN: WireGuard | reading WireGuard private keys |
 | Diagnostics: Packet Capture | `page-diagnostics-packetcapture` |  | recording network traffic |
 | System: Firmware | `page-system-firmware-manualupdate` |  | updating the firewall, installing plugins and rebooting, even with "Deny config write" |
+| System: Status | `page-system-status` |  | dismissing alerts |
+| Diagnostics: System Activity | `page-diagnostics-system-activity` |  |  |
+| Diagnostics: System Health | `page-diagnostics-health` |  | deleting the recorded history |
+| Status: Services | `page-status-services` |  | starting, stopping and restarting any service, even with "Deny config write" |
+| Status: DNS Overview | `page-status-dnsoverview` |  | deleting the recorded queries |
+| Diagnostics: Network Insight | `page-diagnostics-networkinsight` |  | reading the recorded traffic flows |
+| Diagnostics: Netstat | `page-diagnostics-netstat` |  |  |
+| Reporting: Traffic | `page-status-trafficgraph` |  |  |
+| Interfaces: Hostwatch | `page-hostdiscovery` | before 26.7: Interfaces: Neighbors: Automatic discovery | changing its settings |
+| Diagnostics: Test Port | `page-diagnostics-testport` |  |  |
+| Status: OpenVPN | `page-status-openvpn` |  | disconnecting users and restarting OpenVPN, even with "Deny config write" |
+| Status: IPsec | `page-status-ipsec` |  | connecting and disconnecting tunnels, even with "Deny config write" |
 | System: Snapshots | `page-snapshots` |  | creating, activating and deleting snapshots, even with "Deny config write" |
 | Services: Monit | `page-services-monit` | before 26.7: WebCfg - Services: Monit System Monitoring page | running any program as root, through Monit checks (before 26.1.11) |
 | Services: HAProxy | `page-services-haproxy` |  |  |

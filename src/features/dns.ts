@@ -6,7 +6,8 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { DnsBlocklistResource } from '../resources/services/dns/blocklist.js';
 import { DnsblAllowlistResource } from '../resources/services/dns/dnsbl-allowlist.js';
-import { defineFeature } from './define.js';
+import { DnsQueryResource, type DnsQuerySearch } from '../resources/services/dns/queries.js';
+import { defineFeature, required } from './define.js';
 
 export default defineFeature({
   name: 'dns',
@@ -14,8 +15,63 @@ export default defineFeature({
   resources: ({ client }) => ({
     blocklist: new DnsBlocklistResource(client),
     allowlist: new DnsblAllowlistResource(client),
+    queries: new DnsQueryResource(client),
   }),
   tools: [
+    {
+      name: 'search_dns_queries',
+      description: 'Queries Unbound answered, newest first: client, domain, passed or blocked, and by which list. The DNS side of "why doesn\'t this site load?". Needs Unbound DNS reporting to be on.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Text in any column: domain, client name, blocklist' },
+          client: { type: 'string', description: 'Client address. Searches its own history; without it only the newest 1000 queries of all clients' },
+          hours: { type: 'number', description: 'How far back (default 24)' },
+          action: { type: 'string', enum: ['Pass', 'Block', 'Drop'], description: 'Only queries with this outcome' },
+          limit: { type: 'number', description: 'Queries to return (default 50, max 1000)' }
+        }
+      },
+      writes: 'none',
+      requires: { minVersion: '23.1' },
+      json: ({ res, args }) => res.queries.search(args as DnsQuerySearch),
+    },
+    {
+      name: 'test_dns_blocklist',
+      description: 'Would Unbound block this domain, and because of which list or policy?',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          domain: { type: 'string', description: 'Domain to test' },
+          source: { type: 'string', description: 'Test as this client address, for policies that apply to some networks only' }
+        },
+        required: ['domain']
+      },
+      writes: 'none',
+      requires: { minVersion: '25.7.8' },
+      json: async ({ res, args }) => res.queries.testBlocklist(required(args, 'domain'), args.source as string | undefined),
+    },
+    {
+      name: 'get_dns_stats',
+      description: 'Unbound totals: queries, share blocked, busiest and most blocked domains. Needs Unbound DNS reporting to be on.',
+      inputSchema: {
+        type: 'object',
+        properties: { top: { type: 'number', description: 'Domains per list (default 10, max 100)' } }
+      },
+      writes: 'none',
+      requires: { minVersion: '23.1' },
+      json: ({ res, args }) => res.queries.stats((args.top as number) || undefined),
+    },
+    {
+      name: 'reverse_lookup',
+      description: 'Names of IP addresses, as the firewall resolves them. null: no name.',
+      inputSchema: {
+        type: 'object',
+        properties: { addresses: { type: 'array', items: { type: 'string' }, description: 'IP addresses' } },
+        required: ['addresses']
+      },
+      writes: 'none',
+      json: ({ res, args }) => res.queries.reverse(args.addresses as string[]),
+    },
     {
       name: 'list_dnsbl_policies',
       description: "Unbound DNS blocklist policies with their allowlist, blocklist and source networks",

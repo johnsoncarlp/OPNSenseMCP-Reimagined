@@ -10,6 +10,7 @@ import type { Feature, ToolWrites } from './define.js';
 import { gateTables, mcpResources, pluginProbes, registerFeatures, toolWrites, type RegisteredTool } from './registry.js';
 import type { GateTables } from '../utils/opnsense-version.js';
 import server from './server.js';
+import system from './system.js';
 import firewallRules from './firewall-rules.js';
 import firewallAliases from './firewall-aliases.js';
 import firewallLog from './firewall-log.js';
@@ -22,6 +23,7 @@ import dhcp from './dhcp.js';
 import dns from './dns.js';
 import routing from './routing.js';
 import diagnostics from './diagnostics.js';
+import vpn from './vpn.js';
 import packetCapture from './packet-capture.js';
 import firmware from './firmware.js';
 import backups from './backups.js';
@@ -34,6 +36,7 @@ import macro from './macro.js';
 
 export const FEATURES: readonly Feature[] = [
   server,
+  system,
   firewallRules,
   firewallAliases,
   firewallLog,
@@ -46,6 +49,7 @@ export const FEATURES: readonly Feature[] = [
   dns,
   routing,
   diagnostics,
+  vpn,
   packetCapture,
   firmware,
   backups,

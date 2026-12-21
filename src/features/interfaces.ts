@@ -8,6 +8,7 @@ import InterfaceConfigResource from '../resources/network/interfaces.js';
 import { InterfaceGroupResource } from '../resources/firewall/interface-group.js';
 import { VlanResource } from '../resources/vlan.js';
 import { StatusResource } from '../resources/diagnostics/status.js';
+import { TrafficResource } from '../resources/diagnostics/traffic.js';
 import { defineFeature, required } from './define.js';
 
 export default defineFeature({
@@ -18,6 +19,7 @@ export default defineFeature({
     vlans: new VlanResource(client),
     interfaces: new InterfaceConfigResource(client),
     status: new StatusResource(client),
+    traffic: new TrafficResource(client),
   }),
   tools: [
     {
@@ -111,6 +113,30 @@ export default defineFeature({
           );
         }
       },
+    },
+    {
+      name: 'get_interface_statistics',
+      description: 'Error, drop and traffic counters per interface: the first thing to check when a link is slow or drops out. They are totals since boot, so call twice to see whether errors still increase.',
+      inputSchema: {
+        type: 'object',
+        properties: { interface: { type: 'string', description: 'Only this interface: device (igc0) or name (LAN)' } }
+      },
+      writes: 'none',
+      json: ({ res, args }) => res.traffic.statistics((args.interface as string) || undefined),
+    },
+    {
+      name: 'get_interface_traffic',
+      description: 'Bandwidth in use now per interface, in Mbit/s and packets per second. Takes a few seconds: it compares two readings.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          interface: { type: 'string', description: 'Only this interface: identifier (lan), name (LAN) or device (igc0)' },
+          seconds: { type: 'number', description: 'Time between the readings, 1-30 (default 3)' }
+        }
+      },
+      writes: 'none',
+      requires: { minVersion: '20.7.6' },
+      json: ({ res, args }) => res.traffic.live((args.interface as string) || undefined, (args.seconds as number) || undefined),
     },
     {
       name: 'interface_get_config',

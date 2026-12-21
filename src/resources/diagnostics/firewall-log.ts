@@ -3,6 +3,7 @@
 
 // Firewall live log and pf state table (Firewall: Log Files: Live View,
 // Firewall: Diagnostics: States). Read-only.
+import { BlockList, isIP } from 'node:net';
 import { OPNSenseAPIClient } from '../../api/client.js';
 
 /** One filter-log line, trimmed to the fields useful for "why was this blocked?". */
@@ -39,16 +40,46 @@ export interface FirewallLogFilter {
   rule?: string;
 }
 
+/** What list_firewall_states can filter and count on. */
 export interface FirewallStatesQuery {
-  /** Free-text filter (address, port, protocol), as in the GUI search box. */
+  /** Free text (address, port, protocol), as in the GUI's search box. */
   search?: string;
   /** Only states created by this rule (uuid/label from the rule list or log). */
   ruleId?: string;
-  /** Max rows. Default 100. */
+  /** Address or CIDR of the source, the destination, or either side. Never the NAT address. */
+  src?: string;
+  dst?: string;
+  host?: string;
+  /** Port on either side. */
+  port?: number;
+  proto?: string;
+  direction?: 'in' | 'out';
+  /** States to return. Default 50, max 1000. */
   limit?: number;
+  /** OPNsense's own rows instead of one line per state. */
+  verbose?: boolean;
+  /** Return only how many states there are per value of this. */
+  countBy?: StateCountKey;
+}
+
+export const STATE_COUNT_KEYS = ['source', 'destination', 'destination_port', 'interface', 'protocol', 'rule', 'route_to'] as const;
+export type StateCountKey = (typeof STATE_COUNT_KEYS)[number];
+
+export interface FirewallStatesResult {
+  /** States read from the firewall, after its own search. */
+  scanned: number;
+  matched: number;
+  returned?: number;
+  /** True: there are more states than were scanned or returned. */
+  truncated: boolean;
+  states?: unknown[];
+  counts?: Record<string, number>;
 }
 
 const MAX_LOG_LINES = 5000;
+// Every page makes OPNsense read the whole state table again, so few and large.
+const STATE_PAGE = 10_000;
+const STATE_SCAN_MAX = 50_000;
 
 export class FirewallLogResource {
   constructor(private client: OPNSenseAPIClient) {}
@@ -69,13 +100,85 @@ export class FirewallLogResource {
     return { scanned: rows.length, entries };
   }
 
-  /** Query the live pf state table (POST, bootgrid paging). */
-  async queryStates(query: FirewallStatesQuery = {}): Promise<{ total: number; rows: any[] }> {
-    const rowCount = Math.min(Math.max(1, Math.floor(query.limit ?? 100)), 5000);
-    const body: Record<string, any> = { current: 1, rowCount, searchPhrase: query.search ?? '' };
-    if (query.ruleId) body.ruleid = query.ruleId;
-    const res = await this.client.post<any>('/diagnostics/firewall/query_states', body);
-    return { total: Number(res?.total ?? 0), rows: Array.isArray(res?.rows) ? res.rows : [] };
+  /**
+   * The live pf state table. OPNsense only searches by text, so the exact
+   * filters run here, over every page. Paging stops early once `limit` states
+   * match, unless they are being counted.
+   */
+  async queryStates(q: FirewallStatesQuery = {}): Promise<FirewallStatesResult> {
+    const limit = Math.min(Math.max(Math.trunc(q.limit || 50), 1), 1000);
+    const matches = FirewallLogResource.stateFilter(q);
+    // A single address narrows the search on the firewall. A network doesn't: its text is in no row.
+    const addresses = [q.src, q.dst, q.host].filter((a): a is string => Boolean(a) && isIP(a!) !== 0);
+    const searchPhrase = [q.search, ...addresses].filter(Boolean).join(' ');
+    const matched: any[] = [];
+    let scanned = 0, total = 0;
+    for (let page = 1; scanned < STATE_SCAN_MAX; page++) {
+      const res = await this.client.post<any>('/diagnostics/firewall/query_states', {
+        current: page, rowCount: STATE_PAGE, searchPhrase, ...(q.ruleId ? { ruleid: q.ruleId } : {}),
+      });
+      const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
+      total = Number(res?.total ?? 0);
+      scanned += rows.length;
+      for (const r of rows) if (matches(r)) matched.push(r);
+      if (rows.length < STATE_PAGE || scanned >= total || (!q.countBy && matched.length > limit)) break;
+    }
+    const partial = scanned < total;
+    if (q.countBy) {
+      const counts = new Map<string, number>();
+      for (const r of matched) {
+        const key = FirewallLogResource.countKey(r, q.countBy);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const top = [...counts].sort((a, b) => b[1] - a[1]);
+      return { scanned, matched: matched.length, truncated: partial || top.length > limit, counts: Object.fromEntries(top.slice(0, limit)) };
+    }
+    const states = matched.slice(0, limit);
+    return {
+      scanned, matched: matched.length, returned: states.length, truncated: partial || matched.length > limit,
+      states: q.verbose ? states : states.map(FirewallLogResource.stateLine),
+    };
+  }
+
+  private static countKey(r: any, by: StateCountKey): string {
+    switch (by) {
+      case 'source': return String(r.src_addr);
+      case 'destination': return String(r.dst_addr);
+      case 'destination_port': return `${r.proto}/${r.dst_port}`;
+      case 'interface': return String(r.interface || r.iface);
+      case 'protocol': return String(r.proto);
+      case 'rule': return String(r.descr || r.label || 'none');
+      case 'route_to': return String(r['route-to'] ?? 'none');
+    }
+  }
+
+  private static stateFilter(q: FirewallStatesQuery): (r: any) => boolean {
+    const src = q.src ? addressMatcher(q.src, 'src') : null;
+    const dst = q.dst ? addressMatcher(q.dst, 'dst') : null;
+    const host = q.host ? addressMatcher(q.host, 'host') : null;
+    const port = q.port === undefined || (q.port as unknown) === '' ? null : String(q.port);
+    const proto = q.proto?.toLowerCase();
+    return r => (!src || src(r.src_addr)) && (!dst || dst(r.dst_addr))
+      && (!host || host(r.src_addr) || host(r.dst_addr))
+      && (!port || String(r.src_port) === port || String(r.dst_port) === port)
+      && (!proto || String(r.proto).toLowerCase() === proto)
+      && (!q.direction || r.direction === q.direction);
+  }
+
+  /** `tcp in LAN 192.0.2.4:34162 -> 198.51.100.7:443 ESTABLISHED:ESTABLISHED age 00:09:59 ...` */
+  private static stateLine(r: any): string {
+    const at = (addr: unknown, port: unknown) => {
+      const a = String(addr);
+      return !port || port === '0' ? a : `${a.includes(':') ? `[${a}]` : a}:${port}`;
+    };
+    const pair = (v: unknown) => (Array.isArray(v) ? v.join('/') : '?');
+    const extra = ['route-to', 'reply-to', 'dup-to', 'gateway'].filter(k => r[k]).map(k => `${k} ${r[k]}`);
+    return [
+      r.proto, r.direction, r.interface || r.iface, at(r.src_addr, r.src_port), '->', at(r.dst_addr, r.dst_port), r.state,
+      `age ${r.age ?? '?'}`, `pkts ${pair(r.pkts)}`, `bytes ${pair(r.bytes)}`,
+      ...(r.nat_addr ? [`nat ${at(r.nat_addr, r.nat_port)}`] : []), ...extra,
+      `rule "${r.descr || r.label || ''}"`,
+    ].join(' ');
   }
 
   private async interfaceNames(): Promise<Record<string, string>> {
@@ -121,4 +224,20 @@ export class FirewallLogResource {
     if (f.rule && !ci(e.rule).includes(ci(f.rule))) return false;
     return true;
   }
+}
+
+/** Whether an address is `want`, or inside it when `want` is a CIDR. */
+function addressMatcher(want: string, name: string): (address: unknown) => boolean {
+  const [net, bits, rest] = want.trim().split('/');
+  const version = isIP(net);
+  const max = version === 6 ? 128 : 32;
+  if (!version || rest !== undefined || (bits !== undefined && (!/^\d{1,3}$/.test(bits) || Number(bits) > max))) {
+    throw new Error(`${name} must be an IP address or a CIDR such as 192.0.2.0/24, not "${want}"`);
+  }
+  const list = new BlockList();
+  list.addSubnet(net, bits === undefined ? max : Number(bits), version === 6 ? 'ipv6' : 'ipv4');
+  return address => {
+    const a = String(address).split('%')[0];
+    return isIP(a) === version && list.check(a, version === 6 ? 'ipv6' : 'ipv4');
+  };
 }

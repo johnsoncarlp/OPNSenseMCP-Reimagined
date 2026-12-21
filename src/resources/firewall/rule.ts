@@ -509,6 +509,11 @@ export class FirewallRuleResource {
     return out;
   }
 
+  /** A rule as get() returns it, reduced to the values that are set. */
+  static selected(rule: Record<string, any>): Record<string, any> {
+    return Object.fromEntries(Object.entries(FirewallRuleResource.flattenRule(rule)).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+  }
+
   /**
    * Delete a firewall rule
    */

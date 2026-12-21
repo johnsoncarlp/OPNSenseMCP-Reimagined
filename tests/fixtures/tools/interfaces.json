@@ -128,6 +128,72 @@
       }
     },
     {
+      "name": "get_interface_statistics",
+      "description": "Error, drop and traffic counters per interface: the first thing to check when a link is slow or drops out. They are totals since boot, so call twice to see whether errors still increase.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Only this interface: device (igc0) or name (LAN)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {},
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_interface_traffic",
+      "description": "Bandwidth in use now per interface, in Mbit/s and packets per second. Takes a few seconds: it compares two readings.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string",
+            "description": "Only this interface: identifier (lan), name (LAN) or device (igc0)"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Time between the readings, 1-30 (default 3)"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "20.7.6"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: get_interface_traffic failed: OPNsense returned two readings with the same time; try again."
+        }
+      }
+    },
+    {
       "name": "interface_get_config",
       "description": "Get an assigned interface's settings (enable, block private/bogon networks, address type, MTU) from Interfaces > Assignments",
       "inputSchema": {

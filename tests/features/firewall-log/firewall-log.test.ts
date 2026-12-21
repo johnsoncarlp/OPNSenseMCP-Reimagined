@@ -66,8 +66,8 @@ describe('queryStates', () => {
     const c = fakeClient([], {}, { rows: [{ proto: 'tcp' }], total: 1310 });
     const res = await new FirewallLogResource(c as any).queryStates({ search: '192.0.2.10', ruleId: 'abc', limit: 20 });
     expect(c.post).toHaveBeenCalledWith('/diagnostics/firewall/query_states', {
-      current: 1, rowCount: 20, searchPhrase: '192.0.2.10', ruleid: 'abc',
+      current: 1, rowCount: 10000, searchPhrase: '192.0.2.10', ruleid: 'abc',
     });
-    expect(res).toEqual({ total: 1310, rows: [{ proto: 'tcp' }] });
+    expect(res).toMatchObject({ scanned: 1, matched: 1, returned: 1 });
   });
 });

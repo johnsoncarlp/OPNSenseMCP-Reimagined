@@ -130,6 +130,7 @@ Every tool on every supported release:
 | | 25.1 | 25.7 | 26.1 ² | 26.7 |
 |---|---|---|---|---|
 | **Server** | ✅ | ✅ | ✅ | ✅ |
+| **System health and services** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall rules** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall aliases** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall log and states** | ✅ | ✅ | ✅ | ✅ |
@@ -143,13 +144,15 @@ Every tool on every supported release:
 | **Interfaces and interface groups**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Interfaces and interface groups: `interface_get_config`, `interface_update_config` | — | — | — | ✅ |
 | **VLANs** | ✅ | ✅ | ✅ | ✅ |
-| **Devices (ARP and DHCP)** | ✅ | ✅ | ✅ | ✅ |
+| **Devices (ARP and DHCP)**, other tools | ✅ | ✅ | ✅ | ✅ |
+| Devices (ARP and DHCP): `list_discovered_hosts` | — | 25.7.11+ | ✅ | ✅ |
 | **DHCP (Kea)** | ✅ | ✅ | ✅ | ✅ |
 | **DNS blocklist**, other tools | ✅ | ✅ | ✅ | ✅ |
-| DNS blocklist: `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
+| DNS blocklist: `test_dns_blocklist`, `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
 | **Gateways and routing**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Gateways and routing: `list_gateway_groups`, `create_gateway_group`, `update_gateway_group`, `delete_gateway_group` | — | — | — | ✅ |
 | **Status and diagnostics** | ✅ | ✅ | ✅ | ✅ |
+| **VPN sessions** | ✅ | ✅ | ✅ | ✅ |
 | **Packet capture** | ✅ | ✅ | ✅ | ✅ |
 | **Firmware and snapshots** | ✅ | ✅ | ✅ | ✅ |
 | **Backups** | ✅ | ✅ | ✅ | ✅ |

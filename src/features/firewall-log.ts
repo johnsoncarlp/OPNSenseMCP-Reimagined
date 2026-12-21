@@ -4,7 +4,7 @@
 
 // Tools: Firewall log and states.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { FirewallLogResource } from '../resources/diagnostics/firewall-log.js';
+import { FirewallLogResource, STATE_COUNT_KEYS, type FirewallStatesQuery } from '../resources/diagnostics/firewall-log.js';
 import { StatusResource } from '../resources/diagnostics/status.js';
 import { defineFeature } from './define.js';
 
@@ -47,25 +47,28 @@ export default defineFeature({
     },
     {
       name: 'list_firewall_states',
-      description: 'List live pf states (active connections) tracked by the firewall, optionally filtered by text or by the rule that created them',
+      description: 'List live pf states (active connections), one line each, or count them with count_by. src, dst, host and port match exactly; search is free text.',
       inputSchema: {
         type: 'object',
         properties: {
-          search: { type: 'string', description: 'Free-text filter: address, port or protocol' },
+          host: { type: 'string', description: 'Address or CIDR on either side' },
+          src: { type: 'string', description: 'Source address or CIDR' },
+          dst: { type: 'string', description: 'Destination address or CIDR' },
+          port: { type: 'number', description: 'Source or destination port' },
+          proto: { type: 'string', description: 'Protocol: tcp, udp, icmp, ...' },
+          direction: { type: 'string', enum: ['in', 'out'], description: 'Direction, as the firewall sees it' },
+          search: { type: 'string', description: 'Free text in any column, also the NAT address and rule' },
           ruleId: { type: 'string', description: 'Only states created by this rule (its uuid)' },
-          limit: { type: 'number', description: 'Max rows (default 100)' }
+          count_by: { type: 'string', enum: [...STATE_COUNT_KEYS], description: 'Return only the number of states per value, e.g. route_to for the load per gateway' },
+          limit: { type: 'number', description: 'States, or count_by values, to return (default 50, max 1000)' },
+          verbose: { type: 'boolean', description: "OPNsense's full rows instead of one line per state (long)" }
         }
       },
       writes: 'none',
       requires: { minVersion: '21.7' },
-      handler: async ({ res, args }) => {
-        const result = await res.log.queryStates((args || {}) as any);
-        return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify(result, null, 2)
-          }]
-        };
+      json: async ({ res, args }) => {
+        const { count_by: countBy, ...query } = args;
+        return res.log.queryStates({ ...query, countBy: countBy || undefined } as FirewallStatesQuery);
       },
     },
     {

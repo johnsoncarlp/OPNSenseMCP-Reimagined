@@ -6,6 +6,7 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { DhcpLeaseResource } from '../resources/services/dhcp/leases.js';
 import { ArpTableResource } from '../resources/network/arp.js';
+import { HostwatchResource } from '../resources/network/hostwatch.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
@@ -14,6 +15,7 @@ export default defineFeature({
   resources: ({ client }) => ({
     leases: new DhcpLeaseResource(client),
     arp: new ArpTableResource(client),
+    hostwatch: new HostwatchResource(client),
   }),
   tools: [
     {
@@ -93,6 +95,12 @@ export default defineFeature({
         try {
           const results = await res.leases.findByMac(args.mac as string);
 
+          // No lease: hosts with a fixed address show up in host discovery only.
+          const seen = results.length ? [] : await res.hostwatch.byMac(args.mac as string).catch(() => []);
+          if (seen.length) {
+            return { content: [{ type: 'text', text: seen.map(h => `${h.ip} (${h.mac}) on ${h.interface}, no DHCP lease, last seen ${h.lastSeen}`).join('\n') }] };
+          }
+
           if (results.length === 0) {
             return {
               content: [{
@@ -119,6 +127,21 @@ export default defineFeature({
           );
         }
       },
+    },
+    {
+      name: 'list_discovered_hosts',
+      description: 'Hosts seen on the network with MAC, address (IPv4 and IPv6), interface, manufacturer and when first and last seen. Also finds hosts without a DHCP lease.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Text in any column: address, MAC, manufacturer' },
+          interface: { type: 'string', description: 'Only this interface, by name (LAN)' },
+          limit: { type: 'number', description: 'Hosts to return, last seen first (default 100, max 5000)' }
+        }
+      },
+      writes: 'none',
+      requires: { minVersion: '25.7.11' },
+      json: ({ res, args }) => res.hostwatch.list(args),
     },
     {
       name: 'get_devices_by_interface',
