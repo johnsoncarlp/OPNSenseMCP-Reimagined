@@ -69,7 +69,7 @@
     },
     {
       "name": "create_firewall_alias",
-      "description": "Create a firewall alias and apply it",
+      "description": "Create a firewall alias and apply it. An external alias starts empty: fill it with alias_table_add.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -86,7 +86,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type"
+            "description": "Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type. Leave out for an external alias"
           },
           "description": {
             "type": "string",
@@ -100,8 +100,7 @@
         },
         "required": [
           "name",
-          "type",
-          "content"
+          "type"
         ]
       },
       "writes": "firewall",
@@ -113,13 +112,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required; content is required. It takes: name, type, content, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required. It takes: name, type, content, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required; content is required. It takes: name, type, content, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required. It takes: name, type, content, description, enabled."
         }
       }
     },

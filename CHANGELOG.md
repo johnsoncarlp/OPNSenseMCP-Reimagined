@@ -51,6 +51,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - [ROADMAP.md](ROADMAP.md): what the coming releases are for (#207).
 
 ### Fixed
+- `create_firewall_alias` creates an external alias, which has no entries: `content` was required for every type.
 - `create_firewall_rule` and `create_firewall_preset` find an interface by its description, and refuse an unknown name with the list of interfaces (#210).
 - `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
 

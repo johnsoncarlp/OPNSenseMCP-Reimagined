@@ -49,3 +49,11 @@ describe('alias table tools', () => {
     expect(await fw('external', ['2001:db8::/64']).text('alias_table_add', { alias: 'blocked', address: '2001:db8::/64' })).toContain('"entries": 1');
   });
 });
+
+describe('create_firewall_alias', () => {
+  it('creates an external alias without entries', async () => {
+    const h = featureHarness(aliases, { api: { 'POST /firewall/alias/addItem': { result: 'saved', uuid: UUID }, 'POST /firewall/alias/reconfigure': { status: 'ok' } } });
+    expect(await h.text('create_firewall_alias', { name: 'quarantine', type: 'external' })).toContain(`uuid ${UUID}`);
+    expect(h.requests.find(r => r.path === '/firewall/alias/addItem')?.body).toMatchObject({ alias: { name: 'quarantine', type: 'external', content: '' } });
+  });
+});

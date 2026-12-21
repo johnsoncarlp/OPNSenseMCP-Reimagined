@@ -63,29 +63,29 @@ export default defineFeature({
     },
     {
       name: 'create_firewall_alias',
-      description: 'Create a firewall alias and apply it',
+      description: 'Create a firewall alias and apply it. An external alias starts empty: fill it with alias_table_add.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Alias name (letters, digits, underscore)' },
           type: { type: 'string', description: 'host, network, port, url, urltable, geoip, networkgroup, mac, asn, dynipv6host, ...' },
-          content: { type: 'array', items: { type: 'string' }, description: 'Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type' },
+          content: { type: 'array', items: { type: 'string' }, description: 'Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type. Leave out for an external alias' },
           description: { type: 'string', description: 'Alias description' },
           enabled: { type: 'boolean', description: 'Enable alias', default: true }
         },
-        required: ['name', 'type', 'content']
+        required: ['name', 'type']
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },
       handler: async ({ res, args }) => {
-        if (!args || !args.name || !args.type || !Array.isArray(args.content)) {
-          throw new McpError(ErrorCode.InvalidRequest, 'name, type and content (array) are required');
+        if (!args || !args.name || !args.type) {
+          throw new McpError(ErrorCode.InvalidRequest, 'name and type are required');
         }
         try {
           const result = await res.aliases.create({
             name: args.name as string,
             type: args.type as string,
-            content: args.content as string[],
+            content: (args.content as string[] | undefined) ?? [],
             description: args.description as string | undefined,
             enabled: args.enabled as boolean | undefined
           });
