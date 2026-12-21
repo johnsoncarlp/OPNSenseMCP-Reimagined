@@ -263,6 +263,51 @@ See [CONFIGURATION.md](CONFIGURATION.md#safety-modes) for the config
 reference, or [docs/features/safety-modes.md](docs/features/safety-modes.md)
 for how it works under the hood.
 
+### How a call is checked
+
+Every tool call passes these gates in this order. The first one that says no
+stops the call, and nothing is sent to the firewall.
+
+```mermaid
+flowchart TD
+  call([Tool call]) --> ro{"OPNSENSE_READ_ONLY<br/>and the tool changes something?"}
+  ro -- yes --> stop1[Refused]
+  ro -- no --> ver{"This OPNsense release,<br/>plugin and SSH support it?"}
+  ver -- no --> stop2[Refused: says what is missing]
+  ver -- yes --> role{"OPNSENSE_ROLE permits<br/>its area and level?"}
+  role -- no --> stop3[Refused: names the permission]
+  role -- yes --> args{Arguments match<br/>the tool's schema?}
+  args -- no --> stop4[Refused: names the argument]
+  args -- yes --> key["Key: a read-only tool uses<br/>OPNSENSE_READ_API_KEY, if set"]
+  key --> req{"Each request: does the role<br/>permit this API call?"}
+  req -- no --> stop5[Refused]
+  req -- yes --> mode{"The request changes something?"}
+  mode -- "yes, OPNSENSE_READ_ONLY" --> stop8[Refused]
+  mode -- "yes, OPNSENSE_DRY_RUN" --> sim[Simulated: what would be sent]
+  mode -- "no, or neither is set" --> fw
+  subgraph opnsense [On the firewall]
+    fw{"The API user's privileges<br/>cover this page?"} -- no --> stop6[403 from OPNsense]
+    fw -- yes --> deny{"A change, and the user has<br/>Deny config write?"}
+    deny -- yes --> stop7[Refused by OPNsense]
+    deny -- no --> done([Done])
+  end
+```
+
+The checks in this server limit what a client of it can do. They don't limit
+what someone holding the API key can do: they can call the firewall directly.
+So for the same limits to hold on the firewall too, give the server an
+OPNsense user with only the privileges its role needs. Both are then enforced,
+here and on the firewall:
+
+```bash
+node scripts/create-api-user.mjs --name dns-team --role dns-admin
+```
+
+The script prints the API key and the matching `OPNSENSE_ROLE`. A second,
+read-only key (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call
+that only looks. See [docs/ROLES.md](docs/ROLES.md) for the roles and
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the privileges.
+
 ## Usage with Claude Desktop
 
 Add to your Claude Desktop configuration (`claude_desktop_config.json`):
