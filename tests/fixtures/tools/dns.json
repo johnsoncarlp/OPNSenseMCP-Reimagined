@@ -147,13 +147,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: block_domain was not run: domain is required. It takes: domain, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'block_domain' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: domain parameter is required"
+          "error": "MCP error -32602: MCP error -32602: block_domain was not run: domain is required. It takes: domain, description."
         }
       }
     },
@@ -181,13 +181,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: unblock_domain was not run: domain is required. It takes: domain."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'unblock_domain' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: domain parameter is required"
+          "error": "MCP error -32602: MCP error -32602: unblock_domain was not run: domain is required. It takes: domain."
         }
       }
     },
@@ -222,13 +222,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: block_multiple_domains was not run: domains is required. It takes: domains, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'block_multiple_domains' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: domains array parameter is required"
+          "error": "MCP error -32602: MCP error -32602: block_multiple_domains was not run: domains is required. It takes: domains, description."
         }
       }
     },
@@ -262,13 +262,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: apply_blocklist_category was not run: category is required. It takes: category."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'apply_blocklist_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: category parameter is required"
+          "error": "MCP error -32602: MCP error -32602: apply_blocklist_category was not run: category is required. It takes: category."
         }
       }
     },
@@ -294,13 +294,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: search_dns_blocklist was not run: pattern is required. It takes: pattern."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: search_dns_blocklist was not run: pattern is required. It takes: pattern."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: pattern parameter is required"
+          "error": "MCP error -32602: MCP error -32602: search_dns_blocklist was not run: pattern is required. It takes: pattern."
         }
       }
     },
@@ -328,13 +328,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: toggle_blocklist_entry was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'toggle_blocklist_entry' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: toggle_blocklist_entry was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -396,13 +396,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: add_dnsbl_subscription was not run: list_key is required. It takes: list_key, target_uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'add_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: list_key parameter is required"
+          "error": "MCP error -32602: MCP error -32602: add_dnsbl_subscription was not run: list_key is required. It takes: list_key, target_uuid."
         }
       }
     },
@@ -435,13 +435,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: remove_dnsbl_subscription was not run: list_key is required; target_uuid is required. It takes: list_key, target_uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'remove_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: list_key and target_uuid parameters are required"
+          "error": "MCP error -32602: MCP error -32602: remove_dnsbl_subscription was not run: list_key is required; target_uuid is required. It takes: list_key, target_uuid."
         }
       }
     },
@@ -484,13 +484,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: update_dnsbl_subscription was not run: target_uuid is required. It takes: target_uuid, list_keys, enabled, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: target_uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: update_dnsbl_subscription was not run: target_uuid is required. It takes: target_uuid, list_keys, enabled, description."
         }
       }
     }

@@ -64,6 +64,14 @@
             "type": "boolean",
             "description": "Promiscuous mode (default off)"
           },
+          "snaplen": {
+            "type": "number",
+            "description": "Bytes captured per packet"
+          },
+          "description": {
+            "type": "string",
+            "description": "Label for the job, useful with keep"
+          },
           "keep": {
             "type": "boolean",
             "description": "Keep the capture on the firewall to download it afterwards"
@@ -80,13 +88,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: capture_packets was not run: interfaces is required. It takes: interfaces, host, port, portNot, protocol, protocolNot, family, seconds, count, detail, promiscuous, snaplen, description, keep."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: capture_packets was not run: interfaces is required. It takes: interfaces, host, port, portNot, protocol, protocolNot, family, seconds, count, detail, promiscuous, snaplen, description, keep."
         },
         "dryRun": {
-          "error": "MCP error -32603: MCP error -32603: capture_packets failed: Give at least one interface to capture on."
+          "error": "MCP error -32602: MCP error -32602: capture_packets was not run: interfaces is required. It takes: interfaces, host, port, portNot, protocol, protocolNot, family, seconds, count, detail, promiscuous, snaplen, description, keep."
         }
       }
     },
@@ -161,13 +169,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: start_packet_capture was not run: interfaces is required. It takes: interfaces, host, port, portNot, protocol, protocolNot, family, count, snaplen, promiscuous, description."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: start_packet_capture was not run: interfaces is required. It takes: interfaces, host, port, portNot, protocol, protocolNot, family, count, snaplen, promiscuous, description."
         },
         "dryRun": {
-          "error": "MCP error -32603: MCP error -32603: start_packet_capture failed: Give at least one interface to capture on."
+          "error": "MCP error -32602: MCP error -32602: start_packet_capture was not run: interfaces is required. It takes: interfaces, host, port, portNot, protocol, protocolNot, family, count, snaplen, promiscuous, description."
         }
       }
     },
@@ -236,13 +244,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_packet_capture was not run: jobId is required. It takes: jobId, detail, limit."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_packet_capture was not run: jobId is required. It takes: jobId, detail, limit."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: jobId is required"
+          "error": "MCP error -32602: MCP error -32602: get_packet_capture was not run: jobId is required. It takes: jobId, detail, limit."
         }
       }
     },
@@ -268,13 +276,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: stop_packet_capture was not run: jobId is required. It takes: jobId."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: stop_packet_capture was not run: jobId is required. It takes: jobId."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: jobId is required"
+          "error": "MCP error -32602: MCP error -32602: stop_packet_capture was not run: jobId is required. It takes: jobId."
         }
       }
     },
@@ -304,13 +312,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: download_packet_capture was not run: jobId is required. It takes: jobId, fileName."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: download_packet_capture was not run: jobId is required. It takes: jobId, fileName."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: jobId is required"
+          "error": "MCP error -32602: MCP error -32602: download_packet_capture was not run: jobId is required. It takes: jobId, fileName."
         }
       }
     },
@@ -336,13 +344,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_packet_capture was not run: jobId is required. It takes: jobId."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_packet_capture was not run: jobId is required. It takes: jobId."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: jobId is required"
+          "error": "MCP error -32602: MCP error -32602: delete_packet_capture was not run: jobId is required. It takes: jobId."
         }
       }
     }

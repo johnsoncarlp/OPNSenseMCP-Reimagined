@@ -20,13 +20,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_device_by_name was not run: pattern is required. It takes: pattern."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_device_by_name was not run: pattern is required. It takes: pattern."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: pattern parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_device_by_name was not run: pattern is required. It takes: pattern."
         }
       }
     },
@@ -50,13 +50,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_device_by_mac was not run: mac is required. It takes: mac."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_device_by_mac was not run: mac is required. It takes: mac."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: mac parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_device_by_mac was not run: mac is required. It takes: mac."
         }
       }
     },
@@ -136,13 +136,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_ip was not run: ipPattern is required. It takes: ipPattern."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_ip was not run: ipPattern is required. It takes: ipPattern."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: ipPattern parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_ip was not run: ipPattern is required. It takes: ipPattern."
         }
       }
     },
@@ -166,13 +166,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_mac was not run: macPattern is required. It takes: macPattern."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_mac was not run: macPattern is required. It takes: macPattern."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: macPattern parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_mac was not run: macPattern is required. It takes: macPattern."
         }
       }
     },
@@ -196,13 +196,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_interface was not run: interface is required. It takes: interface."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_interface was not run: interface is required. It takes: interface."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: interface parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_interface was not run: interface is required. It takes: interface."
         }
       }
     },
@@ -226,13 +226,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_hostname was not run: pattern is required. It takes: pattern."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_hostname was not run: pattern is required. It takes: pattern."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: pattern parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_arp_by_hostname was not run: pattern is required. It takes: pattern."
         }
       }
     },
@@ -284,13 +284,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_devices_on_vlan was not run: vlanTag is required. It takes: vlanTag."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_devices_on_vlan was not run: vlanTag is required. It takes: vlanTag."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: vlanTag parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_devices_on_vlan was not run: vlanTag is required. It takes: vlanTag."
         }
       }
     }

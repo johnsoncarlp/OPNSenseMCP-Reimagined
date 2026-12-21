@@ -15,7 +15,10 @@
             "enum": [
               "pass",
               "block",
-              "reject"
+              "reject",
+              "rdr",
+              "nat",
+              "binat"
             ],
             "description": "Only this action"
           },

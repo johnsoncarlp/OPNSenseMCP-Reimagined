@@ -22,6 +22,22 @@
             "type": "boolean",
             "description": "Verify SSL certificate",
             "default": true
+          },
+          "clientCertPath": {
+            "type": "string",
+            "description": "Client certificate file (PEM), with clientKeyPath, if the web GUI asks for one"
+          },
+          "clientKeyPath": {
+            "type": "string",
+            "description": "Key file of the client certificate"
+          },
+          "clientCertPfxPath": {
+            "type": "string",
+            "description": "Client certificate and key as one PKCS#12 file, instead of the two above"
+          },
+          "clientCertPassphrase": {
+            "type": "string",
+            "description": "Passphrase of the client key or PKCS#12 file"
           }
         },
         "required": [
@@ -35,10 +51,10 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32600: MCP error -32600: Configuration failed: [\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"host\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiKey\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiSecret\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+          "error": "MCP error -32602: MCP error -32602: configure was not run: host is required; apiKey is required; apiSecret is required. It takes: host, apiKey, apiSecret, verifySsl, clientCertPath, clientKeyPath, clientCertPfxPath, clientCertPassphrase."
         },
         "readOnly": {
-          "error": "MCP error -32600: MCP error -32600: Configuration failed: [\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"host\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiKey\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"apiSecret\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+          "error": "MCP error -32602: MCP error -32602: configure was not run: host is required; apiKey is required; apiSecret is required. It takes: host, apiKey, apiSecret, verifySsl, clientCertPath, clientKeyPath, clientCertPfxPath, clientCertPassphrase."
         }
       }
     },

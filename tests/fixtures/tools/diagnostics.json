@@ -71,13 +71,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: ping_host was not run: host is required. It takes: host, seconds, family, sourceAddress."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: ping_host was not run: host is required. It takes: host, seconds, family, sourceAddress."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: host parameter is required"
+          "error": "MCP error -32602: MCP error -32602: ping_host was not run: host is required. It takes: host, seconds, family, sourceAddress."
         }
       }
     },
@@ -123,13 +123,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: traceroute_host was not run: host is required. It takes: host, ipproto, protocol, sourceAddress."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: traceroute_host was not run: host is required. It takes: host, ipproto, protocol, sourceAddress."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: host parameter is required"
+          "error": "MCP error -32602: MCP error -32602: traceroute_host was not run: host is required. It takes: host, ipproto, protocol, sourceAddress."
         }
       }
     },

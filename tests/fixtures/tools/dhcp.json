@@ -154,13 +154,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: create_kea_reservation was not run: ip is required; mac is required. It takes: ip, mac, hostname, description, subnet."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_kea_reservation' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: ip and mac are required"
+          "error": "MCP error -32602: MCP error -32602: create_kea_reservation was not run: ip is required; mac is required. It takes: ip, mac, hostname, description, subnet."
         }
       }
     },
@@ -188,13 +188,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_kea_reservation was not run: reservation is required. It takes: reservation."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'delete_kea_reservation' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: reservation is required"
+          "error": "MCP error -32602: MCP error -32602: delete_kea_reservation was not run: reservation is required. It takes: reservation."
         }
       }
     },

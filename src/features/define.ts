@@ -58,7 +58,10 @@ export interface ToolRequires {
 export interface ToolCall<R> {
   /** The feature's own resources, connected. */
   res: R;
-  /** The call's arguments, not validated: a client can send anything. */
+  /**
+   * The call's arguments, checked against inputSchema and converted to its
+   * types (src/utils/validate-args.ts). An optional one can be ''.
+   */
   args: Record<string, unknown>;
   ctx: ToolContext;
 }

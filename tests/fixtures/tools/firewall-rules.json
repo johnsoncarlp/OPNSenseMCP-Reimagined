@@ -57,13 +57,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: get_firewall_rule was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -163,13 +163,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_rule was not run: action is required; interface is required; direction is required; protocol is required; source is required; destination is required. It takes: action, interface, direction, ipprotocol, protocol, source, sourcePort, sourceNot, destination, destinationNot, destinationPort, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: action, interface, direction, protocol, source, and destination are required"
+          "error": "MCP error -32602: MCP error -32602: create_firewall_rule was not run: action is required; interface is required; direction is required; protocol is required; source is required; destination is required. It takes: action, interface, direction, ipprotocol, protocol, source, sourcePort, sourceNot, destination, destinationNot, destinationPort, description, enabled."
         }
       }
     },
@@ -220,13 +220,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_preset was not run: preset is required; interface is required. It takes: preset, interface, source, destination, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_preset' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: preset and interface parameters are required"
+          "error": "MCP error -32602: MCP error -32602: create_firewall_preset was not run: preset is required; interface is required. It takes: preset, interface, source, destination, description."
         }
       }
     },
@@ -300,13 +300,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: update_firewall_rule was not run: uuid is required. It takes: uuid, enabled, description, source, destination, ipprotocol, sourceNot, destinationNot, sourcePort, destinationPort, log."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: update_firewall_rule was not run: uuid is required. It takes: uuid, enabled, description, source, destination, ipprotocol, sourceNot, destinationNot, sourcePort, destinationPort, log."
         }
       }
     },
@@ -335,13 +335,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: delete_firewall_rule was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: delete_firewall_rule was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -370,13 +370,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: toggle_firewall_rule was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'toggle_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: toggle_firewall_rule was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -409,13 +409,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: toggle_firewall_rule_log was not run: uuid is required. It takes: uuid, enable."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'toggle_firewall_rule_log' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: toggle_firewall_rule_log was not run: uuid is required. It takes: uuid, enable."
         }
       }
     },
@@ -442,13 +442,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_firewall_rules was not run: description is required. It takes: description."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: find_firewall_rules was not run: description is required. It takes: description."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: description parameter is required"
+          "error": "MCP error -32602: MCP error -32602: find_firewall_rules was not run: description is required. It takes: description."
         }
       }
     },

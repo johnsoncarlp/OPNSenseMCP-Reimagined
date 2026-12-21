@@ -3,6 +3,7 @@
 
 import { ErrorCode, McpError, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { GateTables } from '../utils/opnsense-version.js';
+import { checkArgs } from '../utils/validate-args.js';
 import type { ToolContext } from './context.js';
 import type { Feature, FeatureEnv, FeatureMcpResource, FeatureTool, ToolCall, ToolRequires, ToolWrites } from './define.js';
 
@@ -36,6 +37,29 @@ async function run(tool: FeatureTool<unknown>, call: ToolCall<unknown>): Promise
   }
 }
 
+/**
+ * The call's arguments, checked against the tool's schema and converted to
+ * its types. A tool that makes changes refuses an argument it does not have,
+ * as a mistyped option could make the wrong change. A read runs without it and
+ * `warning` says so; so does a tool without options, unless it changes the
+ * firewall: update_firmware { dryRun: true } must not install anything.
+ */
+function checkedCall(tool: FeatureTool<unknown>, input: unknown): { args: Record<string, unknown>; warning: string | null } {
+  if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input))) {
+    throw new McpError(ErrorCode.InvalidParams, `${tool.name}: the arguments must be an object`);
+  }
+  const { args, errors, unknown } = checkArgs(tool.inputSchema as Parameters<typeof checkArgs>[0], (input ?? {}) as Record<string, unknown>);
+  const names = Object.keys(tool.inputSchema.properties ?? {});
+  const takes = names.length ? `It takes: ${names.join(', ')}.` : 'It takes no arguments.';
+  const unknownText = `unknown argument${unknown.length > 1 ? 's' : ''} ${unknown.map(n => JSON.stringify(n)).join(', ')}`;
+  const refuseUnknown = tool.writes === 'firewall' || (tool.writes !== 'none' && names.length > 0);
+  const problems = unknown.length && refuseUnknown ? [...errors, unknownText] : errors;
+  if (problems.length) {
+    throw new McpError(ErrorCode.InvalidParams, `${tool.name} was not run: ${problems.join('; ')}. ${takes}`);
+  }
+  return { args, warning: unknown.length ? `Warning: ${tool.name} ignored the ${unknownText}. ${takes}` : null };
+}
+
 /** "26.1" or "26.1.11". */
 const VERSION = /^\d{2}\.\d{1,2}(\.\d+)?$/;
 
@@ -64,8 +88,11 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
         feature, writes, requires,
         definition: { name, description, inputSchema },
         handler: async (ctx, args) => {
+          // Before connecting: a refused call sends nothing to the firewall.
+          const { args: checked, warning } = checkedCall(tool, args);
           if (tool.connect !== false) await ctx.ensureInitialized();
-          return run(tool, { res: ctx.resourcesOf(feature), args: args ?? {}, ctx });
+          const result = await run(tool, { res: ctx.resourcesOf(feature), args: checked, ctx });
+          return warning ? { ...result, content: [...result.content, { type: 'text', text: warning }] } : result;
         },
       });
     }

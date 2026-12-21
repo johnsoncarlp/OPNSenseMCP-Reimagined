@@ -57,7 +57,7 @@ describe('download_packet_capture arguments', () => {
     } catch (e) {
       text = (e as Error).message;
     }
-    expect(text).toMatch(/no longer takes "path".*fileName/);
+    expect(text).toMatch(/unknown argument "path".*fileName/);
     expect(urls.some(u => u.includes('/packet_capture/download/'))).toBe(false);
     expect(fs.existsSync(path.join(dir, 'x.zip'))).toBe(false);
   }, 30000);

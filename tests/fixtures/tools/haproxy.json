@@ -34,13 +34,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_service_control was not run: action is required. It takes: action."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_service_control' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: action parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_service_control was not run: action is required. It takes: action."
         }
       }
     },
@@ -70,7 +70,9 @@
               "source",
               "uri",
               "hdr",
-              "random"
+              "random",
+              "first",
+              "static-rr"
             ],
             "description": "Load balancing algorithm"
           },
@@ -98,6 +100,38 @@
                     "none",
                     "required"
                   ]
+                },
+                "sslVerify": {
+                  "type": "boolean",
+                  "description": "Verify the server certificate"
+                },
+                "sslSNI": {
+                  "type": "string",
+                  "description": "SNI host name to send"
+                },
+                "sslCA": {
+                  "type": "string",
+                  "description": "CA certificate uuid to verify with"
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "backup": {
+                  "type": "boolean",
+                  "description": "Use only when the other servers are down"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "checkEnabled": {
+                  "type": "boolean",
+                  "description": "Health checks"
+                },
+                "checkInterval": {
+                  "type": "number"
+                },
+                "maxConnections": {
+                  "type": "number"
                 }
               },
               "required": [
@@ -126,13 +160,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_create was not run: name is required; mode is required; balance is required. It takes: name, mode, balance, servers, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_backend_create' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name, mode, and balance parameters are required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_create was not run: name is required; mode is required; balance is required. It takes: name, mode, balance, servers, description."
         }
       }
     },
@@ -190,13 +224,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_delete was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_backend_delete' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_delete was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -247,12 +281,24 @@
                   "type": "string"
                 },
                 "expression": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Expression type, as in haproxy_acl_create"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "Value to match"
+                },
+                "negate": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
                 }
               },
               "required": [
                 "name",
-                "expression"
+                "expression",
+                "value"
               ]
             }
           },
@@ -276,13 +322,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_create was not run: name is required; bind is required; mode is required; backend is required. It takes: name, bind, ssl, certificates, mode, backend, acls, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_frontend_create' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name, bind, mode, and backend parameters are required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_create was not run: name is required; bind is required; mode is required; backend is required. It takes: name, bind, ssl, certificates, mode, backend, acls, description."
         }
       }
     },
@@ -340,13 +386,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_delete was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_frontend_delete' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_delete was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -437,13 +483,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_certificate_create was not run: name is required; type is required. It takes: name, type, cn, san, certificate, key, ca."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_certificate_create' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: name and type parameters are required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_certificate_create was not run: name is required; type is required. It takes: name, type, cn, san, certificate, key, ca."
         }
       }
     },
@@ -526,13 +572,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_acl_create was not run: frontend is required; name is required; expression is required; value is required. It takes: frontend, name, expression, value, negate."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_acl_create' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: frontend, name, expression, and value parameters are required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_acl_create was not run: frontend is required; name is required; expression is required; value is required. It takes: frontend, name, expression, value, negate."
         }
       }
     },
@@ -615,13 +661,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_action_create was not run: frontend is required; type is required. It takes: frontend, type, backend, condition, aclNames, operator, value."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_action_create' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: frontend and type parameters are required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_action_create was not run: frontend is required; type is required. It takes: frontend, type, backend, condition, aclNames, operator, value."
         }
       }
     },
@@ -677,13 +723,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_health was not run: backend is required. It takes: backend."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_health was not run: backend is required. It takes: backend."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: backend parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_health was not run: backend is required. It takes: backend."
         }
       }
     },
@@ -744,13 +790,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_update was not run: uuid is required. It takes: uuid, name, mode, balance, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_backend_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_update was not run: uuid is required. It takes: uuid, name, mode, balance, description, enabled."
         }
       }
     },
@@ -776,13 +822,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_get was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_get was not run: uuid is required. It takes: uuid."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_backend_get was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -852,13 +898,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_update was not run: uuid is required. It takes: uuid, name, bind, ssl, certificates, mode, backend, description, enabled, tcpInspectDelay."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_frontend_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_update was not run: uuid is required. It takes: uuid, name, bind, ssl, certificates, mode, backend, description, enabled, tcpInspectDelay."
         }
       }
     },
@@ -884,13 +930,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_get was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_get was not run: uuid is required. It takes: uuid."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_frontend_get was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -973,13 +1019,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_add was not run: backend is required; name is required; address is required; port is required. It takes: backend, name, address, port, ssl, sslVerify, sslSNI, sslCA, weight, backup, enabled, checkEnabled, checkInterval, maxConnections."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_server_add' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: backend, name, address, and port parameters are required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_add was not run: backend is required; name is required; address is required; port is required. It takes: backend, name, address, port, ssl, sslVerify, sslSNI, sslCA, weight, backup, enabled, checkEnabled, checkInterval, maxConnections."
         }
       }
     },
@@ -1051,13 +1097,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, weight, backup, enabled, checkEnabled, maxConnections."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_server_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, weight, backup, enabled, checkEnabled, maxConnections."
         }
       }
     },
@@ -1085,13 +1131,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_delete was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_server_delete' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_delete was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -1174,13 +1220,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_acl_update was not run: uuid is required. It takes: uuid, name, expression, value, negate, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_acl_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_acl_update was not run: uuid is required. It takes: uuid, name, expression, value, negate, enabled."
         }
       }
     },
@@ -1208,13 +1254,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_acl_delete was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_acl_delete' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_acl_delete was not run: uuid is required. It takes: uuid."
         }
       }
     },
@@ -1299,13 +1345,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_action_update was not run: uuid is required. It takes: uuid, type, backend, condition, aclNames, operator, value, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_action_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_action_update was not run: uuid is required. It takes: uuid, type, backend, condition, aclNames, operator, value, enabled."
         }
       }
     },
@@ -1333,13 +1379,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+          "error": "MCP error -32602: MCP error -32602: haproxy_action_delete was not run: uuid is required. It takes: uuid."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_action_delete' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
+          "error": "MCP error -32602: MCP error -32602: haproxy_action_delete was not run: uuid is required. It takes: uuid."
         }
       }
     }
