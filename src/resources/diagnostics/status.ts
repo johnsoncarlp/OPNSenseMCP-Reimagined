@@ -54,8 +54,9 @@ export class StatusResource {
   async firmware(): Promise<Record<string, unknown>> {
     const r: any = await this.client.get('/core/firmware/status');
     const names = (list: any) => (Array.isArray(list) ? list.map((p: any) => p?.name ?? p).filter(Boolean) : []);
-    // 'update' and 'upgrade' also cover removed and downgraded packages and base/kernel sets.
-    const pending = ['update', 'upgrade'].includes(r?.status) ||
+    // 'update' also covers removed and downgraded packages. 'upgrade' means only the
+    // next major release is offered (majorUpgrade), which update_firmware does not install.
+    const pending = r?.status === 'update' ||
       Boolean(r?.upgrade_packages?.length || r?.new_packages?.length || r?.reinstall_packages?.length);
     const checked = Boolean(r?.last_check);
     return {

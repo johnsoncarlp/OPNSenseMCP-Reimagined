@@ -63,9 +63,13 @@ describe('firmware status', () => {
     expect(r).not.toHaveProperty('hint');
   });
 
+  it('does not count the next major release as an update', async () => {
+    const r = await status({ ...checked, upgrade_packages: [], upgrade_sets: [{ name: 'packages' }], upgrade_major_version: '27.1', status: 'upgrade' });
+    expect(r).toMatchObject({ updatesAvailable: false, majorUpgrade: '27.1', status: 'upgrade' });
+  });
+
   it.each([
     ['packages', { upgrade_packages: [{ name: 'opnsense' }], status: 'update' }],
-    ['only a base or kernel set', { upgrade_sets: [{ name: 'base' }], status: 'upgrade' }],
     ['only a removed package', { remove_packages: [{ name: 'old' }], status: 'update' }],
     ['packages listed although the check ended in an error', { upgrade_packages: [{ name: 'opnsense' }], status: 'error' }],
   ])('says updates are pending: %s', async (_what, answer) => {
