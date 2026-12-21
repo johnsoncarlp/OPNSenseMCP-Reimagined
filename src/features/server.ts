@@ -20,6 +20,18 @@ function accessStatus(ctx: ToolContext): { role: string; mode: string } {
   };
 }
 
+/** With two keys: whether each one works. Never the keys themselves. */
+async function keyStatus({ clients }: ToolContext): Promise<{ keys?: Record<string, string> }> {
+  if (!clients) return {};
+  if (clients.writeKeyUnused) return { keys: { read: 'used for everything', write: 'not used, because nothing may be changed' } };
+  if (clients.read === clients.write) return {};
+  const state = async (client: OPNSenseAPIClient) => {
+    const test = await client.testConnection();
+    return test.success || isProbeDeniedByPrivilege(test) ? 'works' : `does not work: ${test.error}`;
+  };
+  return { keys: { read: await state(clients.read), write: await state(clients.write) } };
+}
+
 export default defineFeature({
   name: 'server',
   title: 'Server',
@@ -111,10 +123,11 @@ export default defineFeature({
       writes: 'none',
       handler: async ({ ctx }) => {
         const status = await ctx.client!.testConnection();
+        const keys = await keyStatus(ctx);
         return {
           content: [{
             type: 'text',
-            text: JSON.stringify({ ...status, ...accessStatus(ctx) }, null, 2)
+            text: JSON.stringify({ ...status, ...accessStatus(ctx), ...keys }, null, 2)
           }]
         };
       },

@@ -23,10 +23,34 @@ cannot change the safety modes.
 | `OPNSENSE_HOST` | URL of the firewall, e.g. `https://192.168.1.1` or `https://fw.example.net:8443` |
 | `OPNSENSE_API_KEY` | API key (System > Access > Users > API keys) |
 | `OPNSENSE_API_SECRET` | API secret |
+| `OPNSENSE_READ_API_KEY`, `OPNSENSE_READ_API_SECRET` | Optional second key, for reads only. See [Separate keys](#separate-keys-for-reads-and-changes) |
 
 Give the API user only the privileges you need:
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature, with a script
 that creates the user.
+
+### Separate keys for reads and changes
+
+With a second key, `OPNSENSE_READ_API_KEY`, the server uses the weakest key
+that is enough for each call:
+
+- Tools that only look use the read key. Everything else uses
+  `OPNSENSE_API_KEY`, and so do `ping_host`, `traceroute_host` and
+  `port_probe`, because OPNsense saves their settings first.
+- If OPNsense refuses the read key, the call fails. It is never tried again
+  with the other key.
+- With `OPNSENSE_READ_ONLY=true`, or a role that only looks, the write key is
+  checked at startup and not used after that.
+- With half a key pair, or a read key that does not work, every call fails and
+  says so. `test_connection` shows whether each key works.
+- `configure` replaces both keys with the one it is given.
+
+Create the two users with `scripts/create-api-user.mjs`, for example with
+`--role viewer` and `--role firewall-admin`.
+
+This limits mistakes and server bugs, not someone who can read the server's
+settings: one process holds both keys. Two server entries with one key each
+are stricter. SSH has its own login and is not covered.
 
 ## Safety modes
 

@@ -91,6 +91,12 @@ interface ToolDeclaration {
    * A tool that writes `local` or `ssh` must say.
    */
   level?: ToolLevel;
+  /**
+   * With separate read and write keys (#185), `read` tools use the read key
+   * and all others the write key. True: only looks, but OPNsense saves its
+   * settings first, which a key with "Deny config write" may not do.
+   */
+  needsWriteKey?: true;
   requires?: ToolRequires;
 }
 

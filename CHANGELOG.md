@@ -22,6 +22,8 @@ Troubleshooting: read-only tools that show what is wrong right now.
   without a role everything works as before, with a warning at startup. From
   1.6.0 on, a server without a role will only read.
 - `test_connection` also shows the active role and safety mode (#155).
+- Separate keys (#185): with `OPNSENSE_READ_API_KEY` and
+  `OPNSENSE_READ_API_SECRET`, tools that only look use a key of their own.
 - `scripts/create-api-user.mjs --role` creates an OPNsense user that matches a
   role, so the firewall enforces it too (#155).
 - Log files: `read_log` reads the system, audit, gateway, Kea, Unbound and other logs, with filters on words, severity and age (#48).

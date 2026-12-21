@@ -42,6 +42,10 @@ function failureInAnswer(call: APICall, response: any): string | undefined {
   return undefined;
 }
 
+/** A POST a read-only user may send too: ping and the like save their settings first. */
+const onlyReads = (path: string): boolean => OPNSenseAPIClient.isReadOnlyPost(path)
+  && !/^\/?(api\/)?diagnostics\/(ping|traceroute|portprobe|packet_?capture)\//i.test(path);
+
 export class MacroRecorder implements IMacroRecorder {
   private state: RecorderState = {
     isRecording: false,
@@ -53,7 +57,8 @@ export class MacroRecorder implements IMacroRecorder {
   private generator: ToolGenerator;
   private client: OPNSenseAPIClient;
   
-  constructor(client: OPNSenseAPIClient, storagePath?: string) {
+  /** `readClient`: with separate keys, what steps that only read are played with. */
+  constructor(client: OPNSenseAPIClient, storagePath?: string, private readonly readClient: OPNSenseAPIClient = client) {
     this.client = client;
     this.storage = new MacroStorage(storagePath);
     this.analyzer = new MacroAnalyzer();
@@ -222,10 +227,10 @@ export class MacroRecorder implements IMacroRecorder {
           
           switch (finalCall.method) {
             case 'GET':
-              response = await this.client.get(finalCall.path);
+              response = await this.readClient.get(finalCall.path);
               break;
             case 'POST':
-              response = await this.client.post(finalCall.path, finalCall.payload);
+              response = await (onlyReads(finalCall.path) ? this.readClient : this.client).post(finalCall.path, finalCall.payload);
               break;
             case 'PUT':
               response = await this.client.put(finalCall.path, finalCall.payload);

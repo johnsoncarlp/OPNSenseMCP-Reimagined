@@ -21,6 +21,8 @@ export interface RegisteredTool {
   feature: Feature;
   writes: ToolWrites;
   level: ToolLevel;
+  /** Which key its requests are sent with, when there are two. */
+  key: 'read' | 'write';
   requires: ToolRequires;
 }
 
@@ -94,8 +96,9 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
       for (const v of [requires.minVersion, requires.sshBefore, requires.partlySshBefore, requires.configReadBefore]) {
         if (v !== undefined && !VERSION.test(v)) throw new Error(`Tool ${name}: "${v}" is not an OPNsense release`);
       }
+      const level = levelOf(tool);
       out.push({
-        feature, writes, level: levelOf(tool), requires,
+        feature, writes, level, key: level === 'read' && !tool.needsWriteKey ? 'read' : 'write', requires,
         definition: { name, description, inputSchema },
         handler: async (ctx, args) => {
           // Before connecting: a refused call sends nothing to the firewall.

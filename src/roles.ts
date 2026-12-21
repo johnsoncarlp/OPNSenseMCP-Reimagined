@@ -108,6 +108,11 @@ export class Access {
     return [`${feature}:${level}`, `${feature}:*`, `*:${level}`, '*:*'].some(p => this.granted.has(p));
   }
 
+  /** Whether the role permits anything besides looking. */
+  get changesAnything(): boolean {
+    return [...this.granted].some(p => !p.endsWith(':read'));
+  }
+
   /** Why `what` is refused, or null when the role permits it. */
   refusal(what: string, feature: string, level: ToolLevel): string | null {
     return this.permits(feature, level) ? null : this.explain(what, `${feature}:${level}`);

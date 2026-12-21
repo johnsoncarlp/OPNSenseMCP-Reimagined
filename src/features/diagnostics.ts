@@ -49,6 +49,7 @@ export default defineFeature({
         required: ['host']
       },
       writes: 'none',
+      needsWriteKey: true,
       requires: { minVersion: '23.1.6' },
       json: async ({ res, args }) => res.status.ping(host(args), {
         seconds: args.seconds as number | undefined,
@@ -70,6 +71,7 @@ export default defineFeature({
         required: ['host']
       },
       writes: 'none',
+      needsWriteKey: true,
       requires: { minVersion: '23.1.7' },
       json: async ({ res, args }) => res.status.traceroute(host(args), {
         ipproto: args.ipproto as 'inet' | 'inet6' | undefined,
@@ -91,6 +93,7 @@ export default defineFeature({
         required: ['host', 'port']
       },
       writes: 'none',
+      needsWriteKey: true,
       requires: { minVersion: '23.1.7' },
       json: async ({ res, args }) => res.status.portProbe(host(args), args.port as number, {
         ipproto: args.ipproto as 'inet' | 'inet6' | undefined,

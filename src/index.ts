@@ -72,6 +72,7 @@ class OPNSenseMCPServer implements ToolContext {
   // Members without `private` are what tool handlers use: ToolContext in
   // src/features/context.ts.
   client: OPNSenseAPIClient | null = null;
+  clients: ToolContext['clients'] = null;
   private lastInitError: string | null = null;
   // The initialize() in progress, shared by concurrent first calls so they
   // do not each build a client, resources and SSH executor.
@@ -87,8 +88,8 @@ class OPNSenseMCPServer implements ToolContext {
   // does not change them, so one executor serves every client. null when SSH
   // is not configured (OPNSENSE_SSH_HOST plus a key or password).
   private sshExecutor: SSHExecutor | null = null;
-  // Every feature's resources, built for `client`.
-  private featureResources: FeatureResources | null = null;
+  // Every feature's resources, built for each of `clients`.
+  private featureResources: Record<'read' | 'write', FeatureResources> | null = null;
 
   constructor(readonly access: Access | null) {
     this.server = this.createMcpServer();
@@ -172,7 +173,7 @@ class OPNSenseMCPServer implements ToolContext {
         this.lastInitError = connectionTest.error || 'Unknown connection error';
         throw new Error(`Failed to connect to OPNsense: ${connectionTest.error}`);
       }
-      await this.adoptClient(client, connectionTest.version);
+      await this.adoptClient(client, connectionTest.version, await this.connectReadKey(config));
 
       if (probeDenied) {
         logger.warn(
@@ -199,20 +200,28 @@ class OPNSenseMCPServer implements ToolContext {
    * `configure` tool both call this, so no feature is left without resources
    * or still bound to a previously configured firewall.
    */
-  async adoptClient(client: OPNSenseAPIClient, version?: string): Promise<void> {
-    const { firmwareVersion, pluginStates } = await this.probeFirewall(client, version);
-
-    const recorder = new MacroRecorder(client, process.env.MACRO_STORAGE_PATH);
-    client.setRecorder((call) => recorder.recordAPICall(call));
+  async adoptClient(client: OPNSenseAPIClient, version?: string, readClient: OPNSenseAPIClient = client): Promise<void> {
     const { access } = this;
-    client.setWriteCheck(access && ((method, path) => access.writeRefusal(method, path)));
+    // Where nothing may be changed, the write key is not used at all.
+    const write = getSafetyConfig().readOnly || (access && !access.changesAnything) ? readClient : client;
+    const { firmwareVersion, pluginStates } = await this.probeFirewall(readClient, version);
+
+    const recorder = new MacroRecorder(write, process.env.MACRO_STORAGE_PATH, readClient);
+    for (const c of new Set([write, readClient])) c.setRecorder((call) => recorder.recordAPICall(call));
+    if (readClient !== write) {
+      readClient.setWriteCheck((method, path) => `${method} ${path} changes something, and this tool uses the read key.`);
+    }
+    write.setWriteCheck(access && ((method, path) => access.writeRefusal(method, path)));
     this.sshExecutor ??= sshConfigured() ? new SSHExecutor() : null;
     // Together, with no await in between: the client, its resources and what
     // gates the tools always describe the same firewall.
-    this.featureResources = buildFeatureResources(FEATURES, { client, ssh: this.sshExecutor, recorder });
+    const env = { ssh: this.sshExecutor, recorder };
+    const writing = buildFeatureResources(FEATURES, { client: write, ...env });
+    this.featureResources = { write: writing, read: readClient === write ? writing : buildFeatureResources(FEATURES, { client: readClient, ...env }) };
     this.firmwareVersion = firmwareVersion;
     this.pluginStates = pluginStates;
-    this.client = client;
+    this.client = write;
+    this.clients = { read: readClient, write, writeKeyUnused: write !== client };
     this.lastInitError = null;
   }
 
@@ -227,7 +236,35 @@ class OPNSenseMCPServer implements ToolContext {
   }
 
   resourcesOf(feature: Feature): unknown {
-    return this.featureResources?.get(feature) ?? null;
+    return this.featureResources?.write.get(feature) ?? null;
+  }
+
+  /** This server as a read sees it: every request goes out with the read key. */
+  private readonly reading: ToolContext = ((server: OPNSenseMCPServer): ToolContext => ({
+    get access() { return server.access; },
+    get client() { return server.clients?.read ?? null; },
+    get clients() { return server.clients; },
+    ensureInitialized: () => server.ensureInitialized(),
+    adoptClient: (...args) => server.adoptClient(...args),
+    connectExclusively: attempt => server.connectExclusively(attempt),
+    resourcesOf: feature => server.featureResources?.read.get(feature) ?? null,
+    writeDone: message => server.writeDone(message),
+  }))(this);
+
+  /**
+   * The client for OPNSENSE_READ_API_KEY, tested, or undefined when there is
+   * one key. A second key that is incomplete or refused is an error: going on
+   * with one key would send reads with more rights than was meant.
+   */
+  private async connectReadKey(config: ConstructorParameters<typeof OPNSenseAPIClient>[0]): Promise<OPNSenseAPIClient | undefined> {
+    const { OPNSENSE_READ_API_KEY: apiKey, OPNSENSE_READ_API_SECRET: apiSecret } = process.env;
+    if (!apiKey && !apiSecret) return undefined;
+    if (!apiKey || !apiSecret) throw new Error('OPNSENSE_READ_API_KEY and OPNSENSE_READ_API_SECRET go together, and only one is set');
+    const client = new OPNSenseAPIClient({ ...config, apiKey, apiSecret });
+    const test = await client.testConnection();
+    if (!test.success && !isProbeDeniedByPrivilege(test)) throw new Error(`The read key (OPNSENSE_READ_API_KEY) does not work: ${test.error}`);
+    logger.info('Reads use the read key (OPNSENSE_READ_API_KEY), changes the other one');
+    return client;
   }
 
   /** What gates the tools: the firewall's version (null if unknown) and which plugins it has. */
@@ -347,7 +384,7 @@ class OPNSenseMCPServer implements ToolContext {
       const refused = this.resourceBlocker(resource);
       if (refused) throw new McpError(ErrorCode.InvalidRequest, refused);
       await this.ensureInitialized();
-      const data = await resource.read({ res: this.resourcesOf(resource.feature), ctx: this });
+      const data = await resource.read({ res: this.reading.resourcesOf(resource.feature), ctx: this.reading });
       return {
         contents: [{
           uri,
@@ -392,7 +429,7 @@ class OPNSenseMCPServer implements ToolContext {
 
       // The handler is in src/features/<area>.ts; the server passes itself
       // as its context (ToolContext, src/features/context.ts).
-      return tool.handler(this, args);
+      return tool.handler(tool.key === 'read' ? this.reading : this, args);
     })()));
   }
 
