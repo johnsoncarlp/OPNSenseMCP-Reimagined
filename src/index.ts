@@ -446,7 +446,7 @@ class OPNSenseMCPServer implements ToolContext {
       const { readOnly, dryRun } = getSafetyConfig();
       const mode = readOnly ? 'read-only' : dryRun ? 'dry-run' : 'full';
       logger.warn(`No role is set (OPNSENSE_ROLE), so clients have ${mode} access to every feature. ` +
-        `From 1.6.0 on, a server without a role will only read. Set one now, e.g. OPNSENSE_ROLE=viewer or OPNSENSE_ROLE=admin: ${ROLES_DOC}`);
+        `From 2.0.0 on, a server without a role will only read. Set one now, e.g. OPNSENSE_ROLE=viewer or OPNSENSE_ROLE=admin: ${ROLES_DOC}`);
     }
     try {
       // Try to initialize with environment variables

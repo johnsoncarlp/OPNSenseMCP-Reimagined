@@ -22,7 +22,7 @@ reads everything and changes DNS.
 3. Call `test_connection`: it shows the active role and safety mode.
 
 Without a role every tool is available, as before, and the server logs a
-warning at startup. **From 1.6.0 on, a server without a role will only read.**
+warning at startup. **From 2.0.0 on, a server without a role will only read.**
 To keep full access, set `OPNSENSE_ROLE=admin`.
 
 A role that does not exist, or a mistake in the role file, stops the server

@@ -15,7 +15,7 @@ import { defineFeature } from './define.js';
 function accessStatus(ctx: ToolContext): { role: string; mode: string } {
   const { readOnly, dryRun } = getSafetyConfig();
   return {
-    role: ctx.access?.role ?? 'none set: every feature is open. From 1.6.0 on, a server without a role (OPNSENSE_ROLE) will only read',
+    role: ctx.access?.role ?? 'none set: every feature is open. From 2.0.0 on, a server without a role (OPNSENSE_ROLE) will only read',
     mode: readOnly ? 'read-only' : dryRun ? 'dry-run' : 'normal',
   };
 }

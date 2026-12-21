@@ -24,7 +24,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
   `operator`, `firewall-admin`, `dns-admin`, `admin`; combine them with commas,
   or define your own in `OPNSENSE_ROLES_FILE`. No action is needed to upgrade:
   without a role everything works as before, with a warning at startup. From
-  1.6.0 on, a server without a role will only read.
+  2.0.0 on, a server without a role will only read.
 - `test_connection` also shows the active role and safety mode (#155).
 - Separate keys (#185): with `OPNSENSE_READ_API_KEY` and
   `OPNSENSE_READ_API_SECRET`, tools that only look use a key of their own.
