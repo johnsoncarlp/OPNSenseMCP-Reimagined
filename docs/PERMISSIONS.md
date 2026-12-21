@@ -44,7 +44,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 |---|---|---|---|
 | `server` | none | | Only the ones every user gets |
 | `system` | System: Status<br>Diagnostics: System Activity<br>Diagnostics: System Health<br>Status: Services |  | "Status: Services" is only needed for `list_services` |
-| `firewall-rules` | Firewall: Rules<br>Firewall: Rules [legacy] |  | "Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin |
+| `firewall-rules` | Firewall: Rules<br>Firewall: Categories<br>Firewall: Rules [legacy] |  | "Firewall: Categories" is only needed for the category tools. "Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin |
 | `firewall-aliases` | Firewall: Aliases<br>Diagnostics: PF Table IP addresses | Firewall: Alias: Edit |  |
 | `firewall-log` | Diagnostics: Logs: Firewall: Live View<br>Diagnostics: Show States |  |  |
 | `logs` | Diagnostics: Logs: System<br>Diagnostics: Logs: Gateways<br>Status: System logs: Routing<br>Diagnostics: Log: Firewall: General<br>Services: Unbound DNS: Log File<br>Services: Dnsmasq DNS/DHCP: Log File<br>Services: DHCP: Kea Log File<br>Diagnostics: Logs: DHCP<br>Status: System logs: NTP<br>VPN: WireGuard: Log<br>Status: System logs: OpenVPN<br>Status: System logs: IPsec VPN<br>Status: System logs: PPP<br>Status: System logs: Captive portal |  | Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of updates and intrusion detection come with the privilege of that service, from 26.7 on also those of Monit, DHCRelay and Hostwatch (its own log privilege); before that these three need "All pages" |
@@ -73,6 +73,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | System: Deny config write | `user-config-readonly` |  |  |
 | Firewall: Rules | `page-filter-api` | 26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter |  |
 | Firewall: Rules [legacy] | `page-firewall-rules` | before 26.7: Firewall: Rules |  |
+| Firewall: Categories | `page-firewall-categories` |  |  |
 | Firewall: Aliases | `page-firewall-aliases` |  |  |
 | Firewall: Alias: Edit | `page-firewall-alias-edit` |  |  |
 | Diagnostics: PF Table IP addresses | `page-diagnostics-tables` |  |  |

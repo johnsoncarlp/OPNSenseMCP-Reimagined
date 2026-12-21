@@ -53,6 +53,7 @@ const CONTROLLERS: Readonly<Record<string, { features: readonly string[]; operat
   'dnsmasq/leases': { features: ['dhcp', 'devices'] },
   'firewall/alias': { features: ['firewall-aliases'], operate: ['reconfigure'] },
   'firewall/aliasutil': { features: ['firewall-aliases'] },
+  'firewall/category': { features: ['firewall-rules'] },
   'firewall/dnat': { features: ['nat'], operate: ['apply'] },
   'firewall/filter': { features: ['firewall-rules'], operate: ['togglerule', 'apply'] },
   'firewall/filterutil': { features: ['firewall-rules'] },

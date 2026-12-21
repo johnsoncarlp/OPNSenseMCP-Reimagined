@@ -26,6 +26,17 @@ Troubleshooting: read-only tools that show what is wrong right now.
   `OPNSENSE_READ_API_SECRET`, tools that only look use a key of their own.
 - `scripts/create-api-user.mjs --role` creates an OPNsense user that matches a
   role, so the firewall enforces it too (#155).
+- Rule order: `create_firewall_rule` and `update_firewall_rule` take a
+  `sequence` (#150), and `move_firewall_rule` puts a rule right before another
+  one (#39). It checks the result before applying it, and works on every
+  supported release.
+- Floating rules (#151): `create_firewall_rule` and `update_firewall_rule` take
+  `floating`, several interfaces, `quick`, and from OPNsense 26.1 on direction
+  `any`. Both, and `create_firewall_preset`, say in which tier the rule is.
+- Categories: `list_firewall_categories`, `create_firewall_category` and
+  `delete_firewall_category`, and `categories` on a rule (#39). They need the
+  privilege "Firewall: Categories".
+- `export_firewall_rules` returns the rules as CSV (OPNsense 26.1 and later) (#39).
 - Log files: `read_log` reads the system, audit, gateway, Kea, Unbound and other logs, with filters on words, severity and age (#48).
 - System: `get_system_status` (load, memory, disks, temperatures, alerts), `get_top_processes`, `get_system_health` (history of CPU, memory, states, traffic and more) (#34) and `list_services` (#41).
 - Interfaces: `get_interface_statistics` for error and drop counters (#192) and `get_interface_traffic` for live bandwidth (#195).
@@ -35,7 +46,12 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - VPN: `list_openvpn_sessions` and `list_ipsec_sessions` (#49).
 - [ROADMAP.md](ROADMAP.md): what the coming releases are for (#207).
 
+### Fixed
+- `create_firewall_rule` and `create_firewall_preset` find an interface by its description, and refuse an unknown name with the list of interfaces (#210).
+- `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
+
 ### Changed
+- `interface` of `create_firewall_rule` is a list. One name as text still works.
 - `list_firewall_states` returns one line per state instead of about 38, 50 by default. New exact filters `src`, `dst`, `host`, `port`, `proto` and `direction`, and `count_by` for totals per gateway, rule or host. `verbose: true` returns OPNsense's full rows. The answer is now `{ scanned, matched, returned, truncated, states }`, at most 1000 states (#149).
 - `get_firewall_rule` returns the values that are set instead of every value each field could have. `raw: true` returns the full model (#153).
 - Node.js 20 is no longer supported: it reached end of life in April 2026. Use Node 22 or 24 (#206).

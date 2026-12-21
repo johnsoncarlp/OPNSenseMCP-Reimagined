@@ -135,7 +135,8 @@ Every tool on every supported release:
 |---|---|---|---|---|
 | **Server** | ✅ | ✅ | ✅ | ✅ |
 | **System health and services** | ✅ | ✅ | ✅ | ✅ |
-| **Firewall rules** | ✅ | ✅ | ✅ | ✅ |
+| **Firewall rules**, other tools | ✅ | ✅ | ✅ | ✅ |
+| Firewall rules: `export_firewall_rules` | — | — | ✅ | ✅ |
 | **Firewall aliases** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall log and states** | ✅ | ✅ | ✅ | ✅ |
 | **Log files** | ✅ | ✅ | ✅ | ✅ |

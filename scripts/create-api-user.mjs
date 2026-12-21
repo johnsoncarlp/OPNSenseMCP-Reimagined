@@ -37,7 +37,7 @@ export const READ_ONLY = 'user-config-readonly';
  */
 export const FEATURES = {
   system: { read: ['page-system-status', 'page-diagnostics-system-activity', 'page-diagnostics-health', 'page-status-services'], write: [], note: '"Status: Services" is only needed for `list_services`' },
-  'firewall-rules': { read: ['page-filter-api', 'page-firewall-rules'], write: [], note: '"Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin' },
+  'firewall-rules': { read: ['page-filter-api', 'page-firewall-categories', 'page-firewall-rules'], write: [], note: '"Firewall: Categories" is only needed for the category tools. "Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin' },
   'firewall-aliases': { read: ['page-firewall-aliases', 'page-diagnostics-tables'], write: ['page-firewall-alias-edit'] },
   'firewall-log': { read: ['page-diagnostics-logs-firewall-dynamic', 'page-diagnostics-showstates'], write: [] },
   logs: {
@@ -85,6 +85,7 @@ export const PRIVILEGES = {
   [READ_ONLY]: { name: 'System: Deny config write' },
   'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter' },
   'page-firewall-rules': { name: 'Firewall: Rules [legacy]', older: 'before 26.7: Firewall: Rules' },
+  'page-firewall-categories': { name: 'Firewall: Categories' },
   'page-firewall-aliases': { name: 'Firewall: Aliases' },
   'page-firewall-alias-edit': { name: 'Firewall: Alias: Edit' },
   'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses' },
