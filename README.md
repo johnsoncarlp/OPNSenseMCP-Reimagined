@@ -190,7 +190,9 @@ Business Edition 25.4, 25.10, 26.4, 26.10 behave like the community release each
 
 This fork is not on npm (the `opnsense-mcp-server` package there is the original
 project). Each [GitHub release](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases)
-carries a built package that `npx` runs directly, with nothing to clone or build:
+carries a built package that `npx` runs directly, with nothing to clone or build.
+A patch (1.3.**1**) only fixes bugs, a minor release (1.**4**.0) adds tools, and only a
+major release (**2**.0.0) can break your setup: see [Versions](ROADMAP.md#versions).
 
 ```bash
 npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz

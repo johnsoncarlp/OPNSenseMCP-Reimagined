@@ -2,7 +2,17 @@
 
 What each release is for. The [milestones](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestones) hold the exact list of issues, and [CHANGELOG.md](CHANGELOG.md) what has shipped. Plans can change, so there are no dates.
 
-A minor release (`1.N.0`) brings new tools around one theme. A patch release (`1.x.N`) only fixes bugs and security problems.
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org/): `major.minor.patch`.
+
+| Release | Example | What it carries | Safe to update? |
+|---|---|---|---|
+| Patch | 1.3.**1** | Bug and security fixes only | Yes |
+| Minor | 1.**4**.0 | New tools and features around one theme | Yes. New tools may need more privileges for a limited API user; the changelog says which |
+| Major | **2**.0.0 | Changes that can break your setup | Read the changelog's upgrade notes first |
+
+Dropping a Node.js version that has reached its end of life is announced in the changelog, and can come in a minor release.
 
 ## Coming releases
 
@@ -16,7 +26,7 @@ A separate version from 1.3.0: stay on 1.3.0 if you only want the troubleshootin
 
 Is it safe to update, and did it go well? Plugins and the security audit, services still running an old version, a health summary to compare before and after, and certificates about to expire. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/6)
 
-### 1.6.0: Roles required, and DNS management
+### 2.0.0: Roles required, and DNS management
 
 **Breaking:** a server without a role becomes read-only ([#159](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/159)). 1.4.0 and 1.5.0 announce it at startup. Also adds DNS overrides, forwards and access lists. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/9)
 
