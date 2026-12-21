@@ -434,18 +434,14 @@ Testing against a real firewall is up to you: run your build with
 
 ### Tested releases
 
-Besides the unit tests, each release below was tested end to end through the
-MCP protocol, with the built server:
+Before every release, the lab suites below run against the built package on a
+test VM for each supported OPNsense release (25.1, 25.7 and 26.7), each updated
+to its latest patch first. A release is not made until they all pass. The
+**Tested on** section of each
+[release's notes](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases)
+lists the exact OPNsense versions and patch levels, the results per suite, and
+what was not tested.
 
-| Release | Where | Reads | Dry-run writes | Packet capture | Real writes |
-|---|---|---|---|---|---|
-| 26.7.11 | throwaway VM | 54 tools, all pass | 13/13 | pass | 27 checks pass |
-| 26.7.10 | a production firewall | 57 tools, all pass | 19/19 | pass | 21 checks pass (0.11 build; 1.0.0: reads and dry-run only) |
-| 25.7 | throwaway VM, SSH on | 51 tools, all pass | 13/13 | pass | 24 checks pass |
-| 25.1 | throwaway VM, SSH on | 51 tools, all pass | 13/13 | pass | 24 checks pass |
-
-The 26.7 VM was built from the 26.7 nano image and updated to 26.7.11: 26.7.0
-sends a malformed chunked response for `core/firmware/info`, which Node rejects.
 26.1 has no nano image to build a VM from. Its code paths are the ones tested
 on 25.x (NAT mode until 26.1.11) and 26.7 (everything else).
 
