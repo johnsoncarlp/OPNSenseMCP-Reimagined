@@ -38,4 +38,41 @@ describe('firmware status', () => {
     expect(await new StatusResource({ get } as any).firmware()).toMatchObject({
       version: '26.7.10', updatesAvailable: true, upgradePackages: ['opnsense'], needsReboot: true });
   });
+
+  // Answers as FirmwareController::statusAction builds them (25.1 to 26.7), #188.
+  const status = (answer: object) => new StatusResource({ get: async () => answer } as any).firmware();
+  const checked = { last_check: 'Mon Dec 14 09:00:00 UTC 2026', product_version: '26.7.11', connection: 'ok', repository: 'ok' };
+
+  it('says unknown, not up to date, when no check has run', async () => {
+    const r = await status({ product: { product_version: '26.7.11', product_check: null }, status: 'none',
+      status_msg: 'Firmware status requires to check for update first to provide more information.' });
+    expect(r).toMatchObject({ version: '26.7.11', lastCheck: null, updatesAvailable: null, status: 'none' });
+    expect(r.statusMessage).toMatch(/requires to check/);
+    expect(r.hint).toMatch(/check_firmware_updates/);
+  });
+
+  it('says unknown, with the reason, when the check failed', async () => {
+    const r = await status({ ...checked, connection: 'unresolved', status: 'error', status_msg: 'No address record found for the selected mirror.' });
+    expect(r).toMatchObject({ updatesAvailable: null, status: 'error', statusMessage: 'No address record found for the selected mirror.' });
+    expect(r).not.toHaveProperty('hint');
+  });
+
+  it('says no updates only after a check that found none', async () => {
+    const r = await status({ ...checked, upgrade_packages: [], status: 'none', status_msg: 'There are no updates available on the selected mirror.' });
+    expect(r).toMatchObject({ updatesAvailable: false, status: 'none' });
+    expect(r).not.toHaveProperty('hint');
+  });
+
+  it('does not count the next major release as an update', async () => {
+    const r = await status({ ...checked, upgrade_packages: [], upgrade_sets: [{ name: 'packages' }], upgrade_major_version: '27.1', status: 'upgrade' });
+    expect(r).toMatchObject({ updatesAvailable: false, majorUpgrade: '27.1', status: 'upgrade' });
+  });
+
+  it.each([
+    ['packages', { upgrade_packages: [{ name: 'opnsense' }], status: 'update' }],
+    ['only a removed package', { remove_packages: [{ name: 'old' }], status: 'update' }],
+    ['packages listed although the check ended in an error', { upgrade_packages: [{ name: 'opnsense' }], status: 'error' }],
+  ])('says updates are pending: %s', async (_what, answer) => {
+    expect(await status({ ...checked, ...answer })).toMatchObject({ updatesAvailable: true });
+  });
 });

@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "get_firmware_status",
-      "description": "Installed OPNsense version and the updates found by the last update check (does not start a new check)",
+      "description": "Installed OPNsense version and the updates found by the last update check (does not start a new check). updatesAvailable is null when that is unknown: no check has run yet, or the last one failed (see statusMessage).",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -24,7 +24,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"version\": null,\n  \"os\": null,\n  \"lastCheck\": null,\n  \"updatesAvailable\": false,\n  \"upgradePackages\": [],\n  \"newPackages\": [],\n  \"downloadSize\": null,\n  \"needsReboot\": false,\n  \"majorUpgrade\": null,\n  \"connection\": null\n}"
+              "text": "{\n  \"version\": null,\n  \"os\": null,\n  \"lastCheck\": null,\n  \"updatesAvailable\": null,\n  \"status\": null,\n  \"statusMessage\": null,\n  \"hint\": \"No update check has run yet: run check_firmware_updates, then read this again.\",\n  \"upgradePackages\": [],\n  \"newPackages\": [],\n  \"downloadSize\": null,\n  \"needsReboot\": false,\n  \"majorUpgrade\": null,\n  \"connection\": null\n}"
             }
           ]
         }

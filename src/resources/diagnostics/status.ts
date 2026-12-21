@@ -46,15 +46,27 @@ export class StatusResource {
   /**
    * Installed version and what the last update check found. This does not
    * start a new check; the firewall checks on its own schedule.
+   *
+   * Without a check, or after a failed one, OPNsense leaves the package lists
+   * empty, as it does when up to date. `last_check` is only there after a
+   * check, so `updatesAvailable` is null (unknown) in those cases.
    */
   async firmware(): Promise<Record<string, unknown>> {
     const r: any = await this.client.get('/core/firmware/status');
     const names = (list: any) => (Array.isArray(list) ? list.map((p: any) => p?.name ?? p).filter(Boolean) : []);
+    // 'update' also covers removed and downgraded packages. 'upgrade' means only the
+    // next major release is offered (majorUpgrade), which update_firmware does not install.
+    const pending = r?.status === 'update' ||
+      Boolean(r?.upgrade_packages?.length || r?.new_packages?.length || r?.reinstall_packages?.length);
+    const checked = Boolean(r?.last_check);
     return {
       version: r?.product_version ?? r?.product?.product_version ?? null,
       os: r?.os_version ?? null,
       lastCheck: r?.last_check ?? null,
-      updatesAvailable: Boolean(r?.upgrade_packages?.length || r?.new_packages?.length || r?.reinstall_packages?.length),
+      updatesAvailable: pending ? true : !checked || r?.status === 'error' ? null : false,
+      status: r?.status ?? null,
+      statusMessage: r?.status_msg ?? null,
+      ...(checked ? {} : { hint: 'No update check has run yet: run check_firmware_updates, then read this again.' }),
       upgradePackages: names(r?.upgrade_packages),
       newPackages: names(r?.new_packages),
       downloadSize: r?.download_size ?? null,

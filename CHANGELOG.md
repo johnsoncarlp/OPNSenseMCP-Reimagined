@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `nat_list_outbound`, `nat_analyze_config` and `nat_delete_outbound_rule` (by description) say when manual outbound rules may exist but could not be read, and which privilege is missing. Before, on 26.1.11 and later in automatic or disabled mode, an API key without "Diagnostics: Configuration History" got answers as if there were none (#187).
+- `get_firmware_status` answers `updatesAvailable: null` (unknown) when no update check has run or the last one failed, instead of `false`, which read as "up to date". It also returns OPNsense's own `status` and `statusMessage`, and counts updates that only remove or downgrade packages (#188).
 
 ## [1.2.1] - 2026-12-13
 

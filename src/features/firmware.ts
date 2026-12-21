@@ -17,7 +17,7 @@ export default defineFeature({
   tools: [
     {
       name: 'get_firmware_status',
-      description: 'Installed OPNsense version and the updates found by the last update check (does not start a new check)',
+      description: 'Installed OPNsense version and the updates found by the last update check (does not start a new check). updatesAvailable is null when that is unknown: no check has run yet, or the last one failed (see statusMessage).',
       inputSchema: { type: 'object', properties: {} },
       writes: 'none',
       requires: { minVersion: '19.7' },
