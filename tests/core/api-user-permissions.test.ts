@@ -5,8 +5,9 @@
 import { describe, it, expect } from '@jest/globals';
 import { spawnSync } from 'child_process';
 import { FEATURES as MCP_FEATURES } from '../../src/features/index.js';
+import { Access, BUILT_IN_ROLES } from '../../src/roles.js';
 import {
-  BASE, FEATURES, NO_PRIVILEGES, PRIVILEGES, READ_ONLY, apiClient, createApiUser, privilegesFor,
+  BASE, CONFIG_HISTORY, FEATURES, NO_PRIVILEGES, PRIVILEGES, READ_ONLY, ROLES, apiClient, createApiUser, privilegesFor, privilegesForRoles,
 } from '../../scripts/create-api-user.mjs';
 
 describe('the privilege map', () => {
@@ -34,6 +35,46 @@ describe('privilegesFor', () => {
 
   it('refuses an unknown feature', () => {
     expect(() => privilegesFor(['dns', 'toString'])).toThrow(/Unknown feature "toString"/);
+  });
+});
+
+describe('a user for a role', () => {
+  it('has the same roles as the server, over the same features', () => {
+    expect(Object.keys(ROLES)).toEqual(Object.keys(BUILT_IN_ROLES));
+    for (const [name, r] of Object.entries(ROLES)) {
+      const access = new Access(name, BUILT_IN_ROLES[name]);
+      expect(r.features).toEqual(Object.keys(FEATURES).filter(f => access.permits(f, 'read')));
+      expect(r.write ?? false).toBe(r.features.every(f => access.permits(f, 'change')));
+      expect(r.readOnly ?? false).toBe(!r.features.some(f => access.permits(f, 'operate')));
+    }
+  });
+
+  it('gives an area role only its area, and Configuration History only on request', () => {
+    expect(privilegesForRoles(['dns-admin']).privileges).toEqual(privilegesFor(['dns']));
+    for (const name of Object.keys(ROLES)) expect(privilegesForRoles([name]).privileges.includes(CONFIG_HISTORY)).toBe(name === 'admin');
+    expect(privilegesForRoles(['firewall-admin'], { configHistory: true }).privileges).toContain(CONFIG_HISTORY);
+  });
+
+  it('denies config writes only when every role reads', () => {
+    expect(privilegesForRoles(['viewer'])).toMatchObject({ readOnly: true, privileges: expect.arrayContaining([READ_ONLY]) });
+    const both = privilegesForRoles(['viewer', 'firewall-admin']);
+    expect(both.readOnly).toBe(false);
+    expect(both.privileges).not.toContain(READ_ONLY);
+    expect(both.privileges).toContain('page-firewall-alias-edit');
+  });
+
+  it('refuses an unknown role', () => {
+    expect(() => privilegesForRoles(['constructor'])).toThrow(/Unknown role/);
+  });
+
+  const cli = (...args: string[]) => spawnSync(process.execPath, ['scripts/create-api-user.mjs', '--name', 'mcp', '--dry-run', ...args], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  it('works from the command line, and does not mix with --features or --read-only', () => {
+    const r = cli('--role', 'firewall-admin');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/Left out: Diagnostics: Configuration History/);
+    for (const args of [['--role', ''], ['--role', 'viewer', '--features', 'dns'], ['--role', 'viewer', '--read-only'], ['--features', 'dns', '--config-history']]) {
+      expect(cli(...args).status).toBe(1);
+    }
   });
 });
 

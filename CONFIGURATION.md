@@ -32,6 +32,8 @@ that creates the user.
 
 | Variable | Default | Effect |
 |---|---|---|
+| `OPNSENSE_ROLE` | none | Which tools clients may use, by area: `viewer`, `operator`, `firewall-admin`, `dns-admin`, `admin`, or your own. Combine them with commas. See [docs/ROLES.md](docs/ROLES.md) |
+| `OPNSENSE_ROLES_FILE` | none | JSON file with your own roles |
 | `OPNSENSE_READ_ONLY` | `false` | `true`: every mutating API call and SSH command is refused, and write tools are hidden |
 | `OPNSENSE_DRY_RUN` | `false` | `true`: write tools run, but each request is logged (method, path and payload keys; the payload, with secrets redacted, at `LOG_LEVEL=debug`) and not sent |
 

@@ -22,7 +22,11 @@ node scripts/create-api-user.mjs --list                  # features and their pr
 node scripts/create-api-user.mjs --name mcp --features firewall-rules,dns --dry-run
 node scripts/create-api-user.mjs --name mcp --features firewall-rules,dns
 node scripts/create-api-user.mjs --name mcp-viewer --features dhcp,devices --read-only
+node scripts/create-api-user.mjs --name dns-team --role dns-admin   # matches OPNSENSE_ROLE=dns-admin
 ```
+
+`--role` gives the user the privileges of one of the server's
+[roles](ROLES.md), so the firewall enforces the same area as the server.
 
 For a firewall with a private CA or self-signed certificate, set
 `OPNSENSE_CA_PATH` or `--ca`.
@@ -155,5 +159,5 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 - On 25.1 "Lobby: Dashboard" does not include the version. Without "System:
   Firmware" the server does not know it, so tools that need a newer release
   stay listed and fail when called.
-- The privileges were tested with limited users on 25.1, 25.7 and 26.7. Those
-  of `haproxy` and `acme` come from the plugins' source only.
+- The privileges were tested with limited users on 25.1, 25.7 and 26.7, those
+  of `haproxy` on 26.7 only. Those of `acme` come from the plugin's source.
