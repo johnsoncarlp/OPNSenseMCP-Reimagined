@@ -174,7 +174,7 @@ Business Edition 25.4, 25.10, 26.4, 26.10 behave like the community release each
 ## Installation
 
 ### Prerequisites
-- Node.js 20+ to run the server (Bun 1.1.39+ to develop on it)
+- Node.js 22 or 24 to run the server (Bun 1.1.39+ to develop on it)
 - OPNsense 25.1 or newer, or Business Edition 25.4 or newer (see [Supported OPNsense releases](#supported-opnsense-releases)). Tools a release cannot serve are hidden
 - API credentials for OPNsense
 - SSH access (optional: the `ssh_*` tools, and NAT changes before 26.1 / the NAT mode before 26.1.11)
@@ -355,6 +355,7 @@ automatically. Main groups:
 - [CONFIGURATION.md](CONFIGURATION.md): every setting
 - [docs/PERMISSIONS.md](docs/PERMISSIONS.md): the OPNsense privileges each feature needs, and a script that creates the API user
 - [docs/features/safety-modes.md](docs/features/safety-modes.md): how read-only and dry-run are enforced
+- [ROADMAP.md](ROADMAP.md): what the coming releases are for
 - [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Testing
@@ -491,7 +492,7 @@ OPNSenseMCP-Reimagined/
 │   └── docs/                 # generates docs/TOOLS.md, the support matrix above and the tables in docs/PERMISSIONS.md
 ├── docs/                     # TOOLS.md (generated), PERMISSIONS.md, features/safety-modes.md
 ├── Dockerfile, docker-compose.sse.yml   # HTTP transport in a container
-└── CONFIGURATION.md, CHANGELOG.md, CONTRIBUTING.md
+└── CONFIGURATION.md, CHANGELOG.md, CONTRIBUTING.md, ROADMAP.md
 ```
 
 ## Troubleshooting
