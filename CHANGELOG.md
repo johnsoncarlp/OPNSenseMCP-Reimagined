@@ -28,6 +28,10 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - jsonpath-plus updated to 11, which includes upstream security fixes (#127).
 
 ### Fixed
+- `find_arp_by_interface` works with only the privileges listed for `devices`: an identifier such as `opt1`, or an interface without ARP entries, gave HTTP 403 (#217).
+- `find_device_by_mac` finds a host on a network with more than 5000 discovered addresses, and says when host discovery could not be checked instead of "No device found" (#218).
+- `search_dns_queries` describes `hours` as it works: the default of 24 applies with `client` only (#219).
+- `test_dns_blocklist` refuses a list of domains, which OPNsense 26.7 would answer only for the first (#220).
 - `get_interfaces` also lists the interfaces of a firewall without VLANs; it returned `{}` there (#211).
 - `find_arp_by_interface` finds an interface by description or identifier (`LAN`, `opt1`), not only by device. An unknown name is an error instead of "none found" (#212).
 - `add_dnsbl_subscription` can add the first blocklist, and `list_available_dnsbl` shows the lists before there is one. `list_dns_blocklist` shows the blocklist of OPNsense before 25.7.8, and domains blocked by name (#213).

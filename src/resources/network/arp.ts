@@ -148,15 +148,18 @@ export class ArpTableResource {
     const found = entries.filter(entry => is(entry.interface) || is(entry.interfaceName));
     if (found.length) return found;
 
-    const devices: Record<string, string> = await this.client.getEitherSpelling(
-      '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames');
+    // Needs "Diagnostics: Logs: Firewall: Live View", which a devices-only user does not have.
+    const devices: Record<string, string> = await this.client.getEitherSpelling<Record<string, string>>(
+      '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames').catch(() => ({}));
     if (Object.entries(devices ?? {}).some(([device, name]) => is(device) || is(name))) return [];
     // Identifiers are only in the interface overview, which needs a privilege of its own.
     let identifiersKnown = true;
     const overview: any = await this.client.get('/interfaces/overview/interfacesInfo').catch(() => { identifiersKnown = false; });
     const device = (overview?.rows ?? []).find((r: any) => is(r.identifier))?.device;
     if (device) return entries.filter(entry => entry.interface === device);
-    const known = Object.entries(devices ?? {}).map(([d, name]) => `${d} (${name})`).join(', ');
+    const known = Object.entries(devices ?? {}).map(([d, name]) => `${d} (${name})`).join(', ')
+      || [...new Set(entries.map(e => e.interfaceName ? `${e.interface} (${e.interfaceName})` : e.interface))].join(', ');
+    if (!known && !identifiersKnown) throw new Error(`Could not look up interface "${interfaceName}": no ARP entries, and no privilege to list the interfaces`);
     throw new Error(`There is no interface "${interfaceName}". Known: ${known}` +
       (identifiersKnown ? '' : '. Identifiers such as opt1 cannot be looked up without the privilege "Status: Interfaces"'));
   }

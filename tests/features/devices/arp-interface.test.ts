@@ -36,6 +36,13 @@ describe('find_arp_by_interface', () => {
     expect(await find('opt1', { allowed })).toMatch(/There is no interface "opt1".*Status: Interfaces/);
     expect(await find('LAN', { allowed })).toContain('192.0.2.1');
   });
+
+  it('works with only the devices privileges, which do not cover the interface names (#217)', async () => {
+    const allowed = /^\/(diagnostics\/interface\/search_arp|interfaces\/overview)/;
+    expect(await find('opt1', { allowed })).toContain('192.0.2.2');
+    expect(await find('wan', { allowed })).toMatch(/No ARP entries found/);
+    expect(await find('lann', { allowed })).toMatch(/There is no interface "lann"\. Known: igc3 \(LAN\), vlan0\.20 \(Guest net\)/);
+  });
 });
 
 describe('get_interfaces', () => {

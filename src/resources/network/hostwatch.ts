@@ -20,7 +20,7 @@ const bare = (mac: string) => mac.toLowerCase().replace(/[:-]/g, '');
 export class HostwatchResource {
   constructor(private client: OPNSenseAPIClient) {}
 
-  async list(f: { search?: string; interface?: string; limit?: number } = {}): Promise<{ total: number; hosts: DiscoveredHost[]; note?: string }> {
+  async list(f: { search?: string; interface?: string; mac?: string; limit?: number } = {}): Promise<{ total: number; hosts: DiscoveredHost[]; note?: string }> {
     const r: any = await this.client.post('/hostdiscovery/service/search', { current: 1, rowCount: -1, searchPhrase: f.search ?? '' });
     const rows = (r?.rows ?? []) as any[];
     const want = f.interface?.toLowerCase();
@@ -34,6 +34,7 @@ export class HostwatchResource {
         firstSeen: h.first_seen || undefined, lastSeen: h.last_seen || undefined,
       }))
       .filter(h => !want || [h.interface, h.device].some(i => String(i).toLowerCase() === want))
+      .filter(h => !f.mac || bare(String(h.mac)).includes(bare(f.mac)))
       .map(({ device: _device, ...h }) => h)
       .sort((a, b) => (b.lastSeen ?? '').localeCompare(a.lastSeen ?? ''));
     const note = !rows.length ? 'Nothing found. If this is empty without filters too, automatic discovery may be off (Interfaces > Neighbors > Automatic Discovery).'
@@ -47,6 +48,7 @@ export class HostwatchResource {
 
   async byMac(mac: string): Promise<DiscoveredHost[]> {
     const want = bare(mac);
-    return (await this.list({ limit: 5000 })).hosts.filter(h => bare(String(h.mac)).includes(want));
+    // Filtered before the limit, so a large network does not hide it.
+    return (await this.list({ mac: want, limit: 5000 })).hosts;
   }
 }

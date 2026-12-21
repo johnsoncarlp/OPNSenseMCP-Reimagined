@@ -16,7 +16,7 @@
           },
           "hours": {
             "type": "number",
-            "description": "How far back (default 24)"
+            "description": "Only queries from the last hours. With client the default is 24; without it, the newest 1000 queries of any age"
           },
           "action": {
             "type": "string",

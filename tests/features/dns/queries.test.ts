@@ -35,6 +35,12 @@ describe('search_dns_queries', () => {
 });
 
 describe('test_dns_blocklist', () => {
+  it('tests one domain: a list would only be answered for its first (#220)', async () => {
+    const fw = featureHarness(dns, { readOnly: true, api: { 'POST /unbound/diagnostics/test_blocklist': [] } });
+    expect(await fw.text('test_dns_blocklist', { domain: 'a.example,b.example' })).toMatch(/one domain/);
+    expect(fw.requests).toEqual([]);
+  });
+
   const inner = { bl: 'List', category: 'Ads', uuid: 'u' };
   it.each([
     ['26.7, blocked', [{ domain: 'x.example', status: 'OK', action: 'Block', ...inner, description: 'Kids' }], { blocked: true, blocklist: 'List', category: 'Ads', policy: 'Kids' }],

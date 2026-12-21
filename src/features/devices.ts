@@ -96,7 +96,9 @@ export default defineFeature({
           const results = await res.leases.findByMac(args.mac as string);
 
           // No lease: hosts with a fixed address show up in host discovery only.
-          const seen = results.length ? [] : await res.hostwatch.byMac(args.mac as string).catch(() => []);
+          let unchecked = '';
+          const seen = results.length ? [] : await res.hostwatch.byMac(args.mac as string)
+            .catch((e: any) => { unchecked = `. Host discovery could not be checked: ${e?.message ?? e}`; return []; });
           if (seen.length) {
             return { content: [{ type: 'text', text: seen.map(h => `${h.ip} (${h.mac}) on ${h.interface}, no DHCP lease${h.lastSeen ? `, last seen ${h.lastSeen}` : ''}`).join('\n') }] };
           }
@@ -105,7 +107,7 @@ export default defineFeature({
             return {
               content: [{
                 type: 'text',
-                text: `No device found with MAC address "${args.mac}"`
+                text: `No device found with MAC address "${args.mac}"${unchecked}`
               }]
             };
           }
