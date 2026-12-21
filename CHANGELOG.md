@@ -32,6 +32,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - `find_arp_by_interface` finds an interface by description or identifier (`LAN`, `opt1`), not only by device. An unknown name is an error instead of "none found" (#212).
 - `add_dnsbl_subscription` can add the first blocklist, and `list_available_dnsbl` shows the lists before there is one. `list_dns_blocklist` shows the blocklist of OPNsense before 25.7.8, and domains blocked by name (#213).
 - `list_firewall_rule_order` shows rules on an interface group that has a sequence as `group` instead of `other`, and rules whose interfaces no longer exist as `not applied` (#209).
+- `interface_get_config` still names the device when OPNsense is slow to list its devices; it was empty (#214).
 
 ## [1.2.2] - 2026-12-21
 
