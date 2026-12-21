@@ -55,7 +55,8 @@ export class SystemResource {
         totalMB: mb(memory.total), usedMB: mb(memory.used), usedPercent: Math.round((Number(memory.used) / Number(memory.total)) * 100),
         ...(memory.arc ? { zfsCacheMB: mb(memory.arc) } : {}),
       } : undefined,
-      swap: swap?.swap,
+      // swapinfo -k: kilobytes.
+      swap: (swap?.swap as any[] | undefined)?.map(d => ({ device: d.device, totalMB: Math.round(Number(d.total) / 1024), usedMB: Math.round(Number(d.used) / 1024) })),
       disks: (disk?.devices as any[] | undefined)?.map(d => ({
         mount: d.mountpoint, device: d.device, type: d.type, size: d.blocks, used: d.used, available: d.available, usedPercent: d.used_pct,
       })),

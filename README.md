@@ -63,7 +63,7 @@ license requires.
 - Rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface) and hit counters, and a list of enabled rules nothing has matched
 - Firewall aliases (create, update, add/remove single entries), what each holds right now, and which aliases contain an address
 - Interface groups and their members
-- Firewall log with filters, live pf states, and clearing states for one host or rule
+- Firewall log with filters, live pf states (exact filters, counts per gateway or host), and clearing states for one host or rule
 
 ### 🌐 NAT
 - Outbound NAT rules, port forwards and the NAT mode (automatic/hybrid/manual/disabled); 1:1 NAT and NPTv6 rules are listed
@@ -84,11 +84,15 @@ license requires.
 - ZFS boot-environment snapshots before risky changes
 
 ### 🩺 Status and diagnostics
-- Ping, traceroute and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
-- WireGuard instances, peers and handshakes (private keys never returned)
+- System status and alerts, CPU, memory and traffic history, busiest processes, and every service with its state
+- OPNsense's log files, with filters on words, severity and age
+- Error and drop counters and live bandwidth per interface, and the hosts using the most of it
+- Ping, traceroute, a TCP port test and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
+- WireGuard instances, peers and handshakes (private keys never returned); OpenVPN and IPsec sessions
 
 ### 🔍 Network
 - ARP table inspection with vendor identification
+- Hosts seen on the network, with or without a DHCP lease (OPNsense 25.7.11+)
 - Interface overview and per-interface settings (block private/bogon networks, enable, MTU; OPNsense 26.7+)
 - VLAN management
 
@@ -104,7 +108,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 
 ### 📊 Additional Capabilities
 - Kea DHCP leases, subnets and static reservations
-- DNS blocklist configuration, including the DNSBL allowlist
+- DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test
 - HAProxy load balancer (plugin) and ACME certificates (plugin)
 - Monit services, tests and alerts
 - Configuration backups, plus the firewall's own config history and revert
@@ -340,15 +344,18 @@ automatically. Main groups:
   `nat_get_mode`, `nat_set_mode`, `nat_create_outbound_rule`, `nat_create_port_forward`
 - **Interfaces and VLANs:** `interface_list_overview`, `interface_get_config`, `interface_update_config`,
   `list_vlans`, `create_vlan`
-- **Devices and DHCP:** `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
+- **Devices and DHCP:** `list_discovered_hosts`, `list_arp_entries`, `list_kea_leases`, `list_kea_reservations`,
   `create_kea_reservation`
 - **Gateways and routing:** `list_gateways`, `update_gateway`, `list_gateway_groups`, `list_routes`,
   `reload_interface`
 - **Firmware:** `get_firmware_status`, `check_firmware_updates`, `update_firmware`,
   `get_firmware_update_progress`, `create_snapshot`
-- **Status and diagnostics:** `get_gateway_status`, `ping_host`,
-  `traceroute_host`, `capture_packets`, `start_packet_capture`, `get_wireguard_status`
-- **DNS blocklist:** `block_domain`, `unblock_domain`, `list_dns_blocklist`
+- **System and logs:** `get_system_status`, `get_system_health`, `get_top_processes`, `list_services`, `read_log`
+- **Status and diagnostics:** `get_gateway_status`, `get_interface_statistics`, `get_interface_traffic`,
+  `get_top_talkers`, `ping_host`, `traceroute_host`, `port_probe`, `capture_packets`, `start_packet_capture`
+- **VPN:** `get_wireguard_status`, `list_openvpn_sessions`, `list_ipsec_sessions`
+- **DNS:** `search_dns_queries`, `get_dns_stats`, `test_dns_blocklist`, `reverse_lookup`, `block_domain`,
+  `unblock_domain`, `list_dns_blocklist`
 - **Backups:** `create_backup`, `list_backups`, `restore_backup`
 - **Shell (needs SSH):** `ssh_execute`, `ssh_show_routing`, `ssh_show_pf_rules`, `ssh_system_status`
 

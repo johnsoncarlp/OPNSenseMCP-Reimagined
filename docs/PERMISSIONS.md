@@ -137,10 +137,12 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 - "System: Deny config write" makes OPNsense refuse to save the configuration
   for this user. `--read-only` adds it.
   - It does not stop actions that save nothing: applying or reloading a
-    service, dropping firewall states, firmware updates, rebooting, and
+    service, starting and stopping services, ending VPN sessions, dropping
+    firewall states, firmware updates, rebooting, and
     creating, activating or deleting snapshots.
-  - It also breaks `ping_host`, `traceroute_host`, `capture_packets` and
-    `start_packet_capture`, which save their settings first.
+  - It also breaks `ping_host`, `traceroute_host`, `port_probe`,
+    `capture_packets` and `start_packet_capture`, which save their settings
+    first.
   - Give it through a **group**. Before 26.7 OPNsense ignores it on a user who
     has other privileges as well.
 - An OPNsense privilege covers a page, both viewing and changing it, so there

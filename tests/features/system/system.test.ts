@@ -12,7 +12,7 @@ const dashboard = {
   'GET /diagnostics/system/system_time': { uptime: '3 days, 01:02:03', loadavg: '0.29, 0.10, 0.04' },
   'GET /diagnostics/system/system_resources': { memory: { total: '2097152000', used: 524288000 } },
   'GET /diagnostics/system/system_disk': { devices: [{ device: '/dev/x', type: 'ufs', blocks: '7.47G', used: '2.48G', available: '4.39G', used_pct: 36, mountpoint: '/' }] },
-  'GET /diagnostics/system/system_swap': { swap: [] },
+  'GET /diagnostics/system/system_swap': { swap: [{ device: '/dev/x', total: '8388608', used: '2048' }] },
   'GET /diagnostics/system/system_mbuf': { 'mbuf-statistics': { 'mbuf-current': 1, 'mbuf-total': 2, 'cluster-current': 3, 'cluster-max': 4 } },
 };
 
@@ -24,7 +24,7 @@ describe('get_system_status', () => {
     } } });
     const r = await json(fw, 'get_system_status');
     expect(r).toMatchObject({
-      name: 'fw.example.net', memory: { totalMB: 2000, usedMB: 500, usedPercent: 25 }, disks: [{ mount: '/', usedPercent: 36 }],
+      name: 'fw.example.net', swap: [{ device: '/dev/x', totalMB: 8192, usedMB: 2 }], memory: { totalMB: 2000, usedMB: 500, usedPercent: 25 }, disks: [{ mount: '/', usedPercent: 36 }],
       alerts: [{ name: 'disk', status: 'WARNING', title: 'Disk space', message: 'Nearly full' }],
     });
     expect(Object.keys(r.unavailable)).toEqual(['temperature']);
