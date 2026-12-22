@@ -229,11 +229,12 @@ For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
 [`scripts/create-api-user.mjs`](scripts/create-api-user.mjs) creates an OPNsense
 user, a group with only the privileges the chosen features or [role](docs/ROLES.md)
 need, and an API key, which it prints once. It is one file that needs only
-Node.js, so it can be downloaded on its own; it is not in the release package.
-Run it yourself, with an administrator's API key that you remove afterwards:
+Node.js. Each release carries its own copy: download the one of the release you
+run, because a newer server can need other privileges. Run it yourself, with an
+administrator's API key that you remove afterwards:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/johnsoncarlp/OPNSenseMCP-Reimagined/v1.4.0/scripts/create-api-user.mjs
+curl -fsSLO https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/create-api-user.mjs
 export OPNSENSE_HOST=https://your-opnsense-host
 read -rsp 'Admin API key: ' OPNSENSE_ADMIN_KEY; echo
 read -rsp 'Admin API secret: ' OPNSENSE_ADMIN_SECRET; echo
@@ -244,8 +245,8 @@ node create-api-user.mjs --name mcp --role viewer              # prints the key 
 ```
 
 **After updating the server**, a new release can need privileges an older user
-lacks; the changelog says so. Download the script of the new release and run
-it again with the same options plus `--update`. It sets the user's privileges
+lacks; the changelog says so. Download the script of the new release, from the
+same place with the new version in the link, and run it again with the same options plus `--update`. It sets the user's privileges
 to what they need now, shows what it added and removed, and keeps the user
 and its keys:
 
