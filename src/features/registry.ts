@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
+import { scrubSecretsInText } from '../utils/scrub-secrets.js';
 import { readOnlyTool } from '../api/client.js';
 import { ErrorCode, McpError, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { GateTables } from '../utils/opnsense-version.js';
@@ -108,7 +109,9 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
           // A tool that only reads may send only reads, whatever the mode (#238).
           const call = () => run(tool, { res: ctx.resourcesOf(feature), args: checked, ctx });
           const result = writes === 'none' ? await readOnlyTool.run({ tool: name }, call) : await call();
-          return warning ? { ...result, content: [...result.content, { type: 'text', text: warning }] } : result;
+          // No secrets in answers, whatever the tool read (#238).
+          const content = result.content.map(c => c.type === 'text' ? { ...c, text: scrubSecretsInText(c.text) } : c);
+          return { ...result, content: warning ? [...content, { type: 'text' as const, text: warning }] : content };
         },
       });
     }

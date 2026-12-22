@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Consolidated OPNsense API Client with enhanced error handling and full functionality
+import { scrubSecrets } from '../utils/scrub-secrets.js';
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import https from 'https';
@@ -475,7 +476,8 @@ export class OPNSenseAPIClient {
     if (response) {
       call.response = {
         status: response.status,
-        data: response.data,
+        // A saved macro keeps no secrets (#238).
+        data: scrubSecrets(response.data),
         headers: response.headers
       };
     }
