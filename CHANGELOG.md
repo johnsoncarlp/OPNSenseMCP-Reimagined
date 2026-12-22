@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `alias_table_add` and `alias_table_remove` send an address in the form pf lists it (lower case, IPv6 shortened, a network without host bits) and compare it as a number. `2001:DB8:0:0::1` was refused by OPNsense, and `192.0.2.5/24` was added but reported as missing. The answer shows `given` when the form changed (#227).
 - `diff_backups` refuses to compare a revision with itself, which reported "no changes" (#228).
 - `control_service` refuses to stop `syslog-ng`, which keeps the logs, and `openssh`, which carries the SSH fallback. Restarting them is still allowed (#229).
+- `create-api-user.mjs` can bring a user it made up to date after an update of the server: `--update` sets the privileges of the user's group to what the same `--role` or `--features` need now, and shows what it added and removed; with `--dry-run` it only reads. The user and its API keys stay; `--new-key` adds one. Before, the script refused an existing user, and the only way was to change the group by hand (#231).
 - IaC firewall rules: `category` was sent as a field OPNsense does not have, so it was dropped. Category names or UUIDs are now looked up when deploying and sent as `categories`; an unknown name is refused before anything is sent. Without `category`, an update keeps the categories the rule has (#224).
 
 ## [1.4.0] - 2026-12-21

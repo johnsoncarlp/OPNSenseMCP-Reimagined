@@ -7,6 +7,7 @@
  *
  *   node scripts/create-api-user.mjs --name mcp --features firewall-rules,dns [--read-only]
  *   node scripts/create-api-user.mjs --name dns-team --role dns-admin
+ *   node scripts/create-api-user.mjs --name dns-team --role dns-admin --update
  *   node scripts/create-api-user.mjs --list
  *
  * Run by a person, with an administrator's API key in the environment
@@ -251,11 +252,63 @@ export async function createApiUser(api, { name, privileges }) {
   }
 }
 
+/** Selected keys of an OPNsense option list ({ key: { value, selected } }). */
+const selected = options => Object.keys(options ?? {}).filter(k => Number(options[k]?.selected) === 1);
+
+/**
+ * Brings the group of a user made by createApiUser up to date (#231): sets its
+ * privileges to exactly `privileges` (those this firewall offers), and leaves
+ * the user, its members and its API keys alone. With `dryRun` only reads.
+ * Returns what was, or would be, added and removed.
+ */
+export async function updateApiUser(api, { name, privileges, dryRun = false, newKey = false }) {
+  const rows = async what => (await api('POST', `auth/${what}/search`, { current: 1, rowCount: -1, searchPhrase: name })).rows ?? [];
+  const user = (await rows('user')).find(r => r.name === name);
+  const group = (await rows('group')).find(r => r.name === name);
+  if (!user || !group) throw new Error(`There is no ${!user ? 'user' : 'group'} named "${name}" to update; create it without --update. Nothing was changed.`);
+  const current = (await api('GET', `auth/group/get/${group.uuid}`)).group ?? {};
+  const members = selected(current.member);
+  const uid = String(user.uid ?? '');
+  if (!uid || !members.includes(uid)) {
+    throw new Error(`User "${name}" is not a member of group "${name}", so they were not made by this script. Nothing was changed.`);
+  }
+  const others = members.filter(m => m !== uid);
+  if (others.length) {
+    throw new Error(`Group "${name}" also has other members (uid ${others.join(', ')}), whose privileges would change too. Nothing was changed.`);
+  }
+  const offered = current.priv ?? {};
+  const grant = privileges.filter(p => Object.hasOwn(offered, p));
+  const missing = privileges.filter(p => !grant.includes(p));
+  if (missing.includes(READ_ONLY)) throw new Error('This firewall does not offer "Deny config write"; nothing was changed.');
+  const had = selected(offered);
+  const added = grant.filter(p => !had.includes(p));
+  const removed = had.filter(p => !grant.includes(p));
+  const result = { added, removed, missing, changed: false };
+  if (dryRun) return result;
+  if (added.length || removed.length) {
+    // The name makes OPNsense sync the group to the system; members and other fields stay as they are.
+    const r = await api('POST', `auth/group/set/${group.uuid}`, { group: { name, priv: grant.join(',') } });
+    if (r.result !== 'saved') throw new Error(`Could not change the group: ${JSON.stringify(r.validations ?? r)}`);
+    const now = selected((await api('GET', `auth/group/get/${group.uuid}`)).group?.priv);
+    if (now.length !== grant.length || grant.some(p => !now.includes(p))) {
+      throw new Error(`OPNsense saved the group, but its privileges are not the ones sent. Check group "${name}" in System > Access > Groups.`);
+    }
+    result.changed = true;
+  }
+  if (newKey) {
+    const made = await api('POST', `auth/user/add_api_key/${encodeURIComponent(name)}`, {});
+    if (!made.key || !made.secret) throw new Error('The privileges were updated, but OPNsense did not return an API key.');
+    Object.assign(result, { key: made.key, secret: made.secret });
+  }
+  return result;
+}
+
 const label = id => `${PRIVILEGES[id]?.name ?? id} (${id})`;
 
-const USAGE = `Create an OPNsense API user for the MCP server.
+const USAGE = `Create an OPNsense API user for the MCP server, or bring one up to date.
 
   node create-api-user.mjs --host fw.example.net --name mcp --features firewall-rules,dns [--read-only]
+  node create-api-user.mjs --host fw.example.net --name mcp --role viewer --update [--dry-run]
 
   --host <host>       the firewall; default: OPNSENSE_HOST
   --name <name>       name of the new user and group
@@ -265,7 +318,12 @@ const USAGE = `Create an OPNsense API user for the MCP server.
   --config-history    with --role: also "Diagnostics: Configuration History", which the NAT
                       tools need before 26.1. It allows downloading the whole configuration
   --read-only         leave out write-only privileges and add "Deny config write"
-  --dry-run           show the privileges and stop; contacts nothing
+  --update            for a user this script made earlier: set its group's privileges to what
+                      the same --role or --features need now, for example after an upgrade
+                      of the server. The user and its API keys stay; no secret is shown
+  --new-key           with --update: also add an API key to the user (a user can have several)
+  --dry-run           show the privileges and stop; contacts nothing. With --update: show
+                      what would be added and removed, reading the firewall but changing nothing
   --ca <file>         CA certificate (PEM) to trust; default: OPNSENSE_CA_PATH
   --insecure          do not check the certificate (test firewalls only)
   --list              list the features and their privileges
@@ -281,6 +339,7 @@ async function main(argv) {
       role: { type: 'string' }, 'config-history': { type: 'boolean' },
       host: { type: 'string' }, name: { type: 'string' }, features: { type: 'string' }, ca: { type: 'string' },
       'read-only': { type: 'boolean' }, 'dry-run': { type: 'boolean' }, insecure: { type: 'boolean' },
+      update: { type: 'boolean' }, 'new-key': { type: 'boolean' },
       list: { type: 'boolean' }, help: { type: 'boolean' },
     },
   });
@@ -301,6 +360,7 @@ async function main(argv) {
   }
   if (!roles.length && opt['config-history']) throw new Error('--config-history goes with --role; with --features it comes with nat and backups');
   if (!roles.length && !wanted.length) throw new Error('--features: a comma-separated list, or "all" (see --list), or --role');
+  if (opt['new-key'] && !opt.update) throw new Error('--new-key goes with --update; a new user always gets a key');
   const { privileges, readOnly } = roles.length
     ? privilegesForRoles(roles, { configHistory: opt['config-history'] })
     : { privileges: privilegesFor(wanted.includes('all') ? Object.keys(FEATURES) : wanted, { readOnly: opt['read-only'] }), readOnly: opt['read-only'] ?? false };
@@ -308,7 +368,7 @@ async function main(argv) {
   console.error(`Privileges for ${name}${readOnly ? ' (read-only)' : ''}:\n${privileges.map(p => `  ${label(p)}`).join('\n')}`);
   for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
   if (roles.length && !privileges.includes(CONFIG_HISTORY)) console.error(`Left out: ${label(CONFIG_HISTORY)}. Without it the NAT tools cannot read everything before 26.1, and list_backups and diff_backups cannot read the config history. Add it with --config-history.`);
-  if (opt['dry-run']) return;
+  if (opt['dry-run'] && !opt.update) return;
 
   const host = opt.host ?? process.env.OPNSENSE_HOST;
   const { OPNSENSE_ADMIN_KEY: key, OPNSENSE_ADMIN_SECRET: secret } = process.env;
@@ -317,6 +377,18 @@ async function main(argv) {
   const caFile = opt.ca ?? process.env.OPNSENSE_CA_PATH;
   const api = apiClient({ host, key, secret, insecure: opt.insecure, ca: caFile ? fs.readFileSync(caFile) : undefined });
 
+  if (opt.update) {
+    const u = await updateApiUser(api, { name, privileges, dryRun: opt['dry-run'], newKey: opt['new-key'] });
+    for (const p of u.missing) console.error(`Not offered by this firewall, left out: ${label(p)}`);
+    const dry = opt['dry-run'];
+    for (const p of u.added) console.error(`${dry ? 'Would add' : 'Added'}: ${label(p)}`);
+    for (const p of u.removed) console.error(`${dry ? 'Would remove' : 'Removed'}: ${label(p)}`);
+    if (!u.added.length && !u.removed.length) console.error(`Group "${name}" already has these privileges.`);
+    else if (!opt['dry-run']) console.error(`Updated group "${name}". Its user and API keys are unchanged.`);
+    if (u.key) console.log(`\nNew API key for "${name}". The secret is shown only now:\nOPNSENSE_API_KEY=${u.key}\nOPNSENSE_API_SECRET=${u.secret}`);
+    if (roles.length) console.log(`OPNSENSE_ROLE=${roles.join(',')}`);
+    return;
+  }
   const made = await createApiUser(api, { name, privileges });
   for (const p of made.missing) console.error(`Not offered by this firewall, left out: ${label(p)}`);
   console.error(`\nCreated user and group "${name}". The secret is shown only now:`);

@@ -7,7 +7,7 @@ import { spawnSync } from 'child_process';
 import { FEATURES as MCP_FEATURES } from '../../src/features/index.js';
 import { Access, BUILT_IN_ROLES } from '../../src/roles.js';
 import {
-  BASE, CONFIG_HISTORY, FEATURES, NO_PRIVILEGES, PRIVILEGES, READ_ONLY, ROLES, apiClient, createApiUser, privilegesFor, privilegesForRoles,
+  BASE, CONFIG_HISTORY, FEATURES, NO_PRIVILEGES, PRIVILEGES, READ_ONLY, ROLES, apiClient, createApiUser, privilegesFor, privilegesForRoles, updateApiUser,
 } from '../../scripts/create-api-user.mjs';
 
 describe('the privilege map', () => {
@@ -135,6 +135,90 @@ describe('createApiUser', () => {
   });
 });
 
+/** Stand-in for a user and group that createApiUser made earlier. */
+function fakeExisting({ has = [] as string[], members = ['2000'], offered = Object.keys(PRIVILEGES), answers = {} as Record<string, unknown> } = {}) {
+  const calls: Array<{ path: string; body: any }> = [];
+  let priv = [...has];
+  const api = async (method: string, path: string, body?: any): Promise<any> => {
+    calls.push({ path, body });
+    if (path in answers) return answers[path];
+    if (path === 'auth/user/search') return { rows: [{ name: 'mcp', uid: '2000', uuid: 'user-1' }, { name: 'mcp2', uid: '2001', uuid: 'user-2' }] };
+    if (path === 'auth/group/search') return { rows: [{ name: 'mcp', uuid: 'group-1' }] };
+    if (path === 'auth/group/get/group-1') {
+      return { group: {
+        priv: Object.fromEntries(offered.map(id => [id, { selected: priv.includes(id) ? 1 : 0 }])),
+        member: { 0: { value: 'root', selected: 0 }, 2000: { value: 'mcp', selected: members.includes('2000') ? 1 : 0 }, 2001: { value: 'mcp2', selected: members.includes('2001') ? 1 : 0 } },
+      } };
+    }
+    if (path === 'auth/group/set/group-1') { priv = body.group.priv.split(','); return { result: 'saved' }; }
+    if (path.startsWith('auth/user/add_api_key/')) return { result: 'ok', key: 'new-key', secret: 'new-secret' };
+    throw new Error('unexpected ' + path);
+  };
+  return { api, calls, paths: () => calls.map(c => c.path), priv: () => priv };
+}
+
+describe('updateApiUser (#231)', () => {
+  const now = privilegesFor(['dns', 'firewall-rules'], { readOnly: true });
+  const before = [...privilegesFor(['dns'], { readOnly: true }), 'page-diagnostics-configurationhistory'];
+
+  it('sets the group to what the features need now, reports the difference, and keeps the user and keys', async () => {
+    const f = fakeExisting({ has: before });
+    const u = await updateApiUser(f.api, { name: 'mcp', privileges: now });
+    expect(u.added.sort()).toEqual(['page-filter-api', 'page-firewall-categories', 'page-firewall-rules'].sort());
+    expect(u.removed).toEqual(['page-diagnostics-configurationhistory']);
+    expect(u.changed).toBe(true);
+    expect(f.priv().sort()).toEqual([...now].sort());
+    expect(f.calls.find(c => c.path === 'auth/group/set/group-1')!.body.group).toEqual({ name: 'mcp', priv: now.join(',') });
+    expect(f.paths().some(p => /user\/(add|set|del)|add_api_key|group\/del/.test(p))).toBe(false);
+    expect(u).not.toHaveProperty('key');
+  });
+
+  it('only reads in a dry run', async () => {
+    const f = fakeExisting({ has: before });
+    const u = await updateApiUser(f.api, { name: 'mcp', privileges: now, dryRun: true });
+    expect(u.added.length).toBe(3);
+    expect(f.paths().filter(p => p.includes('/set/'))).toEqual([]);
+  });
+
+  it('changes nothing when the group is current', async () => {
+    const f = fakeExisting({ has: now });
+    expect(await updateApiUser(f.api, { name: 'mcp', privileges: now })).toMatchObject({ added: [], removed: [], changed: false });
+    expect(f.paths().filter(p => p.includes('/set/'))).toEqual([]);
+  });
+
+  it('adds a key only when asked', async () => {
+    const f = fakeExisting({ has: now });
+    expect(await updateApiUser(f.api, { name: 'mcp', privileges: now, newKey: true })).toMatchObject({ key: 'new-key', secret: 'new-secret' });
+  });
+
+  it('leaves out what the firewall does not offer', async () => {
+    const f = fakeExisting({ has: before, offered: Object.keys(PRIVILEGES).filter(p => p !== 'page-firewall-rules') });
+    const u = await updateApiUser(f.api, { name: 'mcp', privileges: now });
+    expect(u.missing).toEqual(['page-firewall-rules']);
+    expect(f.priv()).not.toContain('page-firewall-rules');
+  });
+
+  it.each([
+    ['the user is not in the group', { members: [] }, /not a member/],
+    ['others are in the group too', { members: ['2000', '2001'] }, /other members \(uid 2001\)/],
+    ['Deny config write is not offered', { offered: Object.keys(PRIVILEGES).filter(p => p !== READ_ONLY) }, /Deny config write/],
+  ])('changes nothing when %s', async (_name, opts, message) => {
+    const f = fakeExisting({ has: before, ...opts });
+    await expect(updateApiUser(f.api, { name: 'mcp', privileges: now })).rejects.toThrow(message);
+    expect(f.paths().filter(p => p.includes('/set/') || p.includes('add_api_key'))).toEqual([]);
+  });
+
+  it('refuses a name with no user or group', async () => {
+    const f = fakeExisting();
+    await expect(updateApiUser(f.api, { name: 'other', privileges: now })).rejects.toThrow(/no user named "other".*without --update/);
+  });
+
+  it('does not trust "saved" when the privileges did not change', async () => {
+    const f = fakeExisting({ has: before, answers: { 'auth/group/set/group-1': { result: 'saved' } } });
+    await expect(updateApiUser(f.api, { name: 'mcp', privileges: now })).rejects.toThrow(/not the ones sent/);
+  });
+});
+
 describe('apiClient', () => {
   it('does not send an administrator key over http', () => {
     expect(() => apiClient({ host: 'http://192.0.2.1', key: 'k', secret: 's' })).toThrow(/https/);
@@ -150,6 +234,12 @@ describe('the command line', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/^Error: /);
     expect(r.stderr).not.toMatch(/Privileges for/);
+  });
+
+  it('takes --new-key only with --update', () => {
+    const r = run('--new-key');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/--new-key goes with --update/);
   });
 
   it('shows a read-only user as such, and contacts nothing in a dry run', () => {

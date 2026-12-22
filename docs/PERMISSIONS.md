@@ -31,6 +31,23 @@ node scripts/create-api-user.mjs --name dns-team --role dns-admin   # matches OP
 For a firewall with a private CA or self-signed certificate, set
 `OPNSENSE_CA_PATH` or `--ca`.
 
+### After an update of the server
+
+A new release can need privileges an older user does not have; the changelog
+says so. `--update` brings a user the script made up to date: it sets the
+privileges of its group to what the same `--role` or `--features` need now,
+adding and removing, and keeps the user and its API keys. Run it with the same
+options as when the user was created:
+
+```bash
+node scripts/create-api-user.mjs --name dns-team --role dns-admin --update --dry-run   # what would change
+node scripts/create-api-user.mjs --name dns-team --role dns-admin --update
+```
+
+It refuses a user that is not the only member of a group of its own name, as the
+script makes them, and changes nothing then. `--new-key` also adds an API key,
+for a second program that should use the same privileges.
+
 By hand: create a group in System > Access > Groups with the privileges below,
 add a user to it in System > Access > Users, and create an API key for the user.
 
