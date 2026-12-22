@@ -49,7 +49,8 @@ import { SSETransportServer } from './transports/SSETransportServer.js';
 import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 
 // Import our API client and resources
-import { OPNSenseAPIClient } from './api/client.js';
+import { OPNSenseAPIClient, readOnlyTool } from './api/client.js';
+import { scrubSecrets } from './utils/scrub-secrets.js';
 import { MacroRecorder } from './macro/index.js';
 import SSHExecutor, { sshConfigured } from './resources/ssh/executor.js';
 import { ConfigSchema, formatHostUrl, getSafetyConfig } from './config.js';
@@ -386,12 +387,14 @@ class OPNSenseMCPServer implements ToolContext {
       const refused = this.resourceBlocker(resource);
       if (refused) throw new McpError(ErrorCode.InvalidRequest, refused);
       await this.ensureInitialized();
-      const data = await resource.read({ res: this.reading.resourcesOf(resource.feature), ctx: this.reading });
+      // A resource only reads: the same verb gate and secret scrubbing as a read tool.
+      const data = await readOnlyTool.run({ tool: `resource ${uri}` },
+        () => resource.read({ res: this.reading.resourcesOf(resource.feature), ctx: this.reading }));
       return {
         contents: [{
           uri,
           mimeType: 'application/json',
-          text: JSON.stringify(data, null, 2)
+          text: JSON.stringify(scrubSecrets(data), null, 2)
         }]
       };
     });

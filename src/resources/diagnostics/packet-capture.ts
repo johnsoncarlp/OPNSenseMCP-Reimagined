@@ -4,6 +4,7 @@
 // Packet capture over the OPNsense API (diagnostics/packet_capture, 22.7.7+).
 // Settings live in memory and the capture in /tmp on the firewall; nothing
 // in the firewall configuration changes.
+import { refuseInDryRun } from './status.js';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -89,6 +90,7 @@ export class PacketCaptureResource {
     if (o.snaplen) settings.snaplen = String(o.snaplen);
     if (o.description) settings.description = o.description;
     const set: any = await this.client.post('/diagnostics/packet_capture/set', { packetcapture: { settings } });
+    refuseInDryRun(set, 'the packet capture');
     if (set?.result !== 'ok' || !set?.uuid) {
       throw new Error(`OPNsense refused the capture settings: ${JSON.stringify(set?.validations ?? set)}`);
     }

@@ -130,7 +130,7 @@ export class Access {
     if (!known) return this.permits('*', 'admin') ? null : this.explain(what, '*:admin');
     const level: ToolLevel = known.admin ? 'admin'
       : known.operate?.includes(action) ? 'operate'
-        : method === 'GET' || (method === 'POST' && OPNSenseAPIClient.isPostRead(path)) ? 'read' : 'change';
+        : method === 'GET' || (method === 'POST' && (OPNSenseAPIClient.isPostRead(path) || OPNSenseAPIClient.isRecordedSearchPost(path))) ? 'read' : 'change';
     return known.features.some(f => this.permits(f, level)) ? null
       : this.explain(what, known.features.map(f => `${f}:${level}`).join(' or '));
   }

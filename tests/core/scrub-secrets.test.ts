@@ -3,7 +3,7 @@
 
 // No secrets in what a tool returns or a macro records (#238).
 import { describe, it, expect } from '@jest/globals';
-import { REDACTED, scrubSecrets, scrubSecretsInText } from '../../src/utils/scrub-secrets.js';
+import { REDACTED, isSecretField, scrubSecrets, scrubSecretsInText } from '../../src/utils/scrub-secrets.js';
 
 describe('scrubSecrets', () => {
   it('replaces the values of secret fields, at any depth', () => {
@@ -58,4 +58,11 @@ describe('Kea DDNS secret (a viewer keeps Kea)', () => {
     const out = scrubSecrets({ dhcpv4: { subnets: { subnet4: { a: { ddns_domain_key_name: 'k1', ddns_domain_key_secret: 'c2VjcmV0' } } } } }) as any;
     expect(out.dhcpv4.subnets.subnet4.a).toEqual({ ddns_domain_key_name: 'k1', ddns_domain_key_secret: '[redacted]' });
   });
+});
+
+describe('secret field names (review of 1.4.2)', () => {
+  it.each(['clientSecret', 'sshPassword', 'basicAuthPassword', 'authToken', 'ldap_bindpw', 'otp_seed', 'smtp_pass', 'ddns_domain_key_secret', 'privkey'])('%s is a secret', n =>
+    expect(isSecretField(n)).toBe(true));
+  it.each(['pubkey', 'keyid', 'key_type', 'bypass', 'passthrough', 'tokenUrl', 'hostname', 'description', 'seedling', 'pass'])('%s is not', n =>
+    expect(isSecretField(n)).toBe(false));
 });

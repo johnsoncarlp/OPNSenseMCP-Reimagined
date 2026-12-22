@@ -391,6 +391,15 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * A search sent as POST, as macros recorded before 1.4.2 stored it: from
+   * 1.4.2 searches go out as GET (see search()). Not a POST read itself.
+   */
+  static isRecordedSearchPost(path: string): boolean {
+    const segments = path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/');
+    return segments.length === 3 && /^search/i.test(segments[2]) && !OPNSenseAPIClient.isPostRead(path);
+  }
+
+  /**
    * Guard invoked at the top of every mutating request (POST/PUT/DELETE).
    * Returns a synthetic response to short-circuit with when the caller
    * should not proceed to the real network call (dry-run or blocked),
@@ -550,7 +559,8 @@ export class OPNSenseAPIClient {
     const { searchPhrase, ...rest } = params;
     const query = new URLSearchParams();
     for (const [k, v] of Object.entries({ current: 1, rowCount: -1, ...rest, ...(searchPhrase ? { searchPhrase } : {}) })) {
-      if (v !== undefined && v !== '') query.set(k, String(v));
+      // Only plain values: a recorded body's `sort: {}` has no GET form.
+      if (v !== undefined && v !== '' && ['string', 'number', 'boolean'].includes(typeof v)) query.set(k, String(v));
     }
     const res: any = await this.get(`${path}?${query.toString()}`);
     const words = String(searchPhrase ?? '').toLowerCase().split(/\s+/).filter(Boolean);
