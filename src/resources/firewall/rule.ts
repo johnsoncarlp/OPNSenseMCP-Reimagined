@@ -554,7 +554,8 @@ export class FirewallRuleResource {
         res = await this.client.post(`/firewall/filter/setRule/${c.uuid}`, { rule: { sequence: String(c.sequence) } });
       } catch (error: any) {
         // A timeout or HTTP error halfway must not leave a pending order behind either.
-        const undone = await this.restoreSequences(rules, saved);
+        // The failed save may still have reached OPNsense (a timeout), so it is put back too.
+        const undone = await this.restoreSequences(rules, [...saved, c]);
         throw new Error(`Saving sequence ${c.sequence} for rule ${c.uuid} failed: ${error?.message ?? error}. The new order was not applied${undone}.`);
       }
       if (!isDryRunResponse(res) && res?.result !== 'saved') {

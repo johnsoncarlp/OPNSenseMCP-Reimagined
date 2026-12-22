@@ -77,10 +77,12 @@ This prints the API key and the matching `OPNSENSE_ROLE`.
 
 - An OPNsense privilege covers a page, both viewing and changing it. A user for
   `operator` can therefore change more on the firewall than the role can here.
-- A user for `viewer` has "Deny config write", which also refuses `ping_host`,
-  `traceroute_host`, `port_probe` and packet captures. It gets only
-  privileges that cannot change the firewall or show a secret, so some tools
-  are refused for it ([details](PERMISSIONS.md#read-only-users)).
+- A user for `viewer` reads values and settings and operates nothing: it has
+  "Deny config write" and only privileges that can neither change, start,
+  stop or reload anything nor show a secret. Many tools are refused for it,
+  most on releases before 26.7.10, and each refusal names the privilege
+  ([details](PERMISSIONS.md#read-only-users)). Give an agent that has to
+  restart services or run tests from the firewall the `operator` role.
 - "Diagnostics: Configuration History" lets the key download the whole
   configuration, so it is left out, except for `admin`. Without it the NAT
   tools cannot read everything before OPNsense 26.1, and `list_backups`,

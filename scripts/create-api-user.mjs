@@ -92,61 +92,61 @@ export const PRIVILEGES = {
   'page-firewall-categories': { name: 'Firewall: Categories' },
   'page-firewall-aliases': { name: 'Firewall: Aliases' },
   'page-firewall-alias-edit': { name: 'Firewall: Alias: Edit' },
-  'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses', gives: 'saving the contents of host and network aliases before 26.7, even with "Deny config write"' },
+  'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses', gives: 'saving the contents of host and network aliases before 26.7.1, even with "Deny config write"' },
   'page-diagnostics-logs-firewall-dynamic': { name: 'Diagnostics: Logs: Firewall: Live View' },
   'page-diagnostics-showstates': { name: 'Diagnostics: Show States', gives: 'dropping firewall states, even with "Deny config write"' },
-  'page-diagnostics-logs-system': { name: 'Diagnostics: Logs: System', gives: 'clearing the logs' },
-  'page-diagnostics-logs-gateways': { name: 'Diagnostics: Logs: Gateways', gives: 'clearing the log' },
-  'page-status-systemlogs-routing': { name: 'Status: System logs: Routing', gives: 'clearing the log' },
-  'page-diagnostics-logs-firewall-general': { name: 'Diagnostics: Log: Firewall: General', gives: 'clearing the log' },
-  'page-diagnostics-logs-resolver': { name: 'Services: Unbound DNS: Log File', gives: 'clearing the log' },
-  'page-diagnostics-logs-dnsmasq': { name: 'Services: Dnsmasq DNS/DHCP: Log File', gives: 'clearing the log' },
-  'page-diagnostics-logs-kea': { name: 'Services: DHCP: Kea Log File', gives: 'clearing the log' },
-  'page-diagnostics-logs-dhcp': { name: 'Diagnostics: Logs: DHCP', older: '25.x only: ISC DHCP', gives: 'clearing the log' },
-  'page-status-systemlogs-ntpd': { name: 'Status: System logs: NTP', gives: 'clearing the log' },
-  'page-wireguard-logs': { name: 'VPN: WireGuard: Log', gives: 'clearing the log' },
-  'page-status-systemlogs-openvpn': { name: 'Status: System logs: OpenVPN', gives: 'clearing the log' },
-  'page-status-systemlogs-ipsecvpn': { name: 'Status: System logs: IPsec VPN', gives: 'clearing the log' },
-  'page-status-systemlogs-ppp': { name: 'Status: System logs: PPP', gives: 'clearing the log' },
-  'page-status-systemlogs-portalauth': { name: 'Status: System logs: Captive portal', gives: 'clearing the log' },
+  'page-diagnostics-logs-system': { name: 'Diagnostics: Logs: System', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-diagnostics-logs-gateways': { name: 'Diagnostics: Logs: Gateways', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-status-systemlogs-routing': { name: 'Status: System logs: Routing', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-diagnostics-logs-firewall-general': { name: 'Diagnostics: Log: Firewall: General', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-diagnostics-logs-resolver': { name: 'Services: Unbound DNS: Log File', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-diagnostics-logs-dnsmasq': { name: 'Services: Dnsmasq DNS/DHCP: Log File', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-diagnostics-logs-kea': { name: 'Services: DHCP: Kea Log File', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-diagnostics-logs-dhcp': { name: 'Diagnostics: Logs: DHCP', older: '25.x only: ISC DHCP', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-status-systemlogs-ntpd': { name: 'Status: System logs: NTP', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-wireguard-logs': { name: 'VPN: WireGuard: Log', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-status-systemlogs-openvpn': { name: 'Status: System logs: OpenVPN', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-status-systemlogs-ipsecvpn': { name: 'Status: System logs: IPsec VPN', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-status-systemlogs-ppp': { name: 'Status: System logs: PPP', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
+  'page-status-systemlogs-portalauth': { name: 'Status: System logs: Captive portal', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
   'page-filter-snat-api': { name: 'Firewall: NAT: Source NAT', older: '25.x: Firewall: Automation: Source NAT', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
   'page-firewall-nat-portforward-edit': { name: 'Firewall: NAT: Destination NAT', older: '25.x: Firewall: NAT: Port Forward: Edit', gives: 'rolling back the stored rules from 26.1 to 26.1.10, even with "Deny config write"' },
   'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
   'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
   'page-diagnostics-configurationhistory': { name: 'Diagnostics: Configuration History', gives: 'downloading the whole configuration, with its password hashes and keys, and reverting to an older one' },
-  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'reading the DDNS key secret (from 26.1.5 on) and restarting Kea' },
-  'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings' },
+  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on' },
+  'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings', gives: 'stopping Dnsmasq, even with "Deny config write"' },
   'page-status-dhcpleases': { name: 'Services: ISC DHCPv4: Leases', older: '25.x: Status: DHCP leases', gives: 'deleting DHCP leases, even with "Deny config write"' },
-  'page-services-unbound': { name: 'Services: Unbound', older: '25.x: Services: Unbound (MVC)' },
-  'page-system-gateways': { name: 'System: Gateways' },
-  'page-system-gatewaygroups': { name: 'System: Gateway Groups' },
+  'page-services-unbound': { name: 'Services: Unbound', older: '25.x: Services: Unbound (MVC)', gives: 'stopping Unbound, and saving the blocklist before 26.7.1, even with "Deny config write"' },
+  'page-system-gateways': { name: 'System: Gateways', gives: 'applying the gateway settings again, even with "Deny config write"' },
+  'page-system-gatewaygroups': { name: 'System: Gateway Groups', gives: 'applying the gateway groups again, even with "Deny config write"' },
   'page-diagnostics-routingtables': { name: 'Diagnostics: Routing tables' },
-  'page-status-interfaces': { name: 'Status: Interfaces' },
+  'page-status-interfaces': { name: 'Status: Interfaces', gives: 'reconfiguring an interface, even with "Deny config write"' },
   'page-interfaces-assignnetworkports': { name: 'Interfaces: Assign network ports' },
-  'page-interfaces-groups-edit': { name: 'Firewall: Groups', older: '25.1: Interfaces: Groups: Edit' },
-  'page-interfaces-vlan-edit': { name: 'Interfaces: VLAN' },
+  'page-interfaces-groups-edit': { name: 'Firewall: Groups', older: '25.1: Interfaces: Groups: Edit', gives: 'applying the interface groups again, even with "Deny config write"' },
+  'page-interfaces-vlan-edit': { name: 'Interfaces: VLAN', gives: 'applying the VLAN settings again, even with "Deny config write"' },
   'page-diagnostics-arptable': { name: 'Diagnostics: ARP Table' },
-  'page-diagnostics-ping': { name: 'Diagnostics: Ping' },
-  'page-diagnostics-traceroute': { name: 'Diagnostics: Traceroute' },
+  'page-diagnostics-ping': { name: 'Diagnostics: Ping', gives: 'running ping jobs from the firewall' },
+  'page-diagnostics-traceroute': { name: 'Diagnostics: Traceroute', gives: 'running traceroute from the firewall' },
   'page-wireguard-config': { name: 'VPN: WireGuard: Configuration', older: '25.1: VPN: WireGuard', gives: 'reading WireGuard private keys' },
-  'page-wireguard-diagnostics': { name: 'VPN: WireGuard: Status', older: 'not in 25.1', gives: 'reloading WireGuard, even with "Deny config write"' },
-  'page-diagnostics-packetcapture': { name: 'Diagnostics: Packet Capture', gives: 'recording network traffic' },
+  'page-wireguard-diagnostics': { name: 'VPN: WireGuard: Status', older: 'not in 25.1', gives: 'stopping WireGuard, even with "Deny config write"' },
+  'page-diagnostics-packetcapture': { name: 'Diagnostics: Packet Capture', gives: 'capturing traffic, contents included' },
   'page-system-firmware-manualupdate': { name: 'System: Firmware', gives: 'updating the firewall, installing plugins and rebooting, even with "Deny config write"' },
-  'page-system-status': { name: 'System: Status', gives: 'dismissing alerts' },
+  'page-system-status': { name: 'System: Status', gives: 'dismissing alerts before 26.7.9, even with "Deny config write"' },
   'page-diagnostics-system-activity': { name: 'Diagnostics: System Activity' },
-  'page-diagnostics-health': { name: 'Diagnostics: System Health', gives: 'deleting the recorded history' },
+  'page-diagnostics-health': { name: 'Diagnostics: System Health', gives: 'deleting the recorded history, even with "Deny config write"' },
   'page-status-services': { name: 'Status: Services', gives: 'starting, stopping and restarting any service, even with "Deny config write"' },
-  'page-status-dnsoverview': { name: 'Status: DNS Overview', gives: 'deleting the recorded queries' },
+  'page-status-dnsoverview': { name: 'Status: DNS Overview', gives: 'resetting the DNS statistics, even with "Deny config write"' },
   'page-diagnostics-networkinsight': { name: 'Diagnostics: Network Insight', gives: 'reading the recorded traffic flows' },
   'page-diagnostics-netstat': { name: 'Diagnostics: Netstat' },
   'page-status-trafficgraph': { name: 'Reporting: Traffic' },
-  'page-hostdiscovery': { name: 'Interfaces: Hostwatch', older: 'before 26.7: Interfaces: Neighbors: Automatic discovery', gives: 'changing its settings' },
-  'page-diagnostics-testport': { name: 'Diagnostics: Test Port' },
+  'page-hostdiscovery': { name: 'Interfaces: Hostwatch', older: 'before 26.7: Interfaces: Neighbors: Automatic discovery', gives: 'stopping host discovery, even with "Deny config write"' },
+  'page-diagnostics-testport': { name: 'Diagnostics: Test Port', gives: 'opening test connections from the firewall' },
   'page-status-openvpn': { name: 'Status: OpenVPN', gives: 'disconnecting users and restarting OpenVPN, even with "Deny config write"' },
   'page-status-ipsec': { name: 'Status: IPsec', gives: 'connecting and disconnecting tunnels, even with "Deny config write"' },
   'page-snapshots': { name: 'System: Snapshots', gives: 'creating, activating and deleting snapshots, even with "Deny config write"' },
   'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page', gives: 'reading the mail server and Monit web interface passwords, and before 26.1.11 running any program as root through Monit checks' },
-  'page-services-haproxy': { name: 'Services: HAProxy' },
+  'page-services-haproxy': { name: 'Services: HAProxy', gives: 'stopping HAProxy, even with "Deny config write", and reading its user passwords' },
   'page-system-certmanager': { name: 'System: Trust: Certificates', older: 'before 26.7: System: Certificate Manager', gives: 'reading certificate private keys' },
   'page-services-acmeclient': { name: 'Services: ACME Client', gives: 'reading ACME account keys and DNS provider credentials' },
 };
@@ -160,13 +160,29 @@ export const CONFIG_HISTORY = 'page-diagnostics-configurationhistory';
  * which OPNsense checks "Deny config write" for it, so it is kept there.
  */
 export const NOT_READ_ONLY = {
-  // Saves or changes something without checking "Deny config write"
-  'page-diagnostics-tables': { keepFrom: '26.7' },
+  // Saves, changes or operates something without checking "Deny config write"
+  // (kept from the release that checks it)
+  'page-diagnostics-tables': { keepFrom: '26.7.1' },
   'page-filter-api': { keepFrom: '26.1.11' },
   'page-filter-snat-api': { keepFrom: '26.1.11' },
   'page-firewall-nat-1-1-edit': { keepFrom: '26.1.11' },
   'page-firewall-nat-npt': { keepFrom: '26.1.11' },
   'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11' },  // no API before 26.1
+  'page-system-status': { keepFrom: '26.7.9' },
+  'page-diagnostics-logs-system': { keepFrom: '26.7.10' },
+  'page-diagnostics-logs-gateways': { keepFrom: '26.7.10' },
+  'page-status-systemlogs-routing': { keepFrom: '26.7.10' },
+  'page-diagnostics-logs-firewall-general': { keepFrom: '26.7.10' },
+  'page-diagnostics-logs-resolver': { keepFrom: '26.7.10' },
+  'page-diagnostics-logs-dnsmasq': { keepFrom: '26.7.10' },
+  'page-diagnostics-logs-kea': { keepFrom: '26.7.10' },
+  'page-diagnostics-logs-dhcp': { keepFrom: '26.7.10' },
+  'page-status-systemlogs-ntpd': { keepFrom: '26.7.10' },
+  'page-wireguard-logs': { keepFrom: '26.7.10' },
+  'page-status-systemlogs-openvpn': { keepFrom: '26.7.10' },
+  'page-status-systemlogs-ipsecvpn': { keepFrom: '26.7.10' },
+  'page-status-systemlogs-ppp': { keepFrom: '26.7.10' },
+  'page-status-systemlogs-portalauth': { keepFrom: '26.7.10' },
   'page-system-firmware-manualupdate': {},
   'page-snapshots': {},
   'page-status-services': {},
@@ -174,12 +190,28 @@ export const NOT_READ_ONLY = {
   'page-status-ipsec': {},
   'page-diagnostics-showstates': {},
   'page-status-dhcpleases': {},
+  'page-services-unbound': {},
+  'page-status-dnsoverview': {},
+  'page-services-dnsforwarder': {},
+  'page-dhcp-kea-v4': {},
+  'page-hostdiscovery': {},
+  'page-wireguard-diagnostics': {},
+  'page-services-haproxy': {},
+  'page-status-interfaces': {},
+  'page-interfaces-vlan-edit': {},
+  'page-interfaces-groups-edit': {},
+  'page-system-gateways': {},
+  'page-system-gatewaygroups': {},
+  'page-diagnostics-health': {},
+  'page-diagnostics-ping': {},
+  'page-diagnostics-traceroute': {},
+  'page-diagnostics-testport': {},
+  'page-diagnostics-packetcapture': {},
   // Reads secrets
   'page-wireguard-config': {},
   'page-system-certmanager': {},
   'page-services-acmeclient': {},
   'page-services-monit': {},
-  'page-dhcp-kea-v4': { dropFrom: '26.1.5' },
   [CONFIG_HISTORY]: {},
 };
 
@@ -189,7 +221,9 @@ export const NOT_READ_ONLY = {
  */
 function atLeast(version, from) {
   const v = String(version ?? '').match(/(\d+)\.(\d+)(?:\.(\d+))?/);
-  if (!v) return false;
+  // Only community releases (YY.1, YY.7) are compared. A Business Edition (YY.4, YY.10) is
+  // built on an earlier community release, so it counts as unknown.
+  if (!v || !['1', '7'].includes(v[2])) return false;
   const have = [Number(v[1]), Number(v[2]), Number(v[3] ?? 0)];
   const want = [...from.split('.').map(Number), 0, 0].slice(0, 3);
   for (let i = 0; i < 3; i++) if (have[i] !== want[i]) return have[i] > want[i];
@@ -201,8 +235,6 @@ function safeForReadOnly(id, version) {
   const rule = NOT_READ_ONLY[id];
   if (!rule) return true;
   if (rule.keepFrom) return atLeast(version, rule.keepFrom);
-  // A version-dependent risk with an unknown version: the safe side is to leave it out.
-  if (rule.dropFrom) return version !== undefined && /\d+\.\d+/.test(String(version)) && !atLeast(version, rule.dropFrom);
   return false;
 }
 
@@ -377,6 +409,13 @@ export async function updateApiUser(api, { name, privileges, dryRun = false, new
   if (others.length) {
     throw new Error(`Group "${name}" also has other members (uid ${others.join(', ')}), whose privileges would change too. Nothing was changed.`);
   }
+  // Privileges given to the user itself add to the group's, and before 26.7 they also make
+  // OPNsense ignore "Deny config write" for it.
+  const own = selected((await api('GET', `auth/user/get/${user.uuid}`)).user?.priv);
+  if (own.length) {
+    throw new Error(`User "${name}" also has privileges of its own (${own.join(', ')}), which this script does not manage. `
+      + 'Remove them in System > Access > Users first. Nothing was changed.');
+  }
   const also = await otherGroups(api, uid, name);
   if (also.length) {
     throw new Error(`User "${name}" (uid ${uid}) is also a member of ${also.map(g => `"${g}"`).join(', ')}, so it has those privileges too. `
@@ -478,7 +517,7 @@ async function main(argv) {
       const out = Object.keys(NOT_READ_ONLY).filter(id => id !== CONFIG_HISTORY && !privileges.includes(id) && privilegesFor(features.length ? features : Object.keys(FEATURES), { write: false }).includes(id));
       for (const id of out) {
         const r = NOT_READ_ONLY[id];
-        const when = r.keepFrom ? ` (kept from ${r.keepFrom} on` : r.dropFrom ? ` (left out from ${r.dropFrom} on` : '';
+        const when = r.keepFrom ? ` (kept from ${r.keepFrom} on` : '';
         console.error(`Left out for a read-only user: ${label(id)}, which allows ${PRIVILEGES[id].gives}${when ? `${when}${version ? '' : '; the version is read when the script contacts the firewall'})` : ''}.`);
       }
     }

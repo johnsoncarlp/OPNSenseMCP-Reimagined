@@ -201,6 +201,17 @@ describe('move_firewall_rule', () => {
     expect(writes(fw).map(r => r.path.split('/')[3])).not.toContain('apply');
   });
 
+  it('also puts back a save that reached OPNsense but timed out (#225)', async () => {
+    const store = fakeRules([[1, 'lan', 1], [2, 'lan', 2], [3, 'lan', 3], [4, 'lan', 500]]);
+    let n = 0;
+    const set = store.api[`POST /firewall/filter/setRule/${id(2)}`] as (b: any) => any;
+    store.api[`POST /firewall/filter/setRule/${id(2)}`] = (b: any) => { const r = set(b); if (n++ === 0) throw new Error('timeout'); return r; };
+    const fw = featureHarness(rules, { api: store.api });
+    expect(await fw.text('move_firewall_rule', { uuid: id(4), before: id(1) })).toMatch(/failed: .*not applied, and the old sequences were saved back/);
+    expect(store.order()).toEqual([1, 2, 3, 4]);
+    expect(writes(fw).map(r => r.path.split('/')[3])).not.toContain('apply');
+  });
+
   it('moves before a rule that shares its number with a later one, and applies (#225)', async () => {
     const { store, sent } = await move([[1, 'lan', 100], [2, 'lan', 200], [3, 'lan', 200], [4, 'lan', 300]], 4, 2);
     expect(store.order()).toEqual([1, 4, 2, 3]);

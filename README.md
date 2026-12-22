@@ -226,7 +226,7 @@ For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
 
 #### Create a limited API user
 
-[`scripts/create-api-user.mjs`](scripts/create-api-user.mjs) creates an OPNsense
+[`create-api-user.mjs`](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.1/create-api-user.mjs) creates an OPNsense
 user, a group with only the privileges the chosen features or [role](docs/ROLES.md)
 need, and an API key, which it prints once. It is one file that needs only
 Node.js. Each release carries its own copy: download the one of the release you
@@ -345,7 +345,7 @@ OPNsense user with only the privileges its role needs. Both are then enforced,
 here and on the firewall:
 
 ```bash
-node scripts/create-api-user.mjs --name dns-team --role dns-admin
+node create-api-user.mjs --name dns-team --role dns-admin
 ```
 
 The script prints the API key and the matching `OPNSENSE_ROLE`. A second key

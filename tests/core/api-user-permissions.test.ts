@@ -83,17 +83,35 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
   const risky = ['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager', 'page-services-acmeclient', CONFIG_HISTORY,
     'page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-system-firmware-manualupdate',
     'page-snapshots', 'page-status-services', 'page-status-openvpn', 'page-status-ipsec', 'page-diagnostics-showstates', 'page-status-dhcpleases',
-    'page-services-monit', 'page-dhcp-kea-v4'];
+    'page-services-monit', 'page-dhcp-kea-v4', 'page-services-unbound', 'page-status-dnsoverview', 'page-services-dnsforwarder', 'page-hostdiscovery',
+    'page-wireguard-diagnostics', 'page-services-haproxy', 'page-status-interfaces', 'page-interfaces-vlan-edit', 'page-interfaces-groups-edit',
+    'page-system-gateways', 'page-system-gatewaygroups', 'page-diagnostics-health', 'page-diagnostics-ping', 'page-diagnostics-traceroute',
+    'page-diagnostics-testport', 'page-diagnostics-packetcapture', 'page-diagnostics-logs-system', 'page-system-status'];
 
   it('gets nothing that writes despite Deny config write or reads secrets, as viewer and with --read-only', () => {
     for (const ids of [privilegesForRoles(['viewer']).privileges, privilegesFor(Object.keys(FEATURES), { readOnly: true })]) {
       for (const id of risky) expect(ids).not.toContain(id);
       expect(ids).toContain(READ_ONLY);
-      expect(ids).toContain('page-wireguard-diagnostics');
+      expect(ids).toEqual(expect.arrayContaining(['page-firewall-aliases', 'page-diagnostics-arptable', 'page-diagnostics-routingtables']));
     }
   });
 
-  it('keeps rules and NAT from 26.1.11 on, and leaves Kea out from 26.1.5 on, where its DDNS secret appeared', () => {
+  it('keeps logs from 26.7.10 and System: Status from 26.7.9 on, where clearing and dismissing are checked', () => {
+    const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
+    expect(on('OPNsense 26.7.10-amd64')).toEqual(expect.arrayContaining(['page-diagnostics-logs-system', 'page-wireguard-logs', 'page-system-status']));
+    expect(on('OPNsense 26.7.9-amd64')).toContain('page-system-status');
+    expect(on('OPNsense 26.7.9-amd64')).not.toContain('page-diagnostics-logs-system');
+    expect(on('OPNsense 26.7.8-amd64')).not.toContain('page-system-status');
+    expect(on('OPNsense 26.1.11-amd64')).not.toContain('page-diagnostics-logs-system');
+  });
+
+  it('treats a Business Edition version as unknown, since it is built on an earlier community release', () => {
+    const be = privilegesForRoles(['viewer'], { version: 'OPNsense 26.4.2-amd64' }).privileges;
+    expect(be).toEqual(privilegesForRoles(['viewer']).privileges);
+    expect(be).not.toContain('page-filter-api');
+  });
+
+  it('keeps rules and NAT from 26.1.11 on, where rolling back is checked', () => {
     const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
     for (const id of ['page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-firewall-nat-portforward-edit']) {
       expect(on('OPNsense 26.1.11-amd64')).toContain(id);
@@ -101,17 +119,15 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
       expect(on('OPNsense 26.1.10-amd64')).not.toContain(id);
       expect(on('OPNsense 25.7.11_9-amd64')).not.toContain(id);
     }
-    expect(on('OPNsense 25.7.11_9-amd64')).toContain('page-dhcp-kea-v4');
-    expect(on('OPNsense 26.1.4-amd64')).toContain('page-dhcp-kea-v4');
-    expect(on('OPNsense 26.1.5-amd64')).not.toContain('page-dhcp-kea-v4');
-    expect(on(undefined)).not.toContain('page-dhcp-kea-v4');
     for (const v of [undefined, 'OPNsense 26.7.11p3-amd64']) {
       for (const id of ['page-system-firmware-manualupdate', 'page-snapshots', 'page-status-services', 'page-services-monit', 'page-diagnostics-showstates']) expect(on(v)).not.toContain(id);
     }
   });
 
-  it('keeps PF tables from 26.7 on, where OPNsense checks Deny config write', () => {
+  it('keeps PF tables from 26.7.1 on, where OPNsense checks Deny config write', () => {
     expect(privilegesForRoles(['viewer'], { version: 'OPNsense 26.7.11p3-amd64' }).privileges).toContain('page-diagnostics-tables');
+    expect(privilegesForRoles(['viewer'], { version: 'OPNsense 26.7.1-amd64' }).privileges).toContain('page-diagnostics-tables');
+    expect(privilegesForRoles(['viewer'], { version: 'OPNsense 26.7-amd64' }).privileges).not.toContain('page-diagnostics-tables');
     expect(privilegesForRoles(['viewer'], { version: 'OPNsense 26.1.11-amd64' }).privileges).not.toContain('page-diagnostics-tables');
     expect(privilegesFor(['firewall-aliases'], { readOnly: true, version: '25.7.11' })).not.toContain('page-diagnostics-tables');
   });
@@ -134,8 +150,9 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
   it('says in a dry run what it left out and why', () => {
     const r = cli('--role', 'viewer');
     expect(r.stderr).toMatch(/Left out for a read-only user: VPN: WireGuard: Configuration.*private keys/);
-    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept from 26.7 on/);
-    expect(r.stderr).toMatch(/Left out for a read-only user: Services: DHCP: Kea\(v4\).*left out from 26.1.5 on/);
+    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept from 26.7.1 on/);
+    expect(r.stderr).toMatch(/Left out for a read-only user: Services: Unbound.*stopping Unbound/);
+    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: Ping.*running ping/);
   });
 });
 
@@ -158,7 +175,7 @@ function fakeAuth({ offered = Object.keys(PRIVILEGES), answers = {} as Record<st
 }
 
 describe('createApiUser', () => {
-  const privileges = privilegesFor(['dns'], { readOnly: true });
+  const privileges = privilegesFor(['firewall-aliases', 'firewall-rules'], { readOnly: true });
 
   it('puts the privileges on a group with the user in it, not on the user', async () => {
     const f = fakeAuth();
@@ -170,8 +187,8 @@ describe('createApiUser', () => {
   });
 
   it('leaves out and reports privileges the firewall does not have', async () => {
-    const f = fakeAuth({ offered: privileges.filter(p => p !== 'page-services-unbound') });
-    expect((await createApiUser(f.api, { name: 'mcp', privileges })).missing).toEqual(['page-services-unbound']);
+    const f = fakeAuth({ offered: privileges.filter(p => p !== 'page-firewall-categories') });
+    expect((await createApiUser(f.api, { name: 'mcp', privileges })).missing).toEqual(['page-firewall-categories']);
   });
 
   it('creates nothing if the user would not be read-only', async () => {
@@ -207,7 +224,7 @@ describe('createApiUser', () => {
 });
 
 /** Stand-in for a user and group that createApiUser made earlier. */
-function fakeExisting({ has = [] as string[], members = ['2000'], offered = Object.keys(PRIVILEGES), answers = {} as Record<string, unknown> } = {}) {
+function fakeExisting({ has = [] as string[], members = ['2000'], offered = Object.keys(PRIVILEGES), own = [] as string[], answers = {} as Record<string, unknown> } = {}) {
   const calls: Array<{ path: string; body: any }> = [];
   let priv = [...has];
   const api = async (method: string, path: string, body?: any): Promise<any> => {
@@ -222,6 +239,7 @@ function fakeExisting({ has = [] as string[], members = ['2000'], offered = Obje
       } };
     }
     if (path === 'auth/group/set/group-1') { priv = body.group.priv.split(','); return { result: 'saved' }; }
+    if (path === 'auth/user/get/user-1') return { user: { priv: Object.fromEntries(Object.keys(PRIVILEGES).map(id => [id, { selected: own.includes(id) ? 1 : 0 }])) } };
     if (path.startsWith('auth/user/add_api_key/')) return { result: 'ok', key: 'new-key', secret: 'new-secret' };
     throw new Error('unexpected ' + path);
   };
@@ -229,6 +247,12 @@ function fakeExisting({ has = [] as string[], members = ['2000'], offered = Obje
 }
 
 describe('updateApiUser (#231)', () => {
+  it('refuses a user with privileges of its own, which would add to the group and can void Deny config write', async () => {
+    const f = fakeExisting({ has: ['user-config-readonly'], own: ['page-status-services'] });
+    await expect(updateApiUser(f.api, { name: 'mcp', privileges: ['user-config-readonly'] })).rejects.toThrow(/privileges of its own \(page-status-services\).*Nothing was changed/);
+    expect(f.paths().filter(p => p.includes('/set/'))).toEqual([]);
+  });
+
   const now = privilegesFor(['dns', 'firewall-rules'], { readOnly: true, version: '26.7.11' });
   const before = [...privilegesFor(['dns'], { readOnly: true }), 'page-diagnostics-configurationhistory'];
 

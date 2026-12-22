@@ -112,7 +112,8 @@ const filledFeatures = fillMarkers(PERMISSIONS_MD, 'permissions', permissions);
 // docs/PERMISSIONS.md: the exact privileges of a user for each role, per OPNsense release,
 // as create-api-user.mjs --role grants them, for anyone who creates the user by hand.
 const RELEASES: Array<[string, string]> = [
-  ['25.1', '25.1.12'], ['25.7', '25.7.11'], ['26.1.0–26.1.4', '26.1.4'], ['26.1.5–26.1.10', '26.1.10'], ['26.1.11+', '26.1.11'], ['26.7', '26.7.11'],
+  ['25.1', '25.1.12'], ['25.7', '25.7.11'], ['26.1–26.1.10', '26.1.10'], ['26.1.11+', '26.1.11'], ['26.7', '26.7'],
+  ['26.7.1–26.7.8', '26.7.8'], ['26.7.9', '26.7.9'], ['26.7.10+', '26.7.10'],
 ];
 let rolesTable = '';
 for (const role of Object.keys(ROLES)) {

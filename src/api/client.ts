@@ -60,16 +60,16 @@ export function redactPayload(data: unknown): unknown {
 const RO = 'A read-only user from create-api-user.mjs leaves it out, because it also allows ';
 const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }> = [
   ...['/firewall/alias_util/'].map(prefix => ({ prefix, name: 'Diagnostics: PF Table IP addresses',
-    why: `${RO}saving alias contents before OPNsense 26.7, despite "Deny config write"; from 26.7 on it keeps it.` })),
+    why: `${RO}saving alias contents before OPNsense 26.7.1, despite "Deny config write"; from 26.7.1 on it keeps it.` })),
   ...['/wireguard/general/', '/wireguard/server/', '/wireguard/client/'].map(prefix => ({ prefix, name: 'VPN: WireGuard: Configuration',
-    why: `${RO}reading the WireGuard private keys. "VPN: WireGuard: Status" (25.7 and later) shows the tunnels without them.` })),
+    why: `${RO}reading the WireGuard private keys.` })),
   { prefix: '/trust/cert/', name: 'System: Trust: Certificates', why: `${RO}reading certificate private keys.` },
   { prefix: '/acmeclient/', name: 'Services: ACME Client', why: `${RO}reading ACME account keys and DNS provider credentials.` },
   { prefix: '/core/backup/', name: 'Diagnostics: Configuration History',
     why: 'It also allows downloading the whole configuration with its secrets, so create-api-user.mjs adds it only with --config-history.' },
   { prefix: '/core/firmware/', name: 'System: Firmware', why: `${RO}updating and rebooting the firewall, despite "Deny config write".` },
   { prefix: '/core/snapshots/', name: 'System: Snapshots', why: `${RO}creating and activating boot environments, despite "Deny config write".` },
-  { prefix: '/core/service/', name: 'Status: Services', why: `${RO}stopping any service, despite "Deny config write".` },
+  { prefix: '/core/service/', name: 'Status: Services', why: `${RO}stopping any service, despite "Deny config write". Starting and stopping services is for the operator role.` },
   { prefix: '/openvpn/service/', name: 'Status: OpenVPN', why: `${RO}ending sessions and stopping OpenVPN, despite "Deny config write".` },
   { prefix: '/ipsec/sessions/', name: 'Status: IPsec', why: `${RO}connecting and disconnecting tunnels, despite "Deny config write".` },
   ...['/diagnostics/firewall/query_states', '/diagnostics/firewall/kill_states', '/diagnostics/firewall/del_state', '/diagnostics/firewall/flush_states', '/diagnostics/firewall/flush_sources']
@@ -78,8 +78,24 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
   { prefix: '/monit/', name: 'Services: Monit', why: `${RO}reading the mail server and Monit passwords.` },
   ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
     .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11, despite "Deny config write"; from 26.1.11 on it keeps it.` })),
-  ...['/kea/dhcpv4/', '/kea/leases4/'].map(prefix => ({ prefix, name: 'Services: DHCP: Kea(v4)',
-    why: `${RO}reading the DDNS key secret from OPNsense 26.1.5 on.` })),
+  { prefix: '/kea/', name: 'Services: DHCP: Kea(v4)', why: `${RO}stopping Kea, despite "Deny config write", and from OPNsense 26.1.5 on reading the DDNS key secret.` },
+  { prefix: '/unbound/', name: 'Services: Unbound', why: `${RO}stopping Unbound, despite "Deny config write" (and before 26.7.1 saving the blocklist). "Status: DNS Overview" is left out too: it resets the statistics.` },
+  { prefix: '/dnsmasq/', name: 'Services: Dnsmasq DNS/DHCP: Settings', why: `${RO}stopping Dnsmasq, despite "Deny config write".` },
+  { prefix: '/hostdiscovery/', name: 'Interfaces: Hostwatch', why: `${RO}stopping host discovery, despite "Deny config write".` },
+  { prefix: '/wireguard/service/', name: 'VPN: WireGuard: Status', why: `${RO}stopping WireGuard, despite "Deny config write".` },
+  { prefix: '/haproxy/', name: 'Services: HAProxy', why: `${RO}stopping HAProxy, despite "Deny config write", and reading its user passwords.` },
+  { prefix: '/interfaces/overview/', name: 'Status: Interfaces', why: `${RO}reconfiguring an interface, despite "Deny config write".` },
+  { prefix: '/interfaces/vlan_settings/', name: 'Interfaces: VLAN', why: `${RO}applying the VLAN settings again, despite "Deny config write".` },
+  { prefix: '/firewall/group/', name: 'Firewall: Groups', why: `${RO}applying the interface groups again, despite "Deny config write".` },
+  { prefix: '/routing/settings/', name: 'System: Gateways', why: `${RO}applying the gateway settings again, despite "Deny config write".` },
+  { prefix: '/routing/group_settings/', name: 'System: Gateway Groups', why: `${RO}applying the gateway groups again, despite "Deny config write".` },
+  { prefix: '/diagnostics/systemhealth/', name: 'Diagnostics: System Health', why: `${RO}deleting the recorded history, despite "Deny config write".` },
+  { prefix: '/diagnostics/ping/', name: 'Diagnostics: Ping', why: `${RO}running ping jobs from the firewall.` },
+  { prefix: '/diagnostics/traceroute/', name: 'Diagnostics: Traceroute', why: `${RO}running traceroute from the firewall.` },
+  { prefix: '/diagnostics/portprobe/', name: 'Diagnostics: Test Port', why: `${RO}opening test connections from the firewall.` },
+  { prefix: '/diagnostics/packet_capture/', name: 'Diagnostics: Packet Capture', why: `${RO}capturing traffic, contents included.` },
+  { prefix: '/diagnostics/log/', name: 'Diagnostics: Logs (the one for this log)', why: `${RO}clearing the log before OPNsense 26.7.10, despite "Deny config write"; from 26.7.10 on it keeps it.` },
+  { prefix: '/core/system/status', name: 'System: Status', why: `${RO}dismissing alerts before OPNsense 26.7.9, despite "Deny config write"; from 26.7.9 on it keeps it.` },
 ];
 
 function privilegeFor(path: string): { name: string; why: string } | undefined {
@@ -252,7 +268,10 @@ export class OPNSenseAPIClient {
   private errorMessageFor(response: { status: number; statusText?: string; headers?: any; data?: any }, path = ''): string {
     if (response.status === 403) {
       const needed = privilegeFor(path);
-      if (needed) return `Forbidden: the API user lacks the privilege "${needed.name}". ${needed.why}`;
+      if (needed) {
+        const key = this.config.keyName ? ` (refused for the read key, ${this.config.keyName}; reads are never retried with the other key)` : '';
+        return `Forbidden: the API user lacks the privilege "${needed.name}". ${needed.why}${key}`;
+      }
     }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers?.location ?? response.headers?.Location;

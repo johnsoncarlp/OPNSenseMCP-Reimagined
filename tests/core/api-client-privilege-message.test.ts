@@ -33,7 +33,11 @@ describe('a refused privilege', () => {
     ['get', '/core/firmware/status', /"System: Firmware".*rebooting/],
     ['post', '/firewall/filter/search_rule', /"Firewall: Rules".*26\.1\.11/],
     ['post', '/diagnostics/firewall/query_states', /"Diagnostics: Show States"/],
-    ['post', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*26\.1\.5/],
+    ['post', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*stopping Kea/],
+    ['get', '/unbound/settings/get', /"Services: Unbound".*stopping Unbound/],
+    ['post', '/diagnostics/ping/set', /"Diagnostics: Ping"/],
+    ['get', '/diagnostics/log/core/system/search', /"Diagnostics: Logs.*26\.7\.10/],
+    ['get', '/firewall/alias_util/list/x', /"Diagnostics: PF Table IP addresses".*26\.7\.1,/],
     ['get', '/monit/settings/get', /"Services: Monit".*passwords/],
   ])('%s %s names it', async (method, path, message) => {
     (method === 'get' ? get : post).mockResolvedValueOnce(forbidden);
@@ -41,8 +45,14 @@ describe('a refused privilege', () => {
     await expect(method === 'get' ? c.get(path) : c.post(path, {})).rejects.toThrow(message);
   });
 
+  it('still says the read key was refused when it names the privilege (#234)', async () => {
+    get.mockResolvedValueOnce(forbidden);
+    const c = new OPNSenseAPIClient({ host: 'https://192.0.2.1', apiKey: 'key', apiSecret: 'secret', keyName: 'OPNSENSE_READ_API_KEY' });
+    await expect(c.get('/core/firmware/status')).rejects.toThrow(/"System: Firmware".*refused for the read key, OPNSENSE_READ_API_KEY/);
+  });
+
   it('leaves other refusals as OPNsense words them', async () => {
     get.mockResolvedValueOnce(forbidden);
-    await expect(client().get('/unbound/settings/get')).rejects.toThrow(/^Forbidden$/);
+    await expect(client().get('/firewall/alias/search_item')).rejects.toThrow(/^Forbidden$/);
   });
 });

@@ -18,8 +18,8 @@ export class WireGuardResource {
         this.client.post('/wireguard/client/search_client', page),
       ]);
     } catch (error) {
-      // A read-only user has "VPN: WireGuard: Status" only, which shows the tunnels but not
-      // the configuration, whose privilege also reads the private keys.
+      // A user with "VPN: WireGuard: Status" but not the configuration, whose privilege
+      // also reads the private keys, still sees the tunnels.
       if (!(error instanceof OPNSenseAPIError && error.statusCode === 403)) throw error;
       const show: any = await this.client.get('/wireguard/service/show');
       return {
