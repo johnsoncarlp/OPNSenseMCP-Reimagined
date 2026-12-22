@@ -492,9 +492,11 @@ granted for GET only to close this; until then, the steps below limit it.
   `--role viewer` add it. For pages such as firewall rules and DHCP it is the
   only thing between the key and a saved change. Give it through a **group**:
   before 26.7 OPNsense ignores it on a user who has other privileges as well.
-- **Treat the read key as a secret.** Keep it where the agent cannot read it
-  if you can (for example the server as its own user, reached over HTTP with
-  its own token), and rotate it if it may have leaked.
+- **Treat the read key as a secret.** Keep it out of the MCP client's config,
+  in a settings file of its own (`OPNSENSE_MCP_CONFIG`, see
+  [CONFIGURATION.md](../CONFIGURATION.md#settings-file)), and where the agent
+  cannot read it if you can (for example the server as its own user, reached
+  over HTTP with its own token). Rotate it if it may have leaked.
 
 ## Limits
 

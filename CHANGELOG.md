@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Bug and security fixes only.
 
-**Before you update:** a read-only user from `create-api-user.mjs` 1.4.1 lost too much: firewall rules and NAT on 26.7, logs, services, gateways and more. Run the script of this release with `--update` and the same options to get them back. `ping_host`, `traceroute_host`, `port_probe` and `check_firmware_updates` now need the `operator` role (or a role with `operate` in their area): they run jobs on the firewall. Read-only mode refuses them.
+**Before you update:** your configuration keeps working; the settings file (`OPNSENSE_MCP_CONFIG`) is optional. A read-only user from `create-api-user.mjs` 1.4.1 lost too much: firewall rules and NAT on 26.7, logs, services, gateways and more. Run the script of this release with `--update` and the same options to get them back. `ping_host`, `traceroute_host`, `port_probe` and `check_firmware_updates` now need the `operator` role (or a role with `operate` in their area): they run jobs on the firewall. Read-only mode refuses them.
 
 ### Fixed
 
@@ -18,6 +18,7 @@ Bug and security fixes only.
 
 ### Security
 
+- **API keys outside the MCP client's config** (#239). `OPNSENSE_MCP_CONFIG` names a JSON file of `OPNSENSE_*` settings, so the keys need not sit in `.mcp.json` or `claude_desktop_config.json`, which are often shared or read by agents. Settings in the environment still work and win over the file. On Linux and macOS the server refuses a file that group or others may read or change (`chmod 600`). See CONFIGURATION.md, "Settings file".
 - **No secrets in answers** (#238). Some read privileges return secrets on a plain GET (WireGuard private keys and PSKs, certificate keys, alias, Monit and HAProxy passwords, the Kea DDNS secret). The values of secret fields are now replaced in every tool answer and every recorded macro, whatever the role.
 
 ## [1.4.1] - 2026-12-22

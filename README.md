@@ -222,6 +222,10 @@ issued by, exported as PEM from System > Trust > Authorities (or the GUI
 certificate itself, if it is self-signed). The host name in `OPNSENSE_HOST`
 must be one the certificate names. See [CONFIGURATION.md](CONFIGURATION.md#tls).
 
+To keep the keys out of the MCP client's config, put them in a file of their
+own (mode 600) and give only `OPNSENSE_MCP_CONFIG=/path/to/file`: see
+[Settings file](CONFIGURATION.md#settings-file).
+
 For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
 
 #### Create a limited API user
