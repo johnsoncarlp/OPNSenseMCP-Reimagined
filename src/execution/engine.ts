@@ -296,7 +296,7 @@ export class ExecutionEngine {
    */
   private async createResource(resource: IaCResource): Promise<Record<string, any>> {
     const api = this.apiFor(resource);
-    const response = await this.client.post(`${api.base}/${api.add}`, resource.toAPIPayload());
+    const response = await this.client.post(`${api.base}/${api.add}`, await this.payloadOf(resource));
     const dryRun = isDryRunResponse(response);
     if (!dryRun && (response?.result !== 'saved' || !response?.uuid)) {
       throw new Error(`OPNsense refused to create ${resource.type} "${resource.id}": ${JSON.stringify(response?.validations ?? response)}`);
@@ -317,7 +317,7 @@ export class ExecutionEngine {
     const api = this.apiFor(resource);
     const uuid = ExecutionEngine.opnsenseUuid(resource) ?? ExecutionEngine.opnsenseUuid(before);
     if (!uuid) throw new Error(`No OPNsense uuid recorded for ${resource.type} "${resource.id}"; cannot update it`);
-    const response = await this.client.post(`${api.base}/${api.set}/${uuid}`, resource.toAPIPayload());
+    const response = await this.client.post(`${api.base}/${api.set}/${uuid}`, await this.payloadOf(resource));
     if (!isDryRunResponse(response) && response?.result !== 'saved') {
       throw new Error(`OPNsense refused to update ${resource.type} "${resource.id}": ${JSON.stringify(response?.validations ?? response)}`);
     }
@@ -345,6 +345,11 @@ export class ExecutionEngine {
       throw new Error(`OPNsense did not delete ${resource.type} "${resource.id}" (${uuid}): ${JSON.stringify(response)}`);
     }
     await this.applyType(api);
+  }
+
+  /** What to send for a resource; plain objects (tests, old states) have only toAPIPayload. */
+  private async payloadOf(resource: IaCResource): Promise<any> {
+    return typeof (resource as any).resolvedPayload === 'function' ? resource.resolvedPayload(this.client) : resource.toAPIPayload();
   }
 
   private apiFor(resource: { type: string }): TypeApi {

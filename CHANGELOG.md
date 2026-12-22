@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `move_firewall_rule` moves a rule before one that shares its sequence with a later rule: the rules tied with the target now go after it. The new order is checked before anything is saved, and if a move fails halfway, the old sequences are saved back, so no half-done order waits for the next apply (#225).
+- `list_backups` names the missing privilege, "Diagnostics: Configuration History", when the API user lacks it, instead of a bare 403. `create-api-user.mjs --role` gives it only to `admin` or with `--config-history`; docs/ROLES.md now says which tools need it (#226).
+- `alias_table_add` and `alias_table_remove` send an address in the form pf lists it (lower case, IPv6 shortened, a network without host bits) and compare it as a number. `2001:DB8:0:0::1` was refused by OPNsense, and `192.0.2.5/24` was added but reported as missing. The answer shows `given` when the form changed (#227).
+- `diff_backups` refuses to compare a revision with itself, which reported "no changes" (#228).
+- `control_service` refuses to stop `syslog-ng`, which keeps the logs, and `openssh`, which carries the SSH fallback. Restarting them is still allowed (#229).
+- IaC firewall rules: `category` was sent as a field OPNsense does not have, so it was dropped. Category names or UUIDs are now looked up when deploying and sent as `categories`; an unknown name is refused before anything is sent. Without `category`, an update keeps the categories the rule has (#224).
+
 ## [1.4.0] - 2026-12-21
 
 Safer firewall changes: roles that limit what a server may do, separate keys for reading and changing, and the tools that change things carefully.

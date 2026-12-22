@@ -5,7 +5,7 @@
 // interfaces (#151), interface names (#210) and moving rules (#39).
 import { describe, it, expect } from '@jest/globals';
 import rules from '../../../src/features/firewall-rules.js';
-import { planMove, type PlacedRule } from '../../../src/resources/firewall/rule-move.js';
+import { isRightBefore, planMove, withChanges, type PlacedRule } from '../../../src/resources/firewall/rule-move.js';
 import { featureHarness } from '../../helpers/feature-harness.js';
 import { fakeRules, id } from '../../helpers/fake-rules.js';
 
@@ -186,8 +186,20 @@ describe('move_firewall_rule', () => {
 
   it('does not apply, and says so, when the rule did not end up there', async () => {
     const { text, sent } = await move([[1, 'lan', 100], [2, 'lan', 200]], 2, 1, { ignoreSequence: true });
-    expect(text).toMatch(/not where it should be.*not applied/);
-    expect(sent).not.toContain('apply');
+    expect(text).toMatch(/not where it should be.*not applied, and the old sequences were saved back/);
+    expect(sent).toEqual(['setRule', 'setRule']);
+  });
+
+  it('moves before a rule that shares its number with a later one, and applies (#225)', async () => {
+    const { store, sent } = await move([[1, 'lan', 100], [2, 'lan', 200], [3, 'lan', 200], [4, 'lan', 300]], 4, 2);
+    expect(store.order()).toEqual([1, 4, 2, 3]);
+    expect(sent).toContain('apply');
+  });
+
+  it('moves a rule that sits in the gap but has a tie after the target (#225)', async () => {
+    const { store, sent } = await move([[1, 'lan', 100], [2, 'lan', 150], [3, 'lan', 200], [4, 'lan', 200]], 2, 3);
+    expect(store.order()).toEqual([1, 2, 3, 4]);
+    expect(sent).toContain('apply');
   });
 
   it('sends nothing in a dry run', async () => {
@@ -224,6 +236,18 @@ describe('planMove', () => {
     for (const c of planMove(now, '3', '1')) now.find(r => r.uuid === c.uuid)!.sequence = c.sequence;
     expect(now[3].sequence).toBeLessThan(now[1].sequence);
     expect(now[3].sequence).toBeGreaterThan(now[0].sequence);
+  });
+
+  it('puts the rule right before the target also when numbers are shared, for every pair (#225)', () => {
+    for (const start of [[100, 200, 200, 300], [1, 1, 1, 2], [5, 5, 6, 6, 6], [100, 100, 100, 100], [10, 20, 20, 20, 999999]]) {
+      for (let from = 0; from < start.length; from++) for (let to = 0; to < start.length; to++) {
+        if (from === to) continue;
+        const now = list(...start);
+        let changes;
+        try { changes = planMove(now, String(from), String(to)); } catch (e) { expect(String(e)).toMatch(/no room/); continue; }
+        expect(isRightBefore(withChanges(now, changes), String(from), String(to))).toBe(true);
+      }
+    }
   });
 
   it('stops at the highest number OPNsense accepts', () => {

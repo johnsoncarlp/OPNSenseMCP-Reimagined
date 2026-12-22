@@ -49,6 +49,17 @@ describe('control_service', () => {
     expect(await controlService(fake([[row('pf', 1, 1)]]).client, 'pf', 'restart', noWait)).toMatchObject({ running: expect.stringMatching(/not checked/) });
   });
 
+  it('refuses to stop syslog-ng and openssh, restarts them (#229)', async () => {
+    for (const id of ['syslog-ng', 'openssh']) {
+      const { client, posts } = fake([[row(id, 1)]]);
+      await expect(controlService(client, id, 'stop', noWait)).rejects.toThrow(/not stopped from here.*Restart it instead/);
+      expect(posts.filter(p => p !== '/core/service/search')).toEqual([]);
+      const r = fake([[row(id, 1)], [row(id, 0)], [row(id, 1)]]);
+      expect(await controlService(r.client, id, 'restart', noWait)).toMatchObject({ running: true });
+      expect(r.posts).toContain(`/core/service/restart/${id}`);
+    }
+  });
+
   it('names list_services for an unknown id', async () => {
     await expect(controlService(fake([[row('unbound', 1)]]).client, 'unbund', 'restart', noWait)).rejects.toThrow(/no service "unbund".*list_services/);
   });

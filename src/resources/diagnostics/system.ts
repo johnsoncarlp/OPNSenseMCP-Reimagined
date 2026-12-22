@@ -159,6 +159,11 @@ export class SystemResource {
 
 /** Services that carry the API itself: stopping or restarting them cuts this server off mid-call. */
 const API_SERVICES = new Set(['configd', 'webgui']);
+/** Services that may be restarted but not stopped: syslog-ng keeps the audit trail, openssh carries the SSH fallback (#229). */
+const NO_STOP: Record<string, string> = {
+  'syslog-ng': 'it writes the logs, the record of what was changed',
+  openssh: 'it carries the SSH access this server falls back to',
+};
 
 /**
  * Start, stop or restart a service by its id from list_services (#194). OPNsense
@@ -173,6 +178,7 @@ export async function controlService(client: OPNSenseAPIClient, id: string, acti
   if (API_SERVICES.has(name)) throw new Error(`"${id}" serves the API this server uses: ${action === 'start' ? 'it is running if this call arrived' : 'that would cut it off'}. Use the web interface or the console`);
   const locked = Number(before.locked) === 1;
   if (locked && action === 'stop') throw new Error(`"${id}" is locked: OPNsense does not offer to stop it`);
+  if (action === 'stop' && Object.hasOwn(NO_STOP, name)) throw new Error(`"${id}" is not stopped from here: ${NO_STOP[name]}. Restart it instead, or stop it in the web interface`);
   const res = await client.post(`/core/service/${action}/${encodeURIComponent(name)}${instance ? '/' + encodeURIComponent(instance) : ''}`, {});
   const was = Number(before.running) === 1;
   if (isDryRunResponse(res)) return { service: id, action, dryRun: true, wasRunning: was };

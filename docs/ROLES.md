@@ -81,8 +81,9 @@ This prints the API key and the matching `OPNSENSE_ROLE`.
   `traceroute_host`, `port_probe` and packet captures.
 - "Diagnostics: Configuration History" lets the key download the whole
   configuration, so it is left out, except for `admin`. Without it the NAT
-  tools cannot read everything before OPNsense 26.1; they say what is missing.
-  `--config-history` adds it.
+  tools cannot read everything before OPNsense 26.1, and `list_backups`,
+  `diff_backups` and `restore_backup` cannot read the config history at all;
+  they say what is missing. `--config-history` adds it.
 - SSH has its own login: only the role limits it.
 
 ## Give access to someone else

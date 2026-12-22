@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { IaCResource } from '../base.js';
 import { resourceRegistry } from '../registry.js';
+import { choose } from './rule.js';
 
 // Firewall rule properties schema
 export const FirewallRulePropertiesSchema = z.object({
@@ -26,7 +27,7 @@ export const FirewallRulePropertiesSchema = z.object({
   gateway: z.string().optional().describe('Optional gateway for policy routing'),
   log: z.boolean().default(false).describe('Log packets matching this rule'),
   description: z.string().optional().describe('Rule description'),
-  category: z.string().optional().describe('Rule category for organization'),
+  category: z.string().optional().describe('Categories of the rule: names or UUIDs, comma-separated. Left out: an update keeps the categories the rule has; empty: none'),
   quick: z.boolean().default(true).describe('Stop processing after match'),
   sequence: z.number().optional().describe('Rule order/priority')
 });
@@ -61,11 +62,24 @@ export class FirewallRuleResource extends IaCResource {
         gateway: props.gateway || '',
         log: props.log ? '1' : '0',
         description: props.description || '',
-        category: props.category || '',
+        // OPNsense has no `category`: `categories` holds UUIDs, which resolvedPayload looks up (#224).
+        ...(props.category !== undefined ? { categories: props.category } : {}),
         quick: props.quick ? '1' : '0',
         sequence: props.sequence?.toString() || ''
       }
     };
+  }
+
+  /** Category names turned into the UUIDs OPNsense stores; an unknown name is refused (#224). */
+  async resolvedPayload(client: { get(path: string): Promise<any> }): Promise<any> {
+    const payload = this.toAPIPayload();
+    const wanted = String(payload.rule.categories ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!wanted.length) return payload;
+    const form = (await client.get('/firewall/filter/getRule'))?.rule;
+    // Without any category OPNsense returns an empty list here, not an object.
+    const options = form?.categories && !Array.isArray(form.categories) ? form.categories : {};
+    payload.rule.categories = [...new Set(wanted.map(n => choose('category', n, options)))].join(',');
+    return payload;
   }
 
   /**
@@ -88,7 +102,10 @@ export class FirewallRuleResource extends IaCResource {
         gateway: rule.gateway || undefined,
         log: rule.log === '1',
         description: rule.description || undefined,
-        category: rule.category || undefined,
+        // getRule gives `categories` as options keyed by UUID; keep the selected ones.
+        category: rule.categories && typeof rule.categories === 'object' && !Array.isArray(rule.categories)
+          ? Object.keys(rule.categories).filter(k => Number(rule.categories[k]?.selected) === 1).join(',') || undefined
+          : (Array.isArray(rule.categories) ? rule.categories.join(',') : rule.categories) || undefined,
         quick: rule.quick !== '0',
         sequence: rule.sequence ? parseInt(rule.sequence) : undefined
       };
