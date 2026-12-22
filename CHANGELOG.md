@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-22
+
 Bug and security fixes only.
 
 **Before you update:** your configuration keeps working; the settings file (`OPNSENSE_MCP_CONFIG`) is optional. A read-only user from `create-api-user.mjs` 1.4.1 lost too much: firewall rules and NAT on 26.7, logs, services, gateways and more. Run the script of this release with `--update` and the same options to get them back. `ping_host`, `traceroute_host`, `port_probe` and `check_firmware_updates` now need the `operator` role (or a role with `operate` in their area): they run jobs on the firewall. Read-only mode refuses them.
