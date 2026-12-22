@@ -81,6 +81,70 @@ describe('redactConfigDiff', () => {
   const B64 = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7';
   const shown = (lines: string[]) => redactConfigDiff(lines).lines.join('\n');
 
+  it('hides the short last line of a key when the hunk starts inside it, on both sides', () => {
+    const out = shown(['@@ -10,4 +10,4 @@', ` ${B64}`, '-kFpWl0dN1Q==', '+zzQ9wXkLm+aB', '  -----END PRIVATE KEY-----</prv>', '   <descr>web</descr>']);
+    expect(out).not.toMatch(/MIIE|kFpWl0dN1Q|zzQ9wXkLm|END PRIVATE/);
+    expect(out).toContain('   <descr>web</descr>');
+  });
+
+  it('hides a hunk that holds no tag at all: the middle of a key', () => {
+    const out = shown(['@@ -20,2 +20,2 @@', '-abcdef', '+ghijkl']);
+    expect(out).not.toMatch(/abcdef|ghijkl/);
+  });
+
+  it('hides values of tags with attributes, in CDATA, and after another closing tag', () => {
+    const out = shown([
+      '+<password type="x">hunter2</password>',
+      '+<key uuid="a">-----BEGIN PRIVATE KEY-----', '+shortline', '+-----END PRIVATE KEY-----</key>',
+      '+<password><![CDATA[hunter<2]]></password>',
+      '+<pre-shared-key>p1</pre-shared-key><psk>s3cr3t</psk>',
+      '+<password>p1</password>LEAKME<x/>p3</password>',
+      '+<descr>kept</descr>',
+    ]);
+    expect(out).not.toMatch(/hunter|BEGIN|shortline|END PRIVATE|p1<|s3cr3t|LEAKME|p3/);
+    expect(out).toContain('<password type="x">[REDACTED]</password>');
+    expect(out).toContain('+<descr>kept</descr>');
+  });
+
+  it('knows the names of credentials, HMACs, SNMP trap strings and *_pwd fields', () => {
+    const out = shown(['+<mmonitRegisterCredentials>u:pw</mmonitRegisterCredentials>', '+<eab_hmac>h1</eab_hmac>',
+      '+<trapstring>c1</trapstring>', '+<dns_x_pwd>d1</dns_x_pwd>']);
+    expect(out).not.toMatch(/u:pw|h1|c1|d1/);
+  });
+
+  it('does not carry an open value past the end of its hunk', () => {
+    const out = shown(['@@ -1,2 +1,2 @@', '+<prv>-----BEGIN PRIVATE KEY-----', `+${B64}`,
+      '@@ -90,2 +90,2 @@', '-<descr>old</descr>', '+<descr>new</descr>']);
+    expect(out).not.toMatch(/BEGIN|MIIE/);
+    expect(out).toContain('+<descr>new</descr>');
+    expect(out).toContain('-<descr>old</descr>');
+  });
+
+  it('hides a value that holds tags or its own closing tag', () => {
+    const out = shown(['-      <password><b>hunter2</password>', '-      <password><a/>hunter3</password>',
+      '+      <password>x</password>tail</password>', '+      <descr>kept</descr>']);
+    expect(out).not.toMatch(/hunter|tail|<b>|<a\/>/);
+    expect(out).toContain('+      <password>[REDACTED]</password>');
+    expect(out).toContain('+      <descr>kept</descr>');
+  });
+
+  it('reads "--- " and "+++ " inside a hunk as changed lines, and unmarked lines as context', () => {
+    const out = shown(['--- a/config.xml', '+++ b/config.xml', '@@ -1,3 +1,2 @@', '       <prv>', '--- SECRETLINE',
+      '       </prv>', '@@ -9,2 +9,2 @@', ' <password>', 'x</password>']);
+    expect(out).not.toMatch(/SECRETLINE|x<\/password>/);
+    expect(out).toContain('--- a/config.xml');
+  });
+
+  it('reads <key /> as self-closing, so the next change stays visible', () => {
+    const lines = ['@@ -1,4 +1,4 @@', '       <key />', ' </item>', '-  <descr>old</descr>', '+  <descr>new</descr>'];
+    expect(redactConfigDiff(lines).lines).toEqual(lines);
+  });
+
+  it('keeps ordinary changes as they are, privileges and blockpriv included', () => {
+    const lines = ['@@ -5,2 +5,2 @@', '-      <priv>page-all</priv>', '+      <priv>user-config-readonly</priv>', '-    <blockpriv>1</blockpriv>', '+    <blockpriv>0</blockpriv>', '@@ -1,3 +1,3 @@', '   <rule uuid="1">', '-    <action>pass</action>', '+    <action>block</action>', '   </rule>'];
+    expect(redactConfigDiff(lines)).toEqual({ lines, redacted: 0 });
+  });
+
   it('hides a key that spans lines, up to its closing tag, and keeps the rest', () => {
     const out = shown(['@@ -1,3 +1,8 @@', '   <StaticKey uuid="x">', '+    <key>-----BEGIN OpenVPN Static key V1-----',
       `+${B64}`, '+short tail', '+-----END OpenVPN Static key V1-----</key>', '+    <description>vpn</description>', '   </StaticKey>']);

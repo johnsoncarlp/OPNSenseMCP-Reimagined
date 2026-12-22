@@ -85,7 +85,7 @@ export default defineFeature({
     },
     {
       name: 'diff_backups',
-      description: 'What changed in the firewall configuration between two config history revisions (list_backups), as a unified diff of config.xml. Without arguments: the last change. The newest revision is the configuration in use. Secret values are blanked, including keys that span lines.',
+      description: 'What changed in the firewall configuration between two config history revisions (list_backups), as a unified diff of config.xml. Without arguments: the last change. The newest revision is the configuration in use. Secret values are blanked, including keys that span lines. A change inside a value that spans lines, such as custom options, shows as [REDACTED] when the diff holds none of its tags.',
       inputSchema: {
         type: 'object',
         properties: {

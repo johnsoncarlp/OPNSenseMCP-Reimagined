@@ -16,49 +16,100 @@ import os from 'os';
 import path from 'path';
 import { OPNSenseAPIClient } from '../../api/client.js';
 
-/** Config tags whose values are secrets: password hashes, keys, shared secrets. */
-const SECRET_TAG = /pass|pw$|secret|key|token|priv|prv|psk|seed|otp|community|hash|bcrypt|^tls$/i;
-/** A line that is key material on its own: PEM armour, or a long base64 or hex run. */
-const KEY_MATERIAL = /^\s*(-----(BEGIN|END) [A-Z0-9 ]+-----|[A-Za-z0-9+/]{40,}={0,2}|[0-9a-fA-F]{32,})\s*$/;
+/** Config tags whose values are secrets: password hashes, keys, shared secrets, credentials. */
+const SECRET_TAG = /pass|pw$|pwd|secret|key|token|priv|prv|psk|seed|otp|community|trapstring|hash|bcrypt|hmac|cred|^tls$/i;
+/** Names that match the above but hold no secret: ACL privileges, interface and Unbound options. */
+const NOT_SECRET = /^(priv|blockpriv|privateaddress|privatedomain|no_private_reverse)$/i;
+const isSecret = (name: string) => SECRET_TAG.test(name) && !NOT_SECRET.test(name);
+/** One XML tag: closing, opening or self-closing, with or without attributes. */
+const TAG = /<(\/?)([A-Za-z_][\w.:-]*)(?:\s[^<>]*)?(\/?)>/g;
 
 /**
- * Blank secret values in `diff -u` lines of config.xml. A value can span lines
- * (PEM keys), so an open secret tag hides everything up to its closing tag,
- * tracked apart for the old (-) and new (+) file; and a hunk can start inside
- * one, so lines that look like key material are hidden on their own too.
+ * Blank secret values in `diff -u` lines of config.xml.
+ *
+ * Each hunk is read twice, once as the old file (context and `-` lines) and
+ * once as the new one (context and `+` lines). Inside a secret element
+ * everything up to its closing tag is blanked, whatever it holds: lines of a
+ * PEM key, CDATA, attributes or tags. A hunk can start inside a value, so
+ * text before the first tag of a side is blanked when that tag closes a secret
+ * element, and so is every line of a side that has no tag at all.
  */
 export function redactConfigDiff(lines: string[]): { lines: string[]; redacted: number } {
+  // Character ranges to blank, per line; a context line collects both sides.
+  const blank: [number, number][][] = lines.map(() => []);
+  const hunks: number[][] = [[]]; // lines before the first @@ count as one
+  lines.forEach((line, i) => {
+    if (/^@@/.test(line)) hunks.push([]);
+    // File headers come only before the first hunk; inside one, '--- x' is a removed line.
+    else if (!(hunks.length === 1 && /^(--- |\+\+\+ )/.test(line)) && !line.startsWith('\\')) hunks[hunks.length - 1].push(i);
+  });
+  for (const hunk of hunks) {
+    for (const side of ['-', '+']) {
+      // A line of the other side is skipped; anything else, marked or not, belongs to both.
+      const own = hunk.filter(i => lines[i][0] !== (side === '-' ? '+' : '-'));
+      let inside: string | null = null;
+      let openedAt = -1;  // the line of the open secret element's opening tag
+      let valued = false; // text seen inside the open secret element
+      let since: [number, number, number][] = []; // text outside a secret since the last tag
+      let tagged = false;
+      // The secret element that the last tag closed: a value may hold its own closing tag.
+      let closed: { name: string; i: number; start: number; end: number } | null = null;
+      const text = (i: number, from: number, to: number) => {
+        if (to <= from || !lines[i].slice(from, to).trim()) return;
+        if (inside) { blank[i].push([from, to]); valued = true; }
+        else since.push([i, from, to]);
+      };
+      for (const i of own) {
+        const line = lines[i];
+        const at0 = /^[-+ ]/.test(line) ? 1 : 0;
+        let at = at0;
+        for (const m of line.slice(at0).matchAll(TAG)) {
+          const start = at0 + m.index!, end = start + m[0].length;
+          const [, close, name] = m;
+          const self = m[0].endsWith('/>');
+          text(i, at, start);
+          if (inside) {
+            if (close && name === inside) {
+              closed = { name, i, start, end }; inside = null; tagged = true; since = []; at = end;
+              // OPNsense writes one element per line: text after a secret's closing tag is
+              // more of the value.
+              if (line.slice(end).trim()) { blank[i].push([end, line.length]); at = line.length; break; }
+              continue;
+            }
+            // A tag on a later line before any text: a container, and its children decide.
+            else if (!close && !valued && i !== openedAt) inside = null;
+            else { text(i, start, end); at = end; continue; }
+          } else if (close && isSecret(name)) {
+            // Text that ends with a secret's closing tag is its value: the hunk started
+            // inside it, or the value held its own closing tag.
+            for (const [j, a, b] of since) blank[j].push([a, b]);
+            if (closed?.name === name) blank[closed.i].push([closed.start, closed.end]);
+          }
+          closed = null;
+          if (!inside && !close && !self && isSecret(name)) { inside = name; openedAt = i; valued = false; }
+          tagged = true; since = [];
+          at = end;
+        }
+        text(i, at, line.length);
+      }
+      // A side with no tag in this hunk is the middle of a value: a key body.
+      if (!tagged) for (const [j, a, b] of since) blank[j].push([a, b]);
+    }
+  }
   let redacted = 0;
-  const open: { old: string | null; new: string | null } = { old: null, new: null };
-  const out = lines.map(line => {
-    if (/^(@@|--- |\+\+\+ )/.test(line)) return line;
-    const mark = line[0] ?? '', body = line.slice(1);
-    const sides: ('old' | 'new')[] = mark === '-' ? ['old'] : mark === '+' ? ['new'] : ['old', 'new'];
-    const inside = sides.map(side => open[side]).find(Boolean);
-    if (inside) {
-      redacted++;
-      const end = body.indexOf(`</${inside}>`);
-      if (end < 0) return `${mark}[REDACTED]`;
-      for (const side of sides) if (open[side] === inside) open[side] = null;
-      return `${mark}[REDACTED]${body.slice(end)}`;
+  const out = lines.map((line, i) => {
+    if (!blank[i].length) return line;
+    redacted++;
+    const ranges = blank[i].sort((a, b) => a[0] - b[0]);
+    let res = '', at = 0;
+    for (const [a, b] of ranges) {
+      if (b <= at) continue;
+      const from = Math.max(a, at);
+      const lead = line.slice(from, b).match(/^\s*/)![0];
+      res += line.slice(at, from) + (res.endsWith('[REDACTED]') && from === at ? '' : lead + '[REDACTED]');
+      at = b;
     }
-    let text = body.replace(/<([A-Za-z0-9_-]+)>([^<]+)<\/\1>/g, (all, tag: string) => SECRET_TAG.test(tag) ? (redacted++, `<${tag}>[REDACTED]</${tag}>`) : all);
-    // The end of a value whose start is outside the hunk.
-    const closing = /^([^<]+)<\/([A-Za-z0-9_-]+)>/.exec(text);
-    if (closing && SECRET_TAG.test(closing[2]) && closing[1].trim()) {
-      redacted++;
-      text = text.replace(closing[1], closing[1].match(/^\s*/)![0] + '[REDACTED]');
-    }
-    const opening = /<([A-Za-z0-9_-]+)>([^<]*)$/.exec(text);
-    if (opening && SECRET_TAG.test(opening[1])) {
-      for (const side of sides) open[side] = opening[1];
-      redacted++;
-      text = `${text.slice(0, opening.index)}<${opening[1]}>[REDACTED]`;
-    } else if (KEY_MATERIAL.test(text)) {
-      redacted++;
-      text = text.replace(/\S[\s\S]*\S|\S/, '[REDACTED]');
-    }
-    return mark + text;
+    return res + line.slice(at);
   });
   return { lines: out, redacted };
 }
