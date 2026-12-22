@@ -34,6 +34,24 @@ describe('BackupManager', () => {
     expect(defaultBackupDir()).toBe(path.join(os.homedir(), '.opnsense-mcp', 'backups'));
   });
 
+  it('orders two revisions of the same second by the history, not by the digits of their ids', async () => {
+    const same = { items: [
+      { time_iso: '2026-12-22T02:38:23+00:00', description: 'newer', id: 'config-1797907103.131.xml' },
+      { time_iso: '2026-12-22T02:38:22+00:00', description: 'older', id: 'config-1797907102.4342.xml' },
+    ] };
+    const asked: string[] = [];
+    const client = { get: jest.fn(async (p: string) => {
+      if (p === '/core/backup/backups/this') return same;
+      asked.push(p); return { items: [] };
+    }), post: jest.fn() };
+    const m = new BackupManager(client as any, dir);
+    for (const opts of [{}, { from: 'config-1797907103.131.xml', to: '1797907102.4342' }]) {
+      const d = await m.diffRevisions(opts);
+      expect([d.from.description, d.to.description]).toEqual(['older', 'newer']);
+    }
+    expect(asked).toEqual(Array(2).fill('/core/backup/diff/this/config-1797907103.131.xml/config-1797907102.4342.xml'));
+  });
+
   it('lists the firewall config history', async () => {
     const revs = await new BackupManager(fakeClient() as any, dir).listRevisions();
     expect(revs[0]).toEqual({ id: 'config-1796493216.16.xml', time: '2026-12-08T10:00:00-07:00', description: '/api/firewall/alias/set_item made changes', username: 'root', size: 98304 });

@@ -174,7 +174,9 @@ export class BackupManager {
     const to = opts.to ? find(opts.to) : revisions[0];
     const from = opts.from ? find(opts.from) : revisions[revisions.indexOf(to) + 1];
     if (!from) throw new Error(`${to.id} is the oldest revision: give from`);
-    const [older, newer] = Number(from.id.replace(/\D+/g, '')) <= Number(to.id.replace(/\D+/g, '')) ? [from, to] : [to, from];
+    // OPNsense lists the newest first. Not by id: config-1797907102.4342 is older than
+    // config-1797907103.131, but has more digits.
+    const [older, newer] = revisions.indexOf(from) >= revisions.indexOf(to) ? [from, to] : [to, from];
     // OPNsense: diff -u <backup2> <backup1>, HTML-escaped
     const res = await this.client.get<any>(`/core/backup/diff/this/${encodeURIComponent(newer.id)}/${encodeURIComponent(older.id)}`);
     const unescape = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
