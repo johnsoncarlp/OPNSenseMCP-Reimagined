@@ -100,6 +100,8 @@ export class OPNSenseAPIClient {
     clientCertPassphrase?: string;
     /** PEM file with the CA (or the self-signed certificate) the firewall's web GUI certificate chains to. */
     caPath?: string;
+    /** Named in a refusal, for the second key: OPNSENSE_READ_API_KEY (#234). */
+    keyName?: string;
     /**
      * When true, POST/PUT/DELETE requests are not sent to the router.
      * Instead the intended request is logged and a synthetic success
@@ -222,7 +224,11 @@ export class OPNSenseAPIClient {
         'because that would resend the API key and secret. Set the host to the URL the firewall redirects to ' +
         '(usually https:// instead of http://, or the web GUI port).';
     }
-    return this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    const message = this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    // With two keys, say which one was refused: a refused read is never retried with the other (#234).
+    return response.status === 403 && this.config.keyName
+      ? `${message} (refused for the read key, ${this.config.keyName}: its OPNsense user lacks the privilege for this call, and reads are never retried with the other key)`
+      : message;
   }
 
   private extractErrorMessage(data: any): string | null {

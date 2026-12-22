@@ -41,7 +41,7 @@ describe('alias table tools', () => {
     expect(h.requests.some(c => c.path.includes('alias_util/add'))).toBe(false);
   });
 
-  it.each(['pc.example.net', '192.0.2.0/33', '2001:db8::/129', '192.0.2.1/24/1', ''])('refuses %p as an address', async address => {
+  it.each(['pc.example.net', '192.0.2.0/33', '2001:db8::/129', '192.0.2.1/24/1', '', 'fe80::1%em0'])('refuses %p as an address', async address => {
     expect(await fw().text('alias_table_add', { alias: 'blocked', address })).toMatch(/Not an address|required/);
   });
 

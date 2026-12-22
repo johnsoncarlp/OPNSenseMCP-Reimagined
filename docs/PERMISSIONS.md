@@ -157,7 +157,9 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
   any read-only setup. It protects against the agent, not against someone who
   has the API key.
 - "System: Deny config write" makes OPNsense refuse to save the configuration
-  for this user. `--read-only` adds it.
+  for this user. `--read-only` adds it. Keep it on the group: for pages such as
+  firewall rules and DHCP it is the only thing between the read key and a
+  change, because the same privilege covers viewing and changing.
   - It does not stop actions that save nothing: applying or reloading a
     service, starting and stopping services, ending VPN sessions, dropping
     firewall states, firmware updates, rebooting, and

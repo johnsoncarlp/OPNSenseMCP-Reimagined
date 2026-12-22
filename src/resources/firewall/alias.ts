@@ -45,7 +45,8 @@ export interface Cidr { v: 4 | 6; n: bigint; bits: number }
 export function parseCidr(text: string): Cidr | null {
   const [ip = '', bits, extra] = text.trim().split('/');
   const v = isIP(ip);
-  if (!v || extra !== undefined || (bits !== undefined && !/^\d{1,3}$/.test(bits))) return null;
+  // A zone (fe80::1%em0) passes isIP, but pf tables take none and the URL parser throws on it.
+  if (!v || ip.includes('%') || extra !== undefined || (bits !== undefined && !/^\d{1,3}$/.test(bits))) return null;
   const max = v === 6 ? 128 : 32;
   const len = bits === undefined ? max : Number(bits);
   if (len > max) return null;

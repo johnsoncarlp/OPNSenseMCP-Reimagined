@@ -46,7 +46,15 @@ export function planMove(rules: PlacedRule[], uuid: string, before: string): Seq
       pushed.push({ uuid: r.uuid, sequence: next });
       next += step;
     }
-    if (next - step <= MAX_SEQUENCE) return [...pushed.reverse(), { uuid, sequence: previous + step }];
+    if (next - step <= MAX_SEQUENCE) {
+      // Raised ones highest first, then lowered ones lowest first: no rule passes another on the way,
+      // also when ties make the target and its tied rules go down.
+      const old = new Map(others.map(r => [r.uuid, r.sequence]));
+      const changed = pushed.filter(c => c.sequence !== old.get(c.uuid));
+      const raised = changed.filter(c => c.sequence > old.get(c.uuid)!).sort((a, b) => b.sequence - a.sequence);
+      const lowered = changed.filter(c => c.sequence < old.get(c.uuid)!).sort((a, b) => a.sequence - b.sequence);
+      return [...raised, ...lowered, { uuid, sequence: previous + step }];
+    }
   }
   throw new Error(`There is no room before this rule: sequence numbers end at ${MAX_SEQUENCE}. Lower the sequence of the rules before it first.`);
 }
