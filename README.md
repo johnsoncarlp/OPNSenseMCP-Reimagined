@@ -196,7 +196,7 @@ A patch (1.3.**1**) only fixes bugs, a minor release (1.**4**.0) adds tools, and
 major release (**2**.0.0) can break your setup: see [Versions](ROADMAP.md#versions).
 
 ```bash
-npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz
+npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz
 ```
 
 Add it to Claude Code (read-only to start with; see Safety Modes below):
@@ -206,7 +206,7 @@ claude mcp add opnsense \
   -e OPNSENSE_HOST=https://your-opnsense-host \
   -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
   -e OPNSENSE_CA_PATH=/path/to/opnsense-ca.pem -e OPNSENSE_READ_ONLY=true \
-  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz
+  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz
 ```
 
 `OPNSENSE_CA_PATH` is the certificate the firewall's web GUI certificate is
@@ -317,7 +317,7 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "opnsense": {
       "command": "npx",
-      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz"],
+      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",

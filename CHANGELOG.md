@@ -7,29 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-21
+## [1.4.0] - 2026-12-21
 
-Troubleshooting: read-only tools that show what is wrong right now.
+Safer firewall changes: roles that limit what a server may do, separate keys for reading and changing, and the tools that change things carefully.
 
-**Before you update:** Node.js 20 is no longer supported, and a limited API user needs more privileges for the new tools. [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature; without them everything else keeps working.
+**Before you update:** nothing breaks. Without a role everything works as before, with a warning at startup; from 2.0.0 on, a server without a role will only read. A limited API user needs more privileges for the new tools: [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature, and `scripts/create-api-user.mjs --role` creates a user that matches a role.
 
 ### Added
-- README: how a call is checked, from the server's own gates to the API user's privileges on the firewall.
-- System: `control_service` starts, stops or restarts a service and waits until it is in the new state. The web interface and configd are refused, as is stopping a locked service (#194).
-- Firewall aliases: `alias_table_add`, `alias_table_remove` and `alias_table_flush` block or allow an address right now through an external alias, without changing the configuration (#40).
-- Backups: `diff_backups` shows what changed between two configuration revisions; the last change by default. Secret values are blanked, also keys that span several lines, such as PEM private keys and OpenVPN static keys (#33).
-
 - Roles (#155): `OPNSENSE_ROLE` limits which tools clients may use, per area
   and level (`read`, `operate`, `change`, `admin`). Built in: `viewer`,
   `operator`, `firewall-admin`, `dns-admin`, `admin`; combine them with commas,
-  or define your own in `OPNSENSE_ROLES_FILE`. No action is needed to upgrade:
-  without a role everything works as before, with a warning at startup. From
-  2.0.0 on, a server without a role will only read.
+  or define your own in `OPNSENSE_ROLES_FILE`.
 - `test_connection` also shows the active role and safety mode (#155).
-- Separate keys (#185): with `OPNSENSE_READ_API_KEY` and
-  `OPNSENSE_READ_API_SECRET`, tools that only look use a key of their own.
 - `scripts/create-api-user.mjs --role` creates an OPNsense user that matches a
   role, so the firewall enforces it too (#155).
+- Separate keys (#185): with `OPNSENSE_READ_API_KEY` and
+  `OPNSENSE_READ_API_SECRET`, tools that only look use a key of their own.
+- README: how a call is checked, from the server's own gates to the API user's privileges on the firewall.
 - Rule order: `create_firewall_rule` and `update_firewall_rule` take a
   `sequence` (#150), and `move_firewall_rule` puts a rule right before another
   one (#39). It checks the result before applying it, and works on every
@@ -38,9 +32,31 @@ Troubleshooting: read-only tools that show what is wrong right now.
   `floating`, several interfaces, `quick`, and from OPNsense 26.1 on direction
   `any`. Both, and `create_firewall_preset`, say in which tier the rule is.
 - Categories: `list_firewall_categories`, `create_firewall_category` and
-  `delete_firewall_category`, and `categories` on a rule (#39). A category that a rule still uses is not deleted, also on 25.1, where OPNsense itself allows it. They need the
-  privilege "Firewall: Categories".
+  `delete_firewall_category`, and `categories` on a rule (#39). A category that
+  a rule still uses is not deleted, also on 25.1, where OPNsense itself allows
+  it. They need the privilege "Firewall: Categories".
 - `export_firewall_rules` returns the rules as CSV (OPNsense 26.1 and later) (#39).
+- Firewall aliases: `alias_table_add`, `alias_table_remove` and `alias_table_flush` block or allow an address right now through an external alias, without changing the configuration (#40).
+- System: `control_service` starts, stops or restarts a service and waits until it is in the new state. The web interface and configd are refused, as is stopping a locked service (#194).
+- Backups: `diff_backups` shows what changed between two configuration revisions; the last change by default. Secret values are blanked, also keys that span several lines, such as PEM private keys and OpenVPN static keys (#33).
+
+### Changed
+- `interface` of `create_firewall_rule` is a list. One name as text still works.
+- The server's dependencies are pinned to exact versions, so an install from a release file gets the versions it was tested with. The packages those depend on still take the newest version their ranges allow: npm ignores a lock file in a release file (#82).
+- The README's tested-releases table is replaced by a pointer to the release notes, whose **Tested on** section lists the exact OPNsense versions and patch levels each release was tested on.
+
+### Fixed
+- `create_firewall_alias` creates an external alias, which has no entries: `content` was required for every type.
+- `create_firewall_rule` and `create_firewall_preset` find an interface by its description, and refuse an unknown name with the list of interfaces (#210).
+- `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
+
+## [1.3.0] - 2026-12-21
+
+Troubleshooting: read-only tools that show what is wrong right now.
+
+**Before you update:** Node.js 20 is no longer supported, and a limited API user needs more privileges for the new tools. [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature; without them everything else keeps working.
+
+### Added
 - Log files: `read_log` reads the system, audit, gateway, Kea, Unbound and other logs, with filters on words, severity and age (#48).
 - System: `get_system_status` (load, memory, disks, temperatures, alerts), `get_top_processes`, `get_system_health` (history of CPU, memory, states, traffic and more) (#34) and `list_services` (#41).
 - Interfaces: `get_interface_statistics` for error and drop counters (#192) and `get_interface_traffic` for live bandwidth (#195).
@@ -50,15 +66,7 @@ Troubleshooting: read-only tools that show what is wrong right now.
 - VPN: `list_openvpn_sessions` and `list_ipsec_sessions` (#49).
 - [ROADMAP.md](ROADMAP.md): what the coming releases are for (#207).
 
-### Fixed
-- `create_firewall_alias` creates an external alias, which has no entries: `content` was required for every type.
-- `create_firewall_rule` and `create_firewall_preset` find an interface by its description, and refuse an unknown name with the list of interfaces (#210).
-- `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
-
 ### Changed
-- The README's tested-releases table is replaced by a pointer to the release notes, whose **Tested on** section lists the exact OPNsense versions and patch levels each release was tested on.
-- The server's dependencies are pinned to exact versions, so an install from a release file gets the versions it was tested with. The packages those depend on still take the newest version their ranges allow: npm ignores a lock file in a release file (#82).
-- `interface` of `create_firewall_rule` is a list. One name as text still works.
 - `list_firewall_states` returns one line per state instead of about 38, 50 by default. New exact filters `src`, `dst`, `host`, `port`, `proto` and `direction`, and `count_by` for totals per gateway, rule or host. `verbose: true` returns OPNsense's full rows. The answer is now `{ scanned, matched, returned, truncated, states }`, at most 1000 states (#149).
 - `get_firewall_rule` returns the values that are set instead of every value each field could have. `raw: true` returns the full model (#153).
 - Node.js 20 is no longer supported: it reached end of life in April 2026. Use Node 22 or 24 (#206).
