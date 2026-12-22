@@ -6,6 +6,7 @@
  * the chosen features need, and prints its API key once.
  *
  *   node scripts/create-api-user.mjs --name mcp --features firewall-rules,dns [--read-only]
+ *   node scripts/create-api-user.mjs --name dns-team --role dns-admin
  *   node scripts/create-api-user.mjs --list
  *
  * Run by a person, with an administrator's API key in the environment
@@ -36,7 +37,7 @@ export const READ_ONLY = 'user-config-readonly';
  */
 export const FEATURES = {
   system: { read: ['page-system-status', 'page-diagnostics-system-activity', 'page-diagnostics-health', 'page-status-services'], write: [], note: '"Status: Services" is only needed for `list_services`' },
-  'firewall-rules': { read: ['page-filter-api', 'page-firewall-rules'], write: [], note: '"Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin' },
+  'firewall-rules': { read: ['page-filter-api', 'page-firewall-categories', 'page-firewall-rules'], write: [], note: '"Firewall: Categories" is only needed for the category tools. "Firewall: Rules [legacy]" adds the rule counters only. 26.7 has it only with the `os-firewall-legacy` plugin' },
   'firewall-aliases': { read: ['page-firewall-aliases', 'page-diagnostics-tables'], write: ['page-firewall-alias-edit'] },
   'firewall-log': { read: ['page-diagnostics-logs-firewall-dynamic', 'page-diagnostics-showstates'], write: [] },
   logs: {
@@ -84,6 +85,7 @@ export const PRIVILEGES = {
   [READ_ONLY]: { name: 'System: Deny config write' },
   'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter' },
   'page-firewall-rules': { name: 'Firewall: Rules [legacy]', older: 'before 26.7: Firewall: Rules' },
+  'page-firewall-categories': { name: 'Firewall: Categories' },
   'page-firewall-aliases': { name: 'Firewall: Aliases' },
   'page-firewall-alias-edit': { name: 'Firewall: Alias: Edit' },
   'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses' },
@@ -143,6 +145,34 @@ export const PRIVILEGES = {
   'page-system-certmanager': { name: 'System: Trust: Certificates', older: 'before 26.7: System: Certificate Manager', gives: 'reading certificate private keys' },
   'page-services-acmeclient': { name: 'Services: ACME Client', gives: 'reading ACME account keys and DNS provider credentials' },
 };
+
+/** Lets the holder download the whole configuration, so a role gets it only on request. */
+export const CONFIG_HISTORY = 'page-diagnostics-configurationhistory';
+
+/**
+ * The server's built-in roles (src/roles.ts), by feature: a user for a role
+ * can do on the firewall about what the role can do in the server. `write`:
+ * also the privileges only changes need. `readOnly`: "Deny config write".
+ * @type {Record<string, { features: string[], write?: boolean, readOnly?: boolean, configHistory?: boolean }>}
+ */
+export const ROLES = {
+  viewer: { features: Object.keys(FEATURES), readOnly: true },
+  operator: { features: Object.keys(FEATURES) },
+  'firewall-admin': { features: ['firewall-rules', 'firewall-aliases', 'firewall-log', 'nat'], write: true },
+  'dns-admin': { features: ['dns'], write: true },
+  admin: { features: Object.keys(FEATURES), write: true, configHistory: true },
+};
+
+/** The privilege IDs for one or more roles: the sum, so read-only only when every role is. */
+export function privilegesForRoles(names, { configHistory = false } = {}) {
+  for (const n of names) if (!Object.hasOwn(ROLES, n)) throw new Error(`Unknown role "${n}". Roles: ${Object.keys(ROLES).join(', ')}`);
+  const roles = names.map(n => ROLES[n]);
+  const readOnly = roles.every(r => r.readOnly);
+  const ids = roles.flatMap(r => privilegesFor(r.features, { readOnly: !r.write }).filter(id => id !== READ_ONLY));
+  if (readOnly) ids.push(READ_ONLY);
+  const keep = configHistory || roles.some(r => r.configHistory);
+  return { readOnly, privileges: [...new Set(ids)].filter(id => keep || id !== CONFIG_HISTORY) };
+}
 
 /** The privilege IDs for `features`, without duplicates. */
 export function privilegesFor(features, { readOnly = false } = {}) {
@@ -230,6 +260,10 @@ const USAGE = `Create an OPNsense API user for the MCP server.
   --host <host>       the firewall; default: OPNSENSE_HOST
   --name <name>       name of the new user and group
   --features <list>   comma-separated features, or "all"
+  --role <list>       instead of --features: the server's built-in roles, for a user that
+                      matches OPNSENSE_ROLE: ${Object.keys(ROLES).join(', ')}
+  --config-history    with --role: also "Diagnostics: Configuration History", which the NAT
+                      tools need before 26.1. It allows downloading the whole configuration
   --read-only         leave out write-only privileges and add "Deny config write"
   --dry-run           show the privileges and stop; contacts nothing
   --ca <file>         CA certificate (PEM) to trust; default: OPNSENSE_CA_PATH
@@ -244,6 +278,7 @@ async function main(argv) {
   const { values: opt } = parseArgs({
     args: argv, strict: true, allowPositionals: false,
     options: {
+      role: { type: 'string' }, 'config-history': { type: 'boolean' },
       host: { type: 'string' }, name: { type: 'string' }, features: { type: 'string' }, ca: { type: 'string' },
       'read-only': { type: 'boolean' }, 'dry-run': { type: 'boolean' }, insecure: { type: 'boolean' },
       list: { type: 'boolean' }, help: { type: 'boolean' },
@@ -258,14 +293,21 @@ async function main(argv) {
   }
   const name = opt.name ?? '';
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(name)) throw new Error('--name: 1-32 letters, digits, ".", "_" or "-"');
-  const wanted = (opt.features ?? '').split(',').map(s => s.trim()).filter(Boolean);
-  if (!wanted.length) throw new Error('--features: a comma-separated list, or "all" (see --list)');
-  const features = wanted.includes('all') ? Object.keys(FEATURES) : wanted;
-  const readOnly = opt['read-only'] ?? false;
-  const privileges = privilegesFor(features, { readOnly });
+  const list = value => (value ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  const wanted = list(opt.features);
+  const roles = list(opt.role);
+  if (opt.role !== undefined && (!roles.length || opt.features !== undefined || opt['read-only'])) {
+    throw new Error('--role: a comma-separated list of roles, without --features or --read-only');
+  }
+  if (!roles.length && opt['config-history']) throw new Error('--config-history goes with --role; with --features it comes with nat and backups');
+  if (!roles.length && !wanted.length) throw new Error('--features: a comma-separated list, or "all" (see --list), or --role');
+  const { privileges, readOnly } = roles.length
+    ? privilegesForRoles(roles, { configHistory: opt['config-history'] })
+    : { privileges: privilegesFor(wanted.includes('all') ? Object.keys(FEATURES) : wanted, { readOnly: opt['read-only'] }), readOnly: opt['read-only'] ?? false };
 
   console.error(`Privileges for ${name}${readOnly ? ' (read-only)' : ''}:\n${privileges.map(p => `  ${label(p)}`).join('\n')}`);
   for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
+  if (roles.length && !privileges.includes(CONFIG_HISTORY)) console.error(`Left out: ${label(CONFIG_HISTORY)}. Without it the NAT tools cannot read everything before 26.1. Add it with --config-history.`);
   if (opt['dry-run']) return;
 
   const host = opt.host ?? process.env.OPNSENSE_HOST;
@@ -278,8 +320,8 @@ async function main(argv) {
   const made = await createApiUser(api, { name, privileges });
   for (const p of made.missing) console.error(`Not offered by this firewall, left out: ${label(p)}`);
   console.error(`\nCreated user and group "${name}". The secret is shown only now:`);
-  console.log(`OPNSENSE_API_KEY=${made.key}\nOPNSENSE_API_SECRET=${made.secret}`);
-  if (readOnly) console.error('\nAlso set OPNSENSE_READ_ONLY=true for the server: "Deny config write" does not stop every action.');
+  console.log(`OPNSENSE_API_KEY=${made.key}\nOPNSENSE_API_SECRET=${made.secret}${roles.length ? `\nOPNSENSE_ROLE=${roles.join(',')}` : ''}`);
+  if (readOnly && !roles.length) console.error('\nAlso set OPNSENSE_READ_ONLY=true for the server: "Deny config write" does not stop every action.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {

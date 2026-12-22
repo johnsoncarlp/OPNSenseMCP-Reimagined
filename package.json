@@ -1,6 +1,6 @@
 {
   "name": "opnsense-mcp-reimagined",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Model Context Protocol server for OPNSense firewall management with inter-VLAN routing diagnostics, ARP table, DNS filtering and HAProxy support via Claude Desktop",
   "main": "dist/index.js",
   "type": "module",
@@ -43,12 +43,12 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "axios": "^1.22.0",
-    "jsonpath-plus": "^11.3.0",
-    "ssh2": "^1.15.0",
-    "xml2js": "^0.6.2",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "axios": "1.22.0",
+    "jsonpath-plus": "11.3.0",
+    "ssh2": "1.17.0",
+    "xml2js": "0.6.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

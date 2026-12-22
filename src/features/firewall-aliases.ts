@@ -63,29 +63,29 @@ export default defineFeature({
     },
     {
       name: 'create_firewall_alias',
-      description: 'Create a firewall alias and apply it',
+      description: 'Create a firewall alias and apply it. An external alias starts empty: fill it with alias_table_add.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Alias name (letters, digits, underscore)' },
           type: { type: 'string', description: 'host, network, port, url, urltable, geoip, networkgroup, mac, asn, dynipv6host, ...' },
-          content: { type: 'array', items: { type: 'string' }, description: 'Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type' },
+          content: { type: 'array', items: { type: 'string' }, description: 'Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type. Leave out for an external alias' },
           description: { type: 'string', description: 'Alias description' },
           enabled: { type: 'boolean', description: 'Enable alias', default: true }
         },
-        required: ['name', 'type', 'content']
+        required: ['name', 'type']
       },
       writes: 'firewall',
       requires: { minVersion: '19.7' },
       handler: async ({ res, args }) => {
-        if (!args || !args.name || !args.type || !Array.isArray(args.content)) {
-          throw new McpError(ErrorCode.InvalidRequest, 'name, type and content (array) are required');
+        if (!args || !args.name || !args.type) {
+          throw new McpError(ErrorCode.InvalidRequest, 'name and type are required');
         }
         try {
           const result = await res.aliases.create({
             name: args.name as string,
             type: args.type as string,
-            content: args.content as string[],
+            content: (args.content as string[] | undefined) ?? [],
             description: args.description as string | undefined,
             enabled: args.enabled as boolean | undefined
           });
@@ -172,6 +172,53 @@ export default defineFeature({
           throw new McpError(ErrorCode.InvalidRequest, error.message);
         }
       },
+    },
+    {
+      name: 'alias_table_add',
+      description: 'Block or allow an address right now: add it to the live table of an external alias, which rules refer to. Not saved: it lasts until the alias is loaded again (reboot, filter reload or a change to the alias). Host and network aliases are refused; use update_firewall_alias for those.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          alias: { type: 'string', description: 'Name of an alias of type external' },
+          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24' },
+        },
+        required: ['alias', 'address'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '19.7' },  // firewall/alias_util
+      json: async ({ res, args }) => res.aliases.changeTable(required(args, 'alias'), 'add', required(args, 'address')),
+    },
+    {
+      name: 'alias_table_remove',
+      description: 'Take an address out of the live table of an external alias, for example to end a block made with alias_table_add. Not saved.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          alias: { type: 'string', description: 'Name of an alias of type external' },
+          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24' },
+        },
+        required: ['alias', 'address'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '19.7' },  // firewall/alias_util
+      json: async ({ res, args }) => res.aliases.changeTable(required(args, 'alias'), 'delete', required(args, 'address')),
+    },
+    {
+      name: 'alias_table_flush',
+      description: 'Empty the live table of an external alias: every address added with alias_table_add is gone. Not saved.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          alias: { type: 'string', description: 'Name of an alias of type external' },
+        },
+        required: ['alias'],
+      },
+      writes: 'firewall',
+      level: 'operate',
+      requires: { minVersion: '19.7' },  // firewall/alias_util
+      json: async ({ res, args }) => res.aliases.changeTable(required(args, 'alias'), 'flush'),
     },
     {
       name: 'get_alias_contents',

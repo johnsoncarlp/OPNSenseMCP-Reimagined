@@ -16,19 +16,13 @@ Dropping a Node.js version that has reached its end of life is announced in the 
 
 ## Coming releases
 
-### 1.4.0: Safer firewall changes
-
-First roles, which set per area what a server may do ([#155](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/155)), and separate API keys for reading and changing ([#185](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/185)). Then the tools that change things: moving and ordering rules, floating rules, temporary blocks, service control, and a diff between two configurations. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/4)
-
-A separate version from 1.3.0: stay on 1.3.0 if you only want the troubleshooting tools.
-
 ### 1.5.0: Updates and health
 
 Is it safe to update, and did it go well? Plugins and the security audit, services still running an old version, a health summary to compare before and after, and certificates about to expire. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/6)
 
 ### 2.0.0: Roles required, and DNS management
 
-**Breaking:** a server without a role becomes read-only ([#159](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/159)). 1.4.0 and 1.5.0 announce it at startup. Also adds DNS overrides, forwards and access lists. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/9)
+**Breaking:** a server without a role becomes read-only ([#159](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/159)). From 1.4.0 on, a server without a role announces it at startup. Also adds DNS overrides, forwards and access lists. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/9)
 
 ## Later
 
@@ -46,6 +40,7 @@ Missing something, or want one of these sooner? [Open an issue](https://github.c
 
 ## Released
 
+- **1.4**: safer firewall changes: roles that limit what a server may do, separate API keys for reading and changing, rule order and floating rules, categories, temporary blocks through an external alias, service control, and a diff between two configurations
 - **1.3**: troubleshooting: read-only tools that show what is wrong right now, such as log files, interface errors and live traffic, system health, services, DNS queries, discovered hosts, VPN sessions and a port test. Drops Node.js 20
 - **1.2**: tools rebuilt as separate feature modules, a script that creates an API user with only the privileges it needs, and arguments checked before a tool runs
 - **1.1**: fixes from the first code review

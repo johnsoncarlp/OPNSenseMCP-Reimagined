@@ -135,7 +135,8 @@ Every tool on every supported release:
 |---|---|---|---|---|
 | **Server** | ✅ | ✅ | ✅ | ✅ |
 | **System health and services** | ✅ | ✅ | ✅ | ✅ |
-| **Firewall rules** | ✅ | ✅ | ✅ | ✅ |
+| **Firewall rules**, other tools | ✅ | ✅ | ✅ | ✅ |
+| Firewall rules: `export_firewall_rules` | — | — | ✅ | ✅ |
 | **Firewall aliases** | ✅ | ✅ | ✅ | ✅ |
 | **Firewall log and states** | ✅ | ✅ | ✅ | ✅ |
 | **Log files** | ✅ | ✅ | ✅ | ✅ |
@@ -195,7 +196,7 @@ A patch (1.3.**1**) only fixes bugs, a minor release (1.**4**.0) adds tools, and
 major release (**2**.0.0) can break your setup: see [Versions](ROADMAP.md#versions).
 
 ```bash
-npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz
+npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz
 ```
 
 Add it to Claude Code (read-only to start with; see Safety Modes below):
@@ -205,7 +206,7 @@ claude mcp add opnsense \
   -e OPNSENSE_HOST=https://your-opnsense-host \
   -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
   -e OPNSENSE_CA_PATH=/path/to/opnsense-ca.pem -e OPNSENSE_READ_ONLY=true \
-  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz
+  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz
 ```
 
 `OPNSENSE_CA_PATH` is the certificate the firewall's web GUI certificate is
@@ -262,6 +263,51 @@ See [CONFIGURATION.md](CONFIGURATION.md#safety-modes) for the config
 reference, or [docs/features/safety-modes.md](docs/features/safety-modes.md)
 for how it works under the hood.
 
+### How a call is checked
+
+Every tool call passes these gates in this order. The first one that says no
+stops the call, and nothing is sent to the firewall.
+
+```mermaid
+flowchart TD
+  call([Tool call]) --> ro{"OPNSENSE_READ_ONLY<br/>and the tool changes something?"}
+  ro -- yes --> stop1[Refused]
+  ro -- no --> ver{"This OPNsense release,<br/>plugin and SSH support it?"}
+  ver -- no --> stop2[Refused: says what is missing]
+  ver -- yes --> role{"OPNSENSE_ROLE permits<br/>its area and level?"}
+  role -- no --> stop3[Refused: names the permission]
+  role -- yes --> args{Arguments match<br/>the tool's schema?}
+  args -- no --> stop4[Refused: names the argument]
+  args -- yes --> key["Key: a read-only tool uses<br/>OPNSENSE_READ_API_KEY, if set"]
+  key --> req{"Each request: does the role<br/>permit this API call?"}
+  req -- no --> stop5[Refused]
+  req -- yes --> mode{"The request changes something?"}
+  mode -- "yes, OPNSENSE_READ_ONLY" --> stop8[Refused]
+  mode -- "yes, OPNSENSE_DRY_RUN" --> sim[Simulated: what would be sent]
+  mode -- "no, or neither is set" --> fw
+  subgraph opnsense [On the firewall]
+    fw{"The API user's privileges<br/>cover this page?"} -- no --> stop6[403 from OPNsense]
+    fw -- yes --> deny{"A change, and the user has<br/>Deny config write?"}
+    deny -- yes --> stop7[Refused by OPNsense]
+    deny -- no --> done([Done])
+  end
+```
+
+The checks in this server limit what a client of it can do. They don't limit
+what someone holding the API key can do: they can call the firewall directly.
+So for the same limits to hold on the firewall too, give the server an
+OPNsense user with only the privileges its role needs. Both are then enforced,
+here and on the firewall:
+
+```bash
+node scripts/create-api-user.mjs --name dns-team --role dns-admin
+```
+
+The script prints the API key and the matching `OPNSENSE_ROLE`. A second,
+read-only key (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call
+that only looks. See [docs/ROLES.md](docs/ROLES.md) for the roles and
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the privileges.
+
 ## Usage with Claude Desktop
 
 Add to your Claude Desktop configuration (`claude_desktop_config.json`):
@@ -271,7 +317,7 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "opnsense": {
       "command": "npx",
-      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.3.0/opnsense-mcp-reimagined-1.3.0.tgz"],
+      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",
@@ -388,18 +434,14 @@ Testing against a real firewall is up to you: run your build with
 
 ### Tested releases
 
-Besides the unit tests, each release below was tested end to end through the
-MCP protocol, with the built server:
+Before every release, the lab suites below run against the built package on a
+test VM for each supported OPNsense release (25.1, 25.7 and 26.7), each updated
+to its latest patch first. A release is not made until they all pass. The
+**Tested on** section of each
+[release's notes](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases)
+lists the exact OPNsense versions and patch levels, the results per suite, and
+what was not tested.
 
-| Release | Where | Reads | Dry-run writes | Packet capture | Real writes |
-|---|---|---|---|---|---|
-| 26.7.11 | throwaway VM | 54 tools, all pass | 13/13 | pass | 27 checks pass |
-| 26.7.10 | a production firewall | 57 tools, all pass | 19/19 | pass | 21 checks pass (0.11 build; 1.0.0: reads and dry-run only) |
-| 25.7 | throwaway VM, SSH on | 51 tools, all pass | 13/13 | pass | 24 checks pass |
-| 25.1 | throwaway VM, SSH on | 51 tools, all pass | 13/13 | pass | 24 checks pass |
-
-The 26.7 VM was built from the 26.7 nano image and updated to 26.7.11: 26.7.0
-sends a malformed chunked response for `core/firmware/info`, which Node rejects.
 26.1 has no nano image to build a VM from. Its code paths are the ones tested
 on 25.x (NAT mode until 26.1.11) and 26.7 (everything else).
 
@@ -458,6 +500,12 @@ commands in [CONTRIBUTING.md](CONTRIBUTING.md) (`npm test`,
 forms. Install with Bun, though: `npm install` ignores `bun.lock` and resolves
 the ranges in `package.json` afresh. The published package is plain Node
 (`node dist/index.js`), so Bun is only needed to work *on* the project.
+
+The server's own dependencies are pinned to exact versions, the ones the lab
+suites ran with. npm cannot lock the packages those pull in when it installs
+from a release file: it ignores a lock file there. So those take the newest
+version their ranges allow. For a fully locked install, build from source with
+`bun install --frozen-lockfile`.
 
 ```bash
 git clone https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined.git

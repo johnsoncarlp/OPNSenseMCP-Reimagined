@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Firewall aliases (Firewall: Aliases) via the MVC alias API.
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { isIP } from 'node:net';
+import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
 
 export interface FirewallAlias {
   uuid: string;
@@ -135,6 +136,42 @@ export class FirewallAliasResource {
     if (res?.status !== 'ok') throw new Error(`Lookup failed: ${JSON.stringify(res)}`);
     // Internal tables (__opt3_network) are interface networks; keep them but make them readable.
     return (res.matches ?? []).map((m: string) => m.replace(/^__(.+)_network$/, '$1 network'));
+  }
+
+  /**
+   * Add an address to, or remove one from, the live table of an external
+   * alias, or empty it (#40). Only pf changes: nothing is saved, and the
+   * table keeps the change until the alias is loaded again. For host and
+   * network aliases OPNsense would save the change in the configuration, so
+   * those are refused here: that is update_firewall_alias's job.
+   */
+  async changeTable(name: string, action: 'add' | 'delete' | 'flush', address?: string): Promise<{ alias: string; action: string; address?: string; entries: number; dryRun?: boolean; present?: boolean }> {
+    if (!/^[A-Za-z0-9_]+$/.test(name)) throw new Error(`Not an alias name: ${name}`);
+    const alias = await this.get(name);
+    if (!alias) throw new Error(`There is no alias "${name}"`);
+    if (alias.type !== 'external') {
+      throw new Error(`"${name}" is a ${alias.type} alias. Only external aliases are changed in the live table alone; ` +
+        `for this one OPNsense would also save the change, so use update_firewall_alias.`);
+    }
+    if (action !== 'flush') {
+      const [ip, bits, extra] = String(address ?? '').trim().split('/');
+      const v = isIP(ip ?? '');
+      const max = v === 6 ? 128 : 32;
+      if (!v || extra !== undefined || (bits !== undefined && !(/^\d+$/.test(bits) && Number(bits) <= max))) {
+        throw new Error(`Not an address or network: ${address}`);
+      }
+      address = String(address).trim();
+    }
+    const res: any = await this.client.post(`/firewall/alias_util/${action}/${name}`, action === 'flush' ? {} : { address });
+    if (isDryRunResponse(res)) return { alias: name, action, address, entries: 0, dryRun: true };
+    if (res?.status !== 'done') throw new Error(`OPNsense did not ${action === 'flush' ? 'empty the table' : action + ' the address'}: ${JSON.stringify(res)}`);
+    const { entries, total } = await this.liveContents(name, 100000);
+    const strip = (a: string) => a.replace(/\/(32|128)$/, '');
+    const present = address === undefined ? undefined : entries.some(e => strip(e) === strip(address!));
+    if (action === 'add' && !present) throw new Error(`OPNsense answered "done", but ${address} is not in ${name}`);
+    if (action === 'delete' && present) throw new Error(`OPNsense answered "done", but ${address} is still in ${name}`);
+    if (action === 'flush' && total) throw new Error(`OPNsense answered "done", but ${name} still holds ${total} entries`);
+    return { alias: name, action, ...(address ? { address } : {}), entries: total };
   }
 
   private async resolveUuid(nameOrUuid: string): Promise<string | null> {

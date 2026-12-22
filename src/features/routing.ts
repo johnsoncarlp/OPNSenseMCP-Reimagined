@@ -293,6 +293,7 @@ export default defineFeature({
         ]
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { minVersion: '20.1' },
       json: async ({ res, args }) => res.gateways.deleteRoute(
         required(args, 'destination'), required(args, 'gateway'), args.family as 'ipv4' | 'ipv6' | undefined,

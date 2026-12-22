@@ -138,6 +138,49 @@
           ]
         }
       }
+    },
+    {
+      "name": "control_service",
+      "description": "Start, stop or restart a service, for example one an update left running on its old version. Waits until list_services shows the new state. The web interface and configd are refused: they carry the API. Stopping a locked service is refused too.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "The id from list_services, such as unbound or openvpn/1"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stop",
+              "restart"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "action"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "23.1.5"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: control_service was not run: service is required; action is required. It takes: service, action."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'control_service' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: control_service was not run: service is required; action is required. It takes: service, action."
+        }
+      }
     }
   ],
   "resources": []

@@ -82,6 +82,7 @@ export default defineFeature({
         }
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { minVersion: '21.7' },
       handler: async ({ res, args, ctx }) => {
         try {

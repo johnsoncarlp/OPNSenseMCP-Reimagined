@@ -73,7 +73,7 @@
     },
     {
       "name": "create_firewall_rule",
-      "description": "Create a new firewall rule",
+      "description": "Create a new firewall rule. The answer says in which tier it is evaluated: floating, interface group or interface.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -87,16 +87,33 @@
             ]
           },
           "interface": {
-            "type": "string",
-            "description": "Interface name"
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Interface, by identifier (opt1) or description. Several interfaces make a floating rule"
+          },
+          "floating": {
+            "type": "boolean",
+            "description": "true without interface: a floating rule on every interface. Floating rules are evaluated before those on an interface group or on one interface."
           },
           "direction": {
             "type": "string",
-            "description": "Traffic direction",
+            "description": "Traffic direction, seen from the firewall. any needs OPNsense 26.1",
             "enum": [
               "in",
-              "out"
+              "out",
+              "any"
             ]
+          },
+          "quick": {
+            "type": "boolean",
+            "description": "true: the first rule that matches decides. false: a later rule that matches overrides it",
+            "default": true
+          },
+          "sequence": {
+            "type": "number",
+            "description": "Place within the tier, 1-999999, lowest first; see list_firewall_rule_order. Left out: at the end"
           },
           "ipprotocol": {
             "type": "string",
@@ -142,6 +159,13 @@
             "type": "string",
             "description": "Rule description"
           },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of existing categories; see list_firewall_categories"
+          },
           "enabled": {
             "type": "boolean",
             "description": "Enable rule",
@@ -150,7 +174,6 @@
         },
         "required": [
           "action",
-          "interface",
           "direction",
           "protocol",
           "source",
@@ -167,13 +190,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: create_firewall_rule was not run: action is required; interface is required; direction is required; protocol is required; source is required; destination is required. It takes: action, interface, direction, ipprotocol, protocol, source, sourcePort, sourceNot, destination, destinationNot, destinationPort, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_rule was not run: action is required; direction is required; protocol is required; source is required; destination is required. It takes: action, interface, floating, direction, quick, sequence, ipprotocol, protocol, source, sourcePort, sourceNot, destination, destinationNot, destinationPort, description, categories, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: create_firewall_rule was not run: action is required; interface is required; direction is required; protocol is required; source is required; destination is required. It takes: action, interface, direction, ipprotocol, protocol, source, sourcePort, sourceNot, destination, destinationNot, destinationPort, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_rule was not run: action is required; direction is required; protocol is required; source is required; destination is required. It takes: action, interface, floating, direction, quick, sequence, ipprotocol, protocol, source, sourcePort, sourceNot, destination, destinationNot, destinationPort, description, categories, enabled."
         }
       }
     },
@@ -194,7 +217,7 @@
           },
           "interface": {
             "type": "string",
-            "description": "Interface name"
+            "description": "Interface, by identifier (opt1) or description"
           },
           "source": {
             "type": "string",
@@ -236,7 +259,7 @@
     },
     {
       "name": "update_firewall_rule",
-      "description": "Update a firewall rule",
+      "description": "Update a firewall rule: only what is given changes. To place it before another rule, move_firewall_rule is easier than sequence.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -251,6 +274,41 @@
           "description": {
             "type": "string",
             "description": "New description"
+          },
+          "interface": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Interface, by identifier (opt1) or description. Several interfaces make a floating rule"
+          },
+          "floating": {
+            "type": "boolean",
+            "description": "true without interface: the rule applies to every interface from now on. Floating rules are evaluated before those on an interface group or on one interface."
+          },
+          "direction": {
+            "type": "string",
+            "description": "Traffic direction, seen from the firewall. any needs OPNsense 26.1",
+            "enum": [
+              "in",
+              "out",
+              "any"
+            ]
+          },
+          "quick": {
+            "type": "boolean",
+            "description": "true: the first rule that matches decides. false: a later rule that matches overrides it"
+          },
+          "sequence": {
+            "type": "number",
+            "description": "Place within the tier, 1-999999, lowest first; see list_firewall_rule_order"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of existing categories, replacing the present ones; [] removes them all"
           },
           "source": {
             "type": "string",
@@ -304,13 +362,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: update_firewall_rule was not run: uuid is required. It takes: uuid, enabled, description, source, destination, ipprotocol, sourceNot, destinationNot, sourcePort, destinationPort, log."
+          "error": "MCP error -32602: MCP error -32602: update_firewall_rule was not run: uuid is required. It takes: uuid, enabled, description, interface, floating, direction, quick, sequence, categories, source, destination, ipprotocol, sourceNot, destinationNot, sourcePort, destinationPort, log."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: update_firewall_rule was not run: uuid is required. It takes: uuid, enabled, description, source, destination, ipprotocol, sourceNot, destinationNot, sourcePort, destinationPort, log."
+          "error": "MCP error -32602: MCP error -32602: update_firewall_rule was not run: uuid is required. It takes: uuid, enabled, description, interface, floating, direction, quick, sequence, categories, source, destination, ipprotocol, sourceNot, destinationNot, sourcePort, destinationPort, log."
         }
       }
     },
@@ -497,6 +555,166 @@
               "text": "{\n  \"rules\": [],\n  \"note\": \"Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload or reboot does not prove a rule is unused.\"\n}"
             }
           ]
+        }
+      }
+    },
+    {
+      "name": "move_firewall_rule",
+      "description": "Put a firewall rule right before another one, so that it is evaluated first. Both must be in the same tier (see list_firewall_rule_order). Other rules are renumbered only when there is no room.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the rule to move"
+          },
+          "before": {
+            "type": "string",
+            "description": "UUID of the rule it must come before"
+          }
+        },
+        "required": [
+          "uuid",
+          "before"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "24.1",
+        "plugin": "os-firewall"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: move_firewall_rule was not run: uuid is required; before is required. It takes: uuid, before."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'move_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: move_firewall_rule was not run: uuid is required; before is required. It takes: uuid, before."
+        }
+      }
+    },
+    {
+      "name": "export_firewall_rules",
+      "description": "All stored firewall rules as CSV (separated by ;), as OPNsense exports them: every field, categories by name. The file can be imported on another OPNsense. Automatic rules and those of the old rules page are not in it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "26.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: OPNsense did not return a CSV file"
+        }
+      }
+    },
+    {
+      "name": "list_firewall_categories",
+      "description": "Categories that rules, aliases and NAT rules can be labelled with. An automatic category disappears once nothing uses it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "21.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "error": "MCP error -32603: MCP error -32603: list_firewall_categories failed: OPNsense did not return a list of categories"
+        }
+      }
+    },
+    {
+      "name": "create_firewall_category",
+      "description": "Create a firewall category. Put it on a rule with the categories argument of create_firewall_rule or update_firewall_rule.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name, without commas"
+          },
+          "color": {
+            "type": "string",
+            "description": "Six hex digits, such as 2e7d32"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "21.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: create_firewall_category was not run: name is required. It takes: name, color."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: create_firewall_category was not run: name is required. It takes: name, color."
+        }
+      }
+    },
+    {
+      "name": "delete_firewall_category",
+      "description": "Delete a firewall category. OPNsense refuses while anything uses it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Exact name or UUID"
+          }
+        },
+        "required": [
+          "category"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "21.1"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: delete_firewall_category was not run: category is required. It takes: category."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: delete_firewall_category was not run: category is required. It takes: category."
         }
       }
     }

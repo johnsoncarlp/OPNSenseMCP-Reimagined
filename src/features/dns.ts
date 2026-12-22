@@ -414,6 +414,7 @@ export default defineFeature({
         required: ['uuid']
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { minVersion: '22.1.5' },  // unbound/settings/*HostOverride
       handler: async ({ res, args }) => {
         if (!args || !args.uuid) {

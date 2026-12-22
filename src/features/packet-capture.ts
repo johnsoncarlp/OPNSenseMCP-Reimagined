@@ -57,6 +57,7 @@ export default defineFeature({
         required: ['interfaces']
       },
       writes: 'local',
+      level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: ({ res, args }) => res.captures.capture({
         ...captureOptions(args),
@@ -86,6 +87,7 @@ export default defineFeature({
         required: ['interfaces']
       },
       writes: 'local',
+      level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => ({
         jobId: await res.captures.start(captureOptions(args)),
@@ -121,6 +123,7 @@ export default defineFeature({
       description: 'Stop a running packet capture; the captured packets stay available',
       inputSchema: { type: 'object', properties: { jobId: { type: 'string', description: 'Job id' } }, required: ['jobId'] },
       writes: 'local',
+      level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => {
         await res.captures.stop(jobId(args));
@@ -139,6 +142,7 @@ export default defineFeature({
         required: ['jobId']
       },
       writes: 'local',
+      level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => {
         return { savedTo: await res.captures.download(jobId(args), args.fileName as string | undefined) };
@@ -149,6 +153,7 @@ export default defineFeature({
       description: 'Stop a packet capture if running and delete it from the firewall',
       inputSchema: { type: 'object', properties: { jobId: { type: 'string', description: 'Job id' } }, required: ['jobId'] },
       writes: 'local',
+      level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => {
         await res.captures.remove(jobId(args));

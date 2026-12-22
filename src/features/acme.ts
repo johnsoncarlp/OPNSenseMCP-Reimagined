@@ -83,6 +83,7 @@ export default defineFeature({
         required: ['uuid']
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { plugin: 'os-acme-client' },
       handler: async ({ res, args }) => {
         if (!args?.uuid) {
@@ -109,6 +110,7 @@ export default defineFeature({
         required: ['uuid']
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { plugin: 'os-acme-client' },
       handler: async ({ res, args }) => {
         if (!args?.uuid) {

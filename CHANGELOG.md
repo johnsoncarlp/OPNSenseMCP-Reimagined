@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
+Safer firewall changes: roles that limit what a server may do, separate keys for reading and changing, and the tools that change things carefully.
+
+**Before you update:** nothing breaks. Without a role everything works as before, with a warning at startup; from 2.0.0 on, a server without a role will only read. A limited API user needs more privileges for the new tools: [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature, and `scripts/create-api-user.mjs --role` creates a user that matches a role.
+
+### Added
+- Roles (#155): `OPNSENSE_ROLE` limits which tools clients may use, per area
+  and level (`read`, `operate`, `change`, `admin`). Built in: `viewer`,
+  `operator`, `firewall-admin`, `dns-admin`, `admin`; combine them with commas,
+  or define your own in `OPNSENSE_ROLES_FILE`.
+- `test_connection` also shows the active role and safety mode (#155).
+- `scripts/create-api-user.mjs --role` creates an OPNsense user that matches a
+  role, so the firewall enforces it too (#155).
+- Separate keys (#185): with `OPNSENSE_READ_API_KEY` and
+  `OPNSENSE_READ_API_SECRET`, tools that only look use a key of their own.
+- README: how a call is checked, from the server's own gates to the API user's privileges on the firewall.
+- Rule order: `create_firewall_rule` and `update_firewall_rule` take a
+  `sequence` (#150), and `move_firewall_rule` puts a rule right before another
+  one (#39). It checks the result before applying it, and works on every
+  supported release.
+- Floating rules (#151): `create_firewall_rule` and `update_firewall_rule` take
+  `floating`, several interfaces, `quick`, and from OPNsense 26.1 on direction
+  `any`. Both, and `create_firewall_preset`, say in which tier the rule is.
+- Categories: `list_firewall_categories`, `create_firewall_category` and
+  `delete_firewall_category`, and `categories` on a rule (#39). A category that
+  a rule still uses is not deleted, also on 25.1, where OPNsense itself allows
+  it. They need the privilege "Firewall: Categories".
+- `export_firewall_rules` returns the rules as CSV (OPNsense 26.1 and later) (#39).
+- Firewall aliases: `alias_table_add`, `alias_table_remove` and `alias_table_flush` block or allow an address right now through an external alias, without changing the configuration (#40).
+- System: `control_service` starts, stops or restarts a service and waits until it is in the new state. The web interface and configd are refused, as is stopping a locked service (#194).
+- Backups: `diff_backups` shows what changed between two configuration revisions; the last change by default. Secret values are blanked, also keys that span several lines, such as PEM private keys and OpenVPN static keys (#33).
+
+### Changed
+- `interface` of `create_firewall_rule` is a list. One name as text still works.
+- The server's dependencies are pinned to exact versions, so an install from a release file gets the versions it was tested with. The packages those depend on still take the newest version their ranges allow: npm ignores a lock file in a release file (#82).
+- The README's tested-releases table is replaced by a pointer to the release notes, whose **Tested on** section lists the exact OPNsense versions and patch levels each release was tested on.
+
+### Fixed
+- `create_firewall_alias` creates an external alias, which has no entries: `content` was required for every type.
+- `create_firewall_rule` and `create_firewall_preset` find an interface by its description, and refuse an unknown name with the list of interfaces (#210).
+- `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
+- On OPNsense 25.1, a limited API user from `create-api-user.mjs` now sees only the tools its release has. The server could not read the version with that user's privileges, so it offered tools from newer releases, which then failed with "Endpoint not found".
+
 ## [1.3.0] - 2026-12-21
 
 Troubleshooting: read-only tools that show what is wrong right now.

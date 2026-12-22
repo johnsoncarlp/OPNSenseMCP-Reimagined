@@ -4,10 +4,30 @@
 
 // Firewall Rule Resource Implementation
 import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
-import { InterfaceMapper } from '../../utils/interface-mapper.js';
+import { customInterfaceNames, mapProtocol } from '../../utils/interface-mapper.js';
 import { logger } from '../../utils/logger.js';
+import { isRightBefore, planMove, type PlacedRule } from './rule-move.js';
+import { tierOf, type RuleTier } from './rule-order.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The choices of a list field as getRule returns them: identifier -> { value: description }. */
+type Options = Record<string, { value?: unknown; selected?: unknown }>;
+
+/** The identifier of the choice that `name` means, by identifier or description. */
+function choose(kind: string, name: string, options: Options): string {
+  if (Object.hasOwn(options, name)) return name;
+  const same = (a: unknown) => String(a ?? '').trim().toLowerCase() === name.toLowerCase();
+  const hits = Object.keys(options).filter(k => same(k) || same(options[k]?.value));
+  if (hits.length === 1) return hits[0];
+  const known = Object.entries(options).map(([k, o]) => UUID_RE.test(k) ? String(o?.value) : `${k} (${o?.value})`).join(', ') || 'none';
+  throw new Error(`${hits.length ? `More than one ${kind} is called` : `There is no ${kind}`} ${JSON.stringify(name)}. Known: ${known}`);
+}
+
+const split = (list: string): string[] => list.split(',').map(x => x.trim()).filter(Boolean);
+
+/** Where a rule is evaluated. */
+export interface RulePlace { tier: RuleTier; sequence: string; interfaces: string[] }
 
 /** Refuse anything but a UUID before it is put into an API path. */
 function requireUuid(uuid: string): void {
@@ -22,8 +42,8 @@ export interface FirewallRule {
   sequence?: string;            // Rule order/priority
   action: string;               // 'pass', 'block', 'reject'
   quick?: string;               // '0' or '1' - stop processing after match
-  interface: string;            // Interface name or alias
-  direction: string;            // 'in' or 'out'
+  interface: string;            // Interface names, comma-separated; '' for a floating rule on every interface
+  direction: string;            // 'in' or 'out'; 'any' from 26.1 on
   ipprotocol: string;           // 'inet' (IPv4), 'inet6' (IPv6), or 'inet46' (both)
   protocol: string;             // 'any', 'tcp', 'udp', 'icmp', etc.
   source_net: string;           // Source address/network or alias
@@ -35,19 +55,17 @@ export interface FirewallRule {
   gateway?: string;             // Optional gateway for policy routing
   log?: string;                 // '0' or '1' - log packets matching this rule
   description?: string;         // Rule description
-  category?: string;            // Rule category for organization
+  category?: string;            // Names of its categories, as list() shows them
+  categories?: string;          // Categories to set: names or UUIDs, comma-separated
 }
 
 export class FirewallRuleResource {
   private client: OPNSenseAPIClient;
-  private interfaceMapper: InterfaceMapper;
-  private interfacesLoaded: boolean = false;
   private rulesCache: Map<string, FirewallRule> = new Map();
   private debugMode: boolean = process.env.MCP_DEBUG === 'true' || process.env.DEBUG_FIREWALL === 'true';
 
   constructor(client: OPNSenseAPIClient) {
     this.client = client;
-    this.interfaceMapper = new InterfaceMapper();
   }
 
   /**
@@ -178,7 +196,7 @@ export class FirewallRuleResource {
             sequence: rule.sequence,
             action: this.extractSelectedValue(rule.action) || 'block',
             quick: rule.quick || '1',
-            interface: this.extractSelectedValue(rule.interface) || '',
+            interface: this.selectedKeys(rule.interface).join(','),
             direction: this.extractSelectedValue(rule.direction) || 'in',
             ipprotocol: this.extractSelectedValue(rule.ipprotocol) || 'inet',
             protocol: this.extractSelectedValue(rule.protocol) || 'any',
@@ -191,7 +209,7 @@ export class FirewallRuleResource {
             gateway: this.extractSelectedValue(rule.gateway) || '',
             log: rule.log || '0',
             description: rule.description || '',
-            category: this.extractSelectedValue(rule.categories) || ''
+            category: this.selectedKeys(rule.categories).map(k => rule.categories[k]?.value ?? k).join(',')
           };
         });
         
@@ -303,6 +321,13 @@ export class FirewallRuleResource {
     return '';
   }
 
+  /** Every selected identifier of a list field that can have several. */
+  private selectedKeys(options: any): string[] {
+    if (typeof options === 'string') return split(options);
+    if (!options || typeof options !== 'object' || Array.isArray(options)) return [];
+    return Object.keys(options).filter(k => k && Number(options[k]?.selected) === 1);
+  }
+
   /**
    * Find rules by description
    */
@@ -314,21 +339,31 @@ export class FirewallRuleResource {
   }
 
   /**
-   * Load interface mappings from API
+   * Turn the names of interfaces and categories into what OPNsense stores,
+   * refusing unknown ones. If the choices cannot be read, the names go out as
+   * they are and OPNsense checks them.
    */
-  private async ensureInterfacesLoaded(): Promise<void> {
-    if (this.interfacesLoaded) return;
-    
+  private async resolveNames<T extends Partial<FirewallRule>>(rule: T): Promise<T> {
+    if (!rule.interface && !rule.categories) return rule;
+    let form: any;
     try {
-      // Get available options including interfaces
-      const options = await this.client.get('/firewall/filter/getRule');
-      if (options?.rule?.interface?.values) {
-        this.interfaceMapper = new InterfaceMapper(options.rule.interface.values);
-        this.interfacesLoaded = true;
-      }
+      form = (await this.client.get('/firewall/filter/getRule'))?.rule;
     } catch (error) {
-      logger.warn('Failed to load interface mappings, using defaults');
+      logger.warn('Could not read the interfaces and categories a rule can have:', error);
     }
+    const out = { ...rule };
+    if (rule.interface) {
+      const options = form?.interface;
+      const custom = customInterfaceNames();
+      const names = split(rule.interface).map(n => custom[n] ?? custom[n.toLowerCase()] ?? n);
+      out.interface = [...new Set(options && Object.keys(options).length ? names.map(n => choose('interface', n, options)) : names)].join(',');
+    }
+    // Without any category OPNsense returns an empty list here, not an object.
+    if (rule.categories && form) {
+      const options = form.categories && !Array.isArray(form.categories) ? form.categories : {};
+      out.categories = [...new Set(split(rule.categories).map(n => choose('category', n, options)))].join(',');
+    }
+    return out;
   }
 
   /**
@@ -339,26 +374,9 @@ export class FirewallRuleResource {
       logger.debug('[FirewallRuleResource] Creating rule:', rule);
     }
     
-    // Ensure interface mappings are loaded
-    await this.ensureInterfacesLoaded();
-    
-    // Map interface and protocol to OPNsense format
-    const mappedRule = { ...rule };
-    const originalInterface = rule.interface;
-    mappedRule.interface = this.interfaceMapper.mapInterface(rule.interface);
-    mappedRule.protocol = InterfaceMapper.mapProtocol(rule.protocol);
-    
-    if (this.debugMode) {
-      logger.debug('[FirewallRuleResource] Interface mapping:', {
-        original: originalInterface,
-        mapped: mappedRule.interface
-      });
-      logger.debug('[FirewallRuleResource] Protocol mapping:', {
-        original: rule.protocol,
-        mapped: mappedRule.protocol
-      });
-    }
-    
+    const mappedRule = await this.resolveNames(rule);
+    mappedRule.protocol = mapProtocol(rule.protocol);
+
     // Validate rule
     const errors = this.validateRule(mappedRule);
     if (errors.length > 0) {
@@ -366,7 +384,7 @@ export class FirewallRuleResource {
     }
 
     // Prepare rule data with defaults
-    const ruleData = {
+    const ruleData: FirewallRule = {
       enabled: mappedRule.enabled || '1',
       action: mappedRule.action,
       quick: mappedRule.quick || '1',
@@ -383,8 +401,10 @@ export class FirewallRuleResource {
       gateway: mappedRule.gateway || '',
       log: mappedRule.log || '0',
       description: mappedRule.description || '',
-      category: mappedRule.category || ''
+      categories: mappedRule.categories || ''
     };
+    // Left out, OPNsense puts the rule at the end of its tier.
+    if (mappedRule.sequence) ruleData.sequence = mappedRule.sequence;
 
     // Add the rule
     if (this.debugMode) {
@@ -466,7 +486,7 @@ export class FirewallRuleResource {
     // breaks as OPNsense adds fields: since 26.x getRule returns `audit`,
     // which setRule rejects with HTTP 500 ("Unexpected error").
     const changes: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(updates)) {
+    for (const [k, v] of Object.entries(await this.resolveNames(updates))) {
       if (k !== 'uuid' && v !== undefined) changes[k] = v;
     }
     if (!Object.keys(changes).length) return true;
@@ -478,6 +498,71 @@ export class FirewallRuleResource {
     }
     await this.applyChanges();
     return true;
+  }
+
+  /**
+   * Where a stored rule is evaluated, or null when that cannot be read back
+   * (or nothing was stored: a dry run).
+   */
+  async place(uuid: string): Promise<RulePlace | null> {
+    if (this.client.isDryRun?.() || !UUID_RE.test(uuid)) return null;
+    const rule: any = await this.get(uuid).catch(() => null);
+    if (!rule?.prio_group) return null;
+    return { tier: tierOf(rule.prio_group), sequence: String(rule.sequence ?? ''), interfaces: this.selectedKeys(rule.interface) };
+  }
+
+  /** The stored rules, with the priority group OPNsense gives them. */
+  private async placedRules(): Promise<Array<PlacedRule & { description: string }>> {
+    const stored = (await this.client.get('/firewall/filter/get'))?.filter?.rules?.rule ?? {};
+    return Object.entries<any>(stored).map(([uuid, r]) => ({
+      uuid, group: String(r.prio_group ?? ''), sequence: Number(r.sequence), description: String(r.description ?? ''),
+    }));
+  }
+
+  /**
+   * Put a rule right before another one in the same tier. `renumbered` counts
+   * the other rules that got a new sequence to make room.
+   */
+  async move(uuid: string, before: string): Promise<{ sequence: number; moved: boolean; renumbered: number }> {
+    requireUuid(uuid);
+    requireUuid(before);
+    if (uuid === before) throw new Error('uuid and before are the same rule');
+    const rules = await this.placedRules();
+    const [rule, target] = [uuid, before].map(id => {
+      const found = rules.find(r => r.uuid === id);
+      if (!found) throw new Error(`Firewall rule ${id} not found. Automatic rules and rules of the old rules page cannot be moved.`);
+      return found;
+    });
+    if (rule.group !== target.group) {
+      const [a, b] = [tierOf(rule.group), tierOf(target.group)];
+      throw new Error(a === b
+        ? 'These rules are on interface groups with a different order of their own, which decides before the sequence does. Nothing was changed.'
+        : `The rule is in the ${a} tier and the other one in the ${b} tier. The tier decides before the sequence does, ` +
+          'so a rule only moves within its tier; its interfaces decide which tier that is. Nothing was changed.');
+    }
+
+    const changes = planMove(rules, uuid, before);
+    if (!changes.length) return { sequence: rule.sequence, moved: false, renumbered: 0 };
+    for (const c of changes) {
+      const res: any = await this.client.post(`/firewall/filter/setRule/${c.uuid}`, { rule: { sequence: String(c.sequence) } });
+      if (!isDryRunResponse(res) && res?.result !== 'saved') {
+        throw new Error(`OPNsense refused sequence ${c.sequence} for rule ${c.uuid}: ${JSON.stringify(res?.validations ?? res)}. The new order was not applied.`);
+      }
+    }
+    const result = { sequence: changes[changes.length - 1].sequence, moved: true, renumbered: changes.length - 1 };
+    if (this.client.isDryRun?.()) return result;
+    if (!isRightBefore(await this.placedRules(), uuid, before)) {
+      throw new Error('The new sequence was saved, but the rule is not where it should be; something else may have changed the rules. It was not applied. Check list_firewall_rule_order.');
+    }
+    await this.applyChanges();
+    return result;
+  }
+
+  /** Every stored rule as CSV, as OPNsense's own export writes it (26.1 and later). */
+  async exportCsv(): Promise<string> {
+    const csv: unknown = await this.client.get('/firewall/filter/download_rules');
+    if (typeof csv !== 'string') throw new Error('OPNsense did not return a CSV file');
+    return csv;
   }
 
   /**
@@ -602,12 +687,10 @@ export class FirewallRuleResource {
       errors.push('Action must be pass, block, or reject');
     }
 
-    if (!rule.interface) {
-      errors.push('Interface is required');
-    }
+    // No interface is a floating rule on every interface: the tools ask for that explicitly.
 
-    if (!rule.direction || !['in', 'out'].includes(rule.direction)) {
-      errors.push('Direction must be in or out');
+    if (!rule.direction || !['in', 'out', 'any'].includes(rule.direction)) {
+      errors.push('Direction must be in, out or any');
     }
 
     if (!rule.protocol) {

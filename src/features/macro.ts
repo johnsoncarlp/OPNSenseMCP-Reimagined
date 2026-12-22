@@ -23,6 +23,7 @@ export default defineFeature({
         required: ['name', 'description']
       },
       writes: 'local',
+      level: 'operate',
       handler: async ({ res, args }) => {
         if (!args || !args.name || !args.description) {
           throw new McpError(
@@ -55,6 +56,7 @@ export default defineFeature({
         properties: {}
       },
       writes: 'local',
+      level: 'operate',
       handler: async ({ res }) => {
         try {
           const recording = res.recorder.stopRecording();
@@ -131,7 +133,8 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'firewall',
-      handler: async ({ res, args }) => {
+      level: 'operate',
+      handler: async ({ res, args, ctx }) => {
         if (!args || !args.id) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -140,6 +143,13 @@ export default defineFeature({
         }
 
         try {
+          // Every step, with its parameters filled in, before the first is sent.
+          if (ctx.access) {
+            const steps = await res.recorder.playMacro(args.id as string, { parameters: args.parameters as Record<string, any>, dryRun: true });
+            const refused = steps.map((s, i) => s.error ? null : ctx.access!.requestRefusal(s.call.method, s.call.path)?.replace(/^/, `step ${i + 1}: `)).filter(Boolean);
+            if (refused.length) throw new Error(`The macro was not played. ${refused.join('\n')}`);
+          }
+
           const results = await res.recorder.playMacro(args.id as string, {
             parameters: args.parameters as Record<string, any>,
             dryRun: args.dryRun as boolean
@@ -197,6 +207,7 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'local',
+      level: 'change',
       handler: async ({ res, args }) => {
         if (!args || !args.id) {
           throw new McpError(
@@ -278,6 +289,7 @@ export default defineFeature({
         required: ['id']
       },
       writes: 'local',
+      level: 'change',
       handler: async ({ res, args }) => {
         if (!args || !args.id) {
           throw new McpError(

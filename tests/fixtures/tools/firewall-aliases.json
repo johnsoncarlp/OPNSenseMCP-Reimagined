@@ -69,7 +69,7 @@
     },
     {
       "name": "create_firewall_alias",
-      "description": "Create a firewall alias and apply it",
+      "description": "Create a firewall alias and apply it. An external alias starts empty: fill it with alias_table_add.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -86,7 +86,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type"
+            "description": "Entries: IPs, networks, ports, hostnames, URLs or other alias names, depending on type. Leave out for an external alias"
           },
           "description": {
             "type": "string",
@@ -100,8 +100,7 @@
         },
         "required": [
           "name",
-          "type",
-          "content"
+          "type"
         ]
       },
       "writes": "firewall",
@@ -113,13 +112,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required; content is required. It takes: name, type, content, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required. It takes: name, type, content, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required; content is required. It takes: name, type, content, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: create_firewall_alias was not run: name is required; type is required. It takes: name, type, content, description, enabled."
         }
       }
     },
@@ -217,6 +216,118 @@
         },
         "dryRun": {
           "error": "MCP error -32602: MCP error -32602: delete_firewall_alias was not run: alias is required. It takes: alias."
+        }
+      }
+    },
+    {
+      "name": "alias_table_add",
+      "description": "Block or allow an address right now: add it to the live table of an external alias, which rules refer to. Not saved: it lasts until the alias is loaded again (reboot, filter reload or a change to the alias). Host and network aliases are refused; use update_firewall_alias for those.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Name of an alias of type external"
+          },
+          "address": {
+            "type": "string",
+            "description": "IPv4 or IPv6 address, or a network such as 192.0.2.0/24"
+          }
+        },
+        "required": [
+          "alias",
+          "address"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: alias_table_add was not run: alias is required; address is required. It takes: alias, address."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'alias_table_add' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: alias_table_add was not run: alias is required; address is required. It takes: alias, address."
+        }
+      }
+    },
+    {
+      "name": "alias_table_remove",
+      "description": "Take an address out of the live table of an external alias, for example to end a block made with alias_table_add. Not saved.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Name of an alias of type external"
+          },
+          "address": {
+            "type": "string",
+            "description": "IPv4 or IPv6 address, or a network such as 192.0.2.0/24"
+          }
+        },
+        "required": [
+          "alias",
+          "address"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: alias_table_remove was not run: alias is required; address is required. It takes: alias, address."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'alias_table_remove' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: alias_table_remove was not run: alias is required; address is required. It takes: alias, address."
+        }
+      }
+    },
+    {
+      "name": "alias_table_flush",
+      "description": "Empty the live table of an external alias: every address added with alias_table_add is gone. Not saved.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "Name of an alias of type external"
+          }
+        },
+        "required": [
+          "alias"
+        ]
+      },
+      "writes": "firewall",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [
+        "readOnly"
+      ],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32602: MCP error -32602: alias_table_flush was not run: alias is required. It takes: alias."
+        },
+        "readOnly": {
+          "error": "MCP error -32600: MCP error -32600: Tool 'alias_table_flush' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+        },
+        "dryRun": {
+          "error": "MCP error -32602: MCP error -32602: alias_table_flush was not run: alias is required. It takes: alias."
         }
       }
     },

@@ -10,7 +10,7 @@ import { ExecutionEngine } from '../execution/engine.js';
 import { resourceRegistry } from '../resources/registry.js';
 import { ResourceStateStore, isValidDeploymentName, DEPLOYMENT_NAME_RULE } from '../state/store.js';
 import type { ToolContext } from './context.js';
-import { defineFeature, type FeatureEnv } from './define.js';
+import { defineFeature, type FeatureEnv, type ToolLevel } from './define.js';
 
 // The resource types, which register themselves.
 import '../resources/network/vlan-iac.js';
@@ -64,8 +64,10 @@ export default defineFeature({
         required: ['name', 'resources']
       },
       writes: 'local',
-      handler: async ({ res, args }) => {
+      level: 'operate',
+      handler: async ({ res, args, ctx }) => {
         requireDeploymentName(args.name);
+        requireResourceTypes(ctx, 'read', (args.resources as any[]).map(r => r.type));
         return planDeployment(res, args);
       },
     },
@@ -163,6 +165,20 @@ function requireDeploymentName(deployment: unknown): void {
   }
 }
 
+/** The feature whose tools do the same by hand. */
+const TYPE_FEATURES: Readonly<Record<string, string>> = {
+  'opnsense:network:vlan': 'vlans',
+  'opnsense:firewall:rule': 'firewall-rules',
+};
+
+/** A deployment needs, besides the permission on iac, the one on each kind of resource in it. */
+function requireResourceTypes(ctx: ToolContext, level: ToolLevel, types: string[]): void {
+  for (const type of new Set(types)) {
+    const refused = ctx.access?.refusal(`Deploying ${type}`, TYPE_FEATURES[type] ?? '*', TYPE_FEATURES[type] ? level : 'admin');
+    if (refused) throw new McpError(ErrorCode.InvalidRequest, refused);
+  }
+}
+
 async function planDeployment(iac: IaCResources, args: any): Promise<CallToolResult> {
   // Create resource instances
   const resources = args.resources.map((r: any) => 
@@ -203,6 +219,8 @@ async function applyDeployment(iac: IaCResources, ctx: ToolContext, args: any): 
     );
   }
 
+  requireResourceTypes(ctx, 'change', plan.executionWaves.flatMap((w: any) => w.changes.map((c: any) => c.resource.type)));
+
   // A plan was computed against the state before it ran: apply it once.
   // Planning again diffs against the state this run records.
   await iac.stateStore.deletePlan(args.planId);
@@ -241,6 +259,7 @@ async function destroyDeployment(iac: IaCResources, ctx: ToolContext, args: any)
 
   // Create destruction plan
   const resourcesArray = Object.values(deployment.resources);
+  requireResourceTypes(ctx, 'change', resourcesArray.map((r: any) => r.type));
   const plan = await iac.planner.planDestruction(
     args.deploymentId,
     resourcesArray

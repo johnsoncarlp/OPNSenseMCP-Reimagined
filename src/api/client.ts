@@ -85,6 +85,7 @@ export class OPNSenseAPIClient {
   private dryRun: boolean;
   private readOnly: boolean;
   private recorder?: (call: Omit<APICall, 'id' | 'timestamp'>) => void;
+  private writeCheck: ((method: string, path: string) => string | null) | null = null;
 
   constructor(private config: {
     host: string;
@@ -255,6 +256,14 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * The role's check on requests that change something: answers why one is
+   * refused, or null. The server sets it before any tool gets the client.
+   */
+  setWriteCheck(check: ((method: string, path: string) => string | null) | null): void {
+    this.writeCheck = check;
+  }
+
+  /**
    * Whether this client is running in dry-run mode (mutations simulated, not sent).
    */
   isDryRun(): boolean {
@@ -329,6 +338,13 @@ export class OPNSenseAPIClient {
     path: string,
     data?: any
   ): { result: string; dryRun?: boolean; readOnly?: boolean; message: string; wouldSend?: { method: string; path: string; data?: any } } | undefined {
+    const refused = this.writeCheck?.(method, path);
+    if (refused) {
+      logger.warn(`[API Role] Blocked: ${refused}`);
+      this.recordCall(method, path, undefined, data, undefined, 0, { code: 'ROLE', message: refused });
+      throw new OPNSenseAPIError(`${refused} No request was sent.`, 403);
+    }
+
     if (this.readOnly) {
       const message = `Blocked ${method} ${path}: client is in read-only mode (OPNSENSE_READ_ONLY). No request was sent.`;
       logger.warn('[API Read-Only] ' + message, { method, path, keys: payloadKeys(data) });
@@ -959,18 +975,24 @@ export class OPNSenseAPIClient {
    * their API. `known` is what testConnection() already read from
    * core/firmware/info; when that probe was denied (least-privilege key) fall
    * back to diagnostics/system/system_information (24.7+), whose `versions[0]`
-   * is e.g. "OPNsense 26.7.10p1-amd64". Returns null if neither is readable;
-   * callers must then treat the version as unknown, not as old.
+   * is e.g. "OPNsense 26.7.10p1-amd64". "Lobby: Dashboard" allows it, but up
+   * to 25.1 that privilege names the path systemInformation, and OPNsense
+   * matches privileges against the path as sent, so that spelling is tried
+   * next. Returns null if none is readable; callers must then treat the
+   * version as unknown, not as old.
    */
   async detectVersion(known?: string): Promise<string | null> {
     if (known) return known;
-    try {
-      const info = await this.get<any>('/diagnostics/system/system_information');
-      const first = Array.isArray(info?.versions) ? info.versions[0] : undefined;
-      return typeof first === 'string' && first ? first : null;
-    } catch {
-      return null;
+    for (const path of ['/diagnostics/system/system_information', '/diagnostics/system/systemInformation']) {
+      try {
+        const info = await this.get<any>(path);
+        const first = Array.isArray(info?.versions) ? info.versions[0] : undefined;
+        if (typeof first === 'string' && first) return first;
+      } catch {
+        // refused or absent: try the next spelling
+      }
     }
+    return null;
   }
 
   /**

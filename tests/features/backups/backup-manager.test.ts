@@ -5,7 +5,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { BackupManager, defaultBackupDir } from '../../../src/resources/backup/manager.js';
+import { BackupManager, redactConfigDiff, defaultBackupDir } from '../../../src/resources/backup/manager.js';
 
 const HISTORY = {
   items: [
@@ -32,6 +32,24 @@ function fakeClient(revertResponse: any = { status: 'reverted' }) {
 describe('BackupManager', () => {
   it('defaults to a private directory under the home directory, not the cwd', () => {
     expect(defaultBackupDir()).toBe(path.join(os.homedir(), '.opnsense-mcp', 'backups'));
+  });
+
+  it('orders two revisions of the same second by the history, not by the digits of their ids', async () => {
+    const same = { items: [
+      { time_iso: '2026-12-22T02:38:23+00:00', description: 'newer', id: 'config-1797907103.131.xml' },
+      { time_iso: '2026-12-22T02:38:22+00:00', description: 'older', id: 'config-1797907102.4342.xml' },
+    ] };
+    const asked: string[] = [];
+    const client = { get: jest.fn(async (p: string) => {
+      if (p === '/core/backup/backups/this') return same;
+      asked.push(p); return { items: [] };
+    }), post: jest.fn() };
+    const m = new BackupManager(client as any, dir);
+    for (const opts of [{}, { from: 'config-1797907103.131.xml', to: '1797907102.4342' }]) {
+      const d = await m.diffRevisions(opts);
+      expect([d.from.description, d.to.description]).toEqual(['older', 'newer']);
+    }
+    expect(asked).toEqual(Array(2).fill('/core/backup/diff/this/config-1797907103.131.xml/config-1797907102.4342.xml'));
   });
 
   it('lists the firewall config history', async () => {
@@ -74,5 +92,137 @@ describe('BackupManager', () => {
       .rejects.toThrow(/failed/);
     expect((await new BackupManager(fakeClient({ dryRun: true }) as any, dir).revertToRevision('config-1796400000.01.xml')).dryRun)
       .toBe(true);
+  });
+});
+
+describe('redactConfigDiff', () => {
+  const B64 = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7';
+  const shown = (lines: string[]) => redactConfigDiff(lines).lines.join('\n');
+
+  it('hides the short last line of a key when the hunk starts inside it, on both sides', () => {
+    const out = shown(['@@ -10,4 +10,4 @@', ` ${B64}`, '-kFpWl0dN1Q==', '+zzQ9wXkLm+aB', '  -----END PRIVATE KEY-----</prv>', '   <descr>web</descr>']);
+    expect(out).not.toMatch(/MIIE|kFpWl0dN1Q|zzQ9wXkLm|END PRIVATE/);
+    expect(out).toContain('   <descr>web</descr>');
+  });
+
+  it('hides a hunk that holds no tag at all: the middle of a key', () => {
+    const out = shown(['@@ -20,2 +20,2 @@', '-abcdef', '+ghijkl']);
+    expect(out).not.toMatch(/abcdef|ghijkl/);
+  });
+
+  it('hides values of tags with attributes, in CDATA, and after another closing tag', () => {
+    const out = shown([
+      '+<password type="x">hunter2</password>',
+      '+<key uuid="a">-----BEGIN PRIVATE KEY-----', '+shortline', '+-----END PRIVATE KEY-----</key>',
+      '+<password><![CDATA[hunter<2]]></password>',
+      '+<pre-shared-key>p1</pre-shared-key><psk>s3cr3t</psk>',
+      '+<password>p1</password>LEAKME<x/>p3</password>',
+      '+<descr>kept</descr>',
+    ]);
+    expect(out).not.toMatch(/hunter|BEGIN|shortline|END PRIVATE|p1<|s3cr3t|LEAKME|p3/);
+    expect(out).toContain('<password type="x">[REDACTED]</password>');
+    expect(out).toContain('+<descr>kept</descr>');
+  });
+
+  it('knows the names of credentials, HMACs, SNMP trap strings and *_pwd fields', () => {
+    const out = shown(['+<mmonitRegisterCredentials>u:pw</mmonitRegisterCredentials>', '+<eab_hmac>h1</eab_hmac>',
+      '+<trapstring>c1</trapstring>', '+<dns_x_pwd>d1</dns_x_pwd>']);
+    expect(out).not.toMatch(/u:pw|h1|c1|d1/);
+  });
+
+  it('does not carry an open value past the end of its hunk', () => {
+    const out = shown(['@@ -1,2 +1,2 @@', '+<prv>-----BEGIN PRIVATE KEY-----', `+${B64}`,
+      '@@ -90,2 +90,2 @@', '-<descr>old</descr>', '+<descr>new</descr>']);
+    expect(out).not.toMatch(/BEGIN|MIIE/);
+    expect(out).toContain('+<descr>new</descr>');
+    expect(out).toContain('-<descr>old</descr>');
+  });
+
+  it('hides a value that holds tags or its own closing tag', () => {
+    const out = shown(['-      <password><b>hunter2</password>', '-      <password><a/>hunter3</password>',
+      '+      <password>x</password>tail</password>', '+      <descr>kept</descr>']);
+    expect(out).not.toMatch(/hunter|tail|<b>|<a\/>/);
+    expect(out).toContain('+      <password>[REDACTED]</password>');
+    expect(out).toContain('+      <descr>kept</descr>');
+  });
+
+  it('reads "--- " and "+++ " inside a hunk as changed lines, and unmarked lines as context', () => {
+    const out = shown(['--- a/config.xml', '+++ b/config.xml', '@@ -1,3 +1,2 @@', '       <prv>', '--- SECRETLINE',
+      '       </prv>', '@@ -9,2 +9,2 @@', ' <password>', 'x</password>']);
+    expect(out).not.toMatch(/SECRETLINE|x<\/password>/);
+    expect(out).toContain('--- a/config.xml');
+  });
+
+  it('reads <key /> as self-closing, so the next change stays visible', () => {
+    const lines = ['@@ -1,4 +1,4 @@', '       <key />', ' </item>', '-  <descr>old</descr>', '+  <descr>new</descr>'];
+    expect(redactConfigDiff(lines).lines).toEqual(lines);
+  });
+
+  it('keeps ordinary changes as they are, privileges and blockpriv included', () => {
+    const lines = ['@@ -5,2 +5,2 @@', '-      <priv>page-all</priv>', '+      <priv>user-config-readonly</priv>', '-    <blockpriv>1</blockpriv>', '+    <blockpriv>0</blockpriv>', '@@ -1,3 +1,3 @@', '   <rule uuid="1">', '-    <action>pass</action>', '+    <action>block</action>', '   </rule>'];
+    expect(redactConfigDiff(lines)).toEqual({ lines, redacted: 0 });
+  });
+
+  it('hides a key that spans lines, up to its closing tag, and keeps the rest', () => {
+    const out = shown(['@@ -1,3 +1,8 @@', '   <StaticKey uuid="x">', '+    <key>-----BEGIN OpenVPN Static key V1-----',
+      `+${B64}`, '+short tail', '+-----END OpenVPN Static key V1-----</key>', '+    <description>vpn</description>', '   </StaticKey>']);
+    expect(out).not.toMatch(/BEGIN|MIIE|short tail|END OpenVPN/);
+    expect(out).toContain('+    <key>[REDACTED]');
+    expect(out).toContain('+[REDACTED]</key>');
+    expect(out).toContain('+    <description>vpn</description>');
+  });
+
+  it('tracks removed and added lines apart when a key is replaced', () => {
+    const out = shown(['-    <privateKey>-----BEGIN PRIVATE KEY-----', `-${B64}`, '-old tail-----END PRIVATE KEY-----</privateKey>',
+      '+    <privateKey>-----BEGIN PRIVATE KEY-----', `+${B64.toLowerCase()}`, '+new tail', '+-----END PRIVATE KEY-----</privateKey>', '     <descr>kept</descr>']);
+    expect(out).not.toMatch(/BEGIN|MIIE|miie|tail/);
+    expect(out).toContain('     <descr>kept</descr>');
+  });
+
+  it('hides the older OpenVPN <tls> key and key material in a hunk that starts inside a key', () => {
+    expect(shown(['+      <tls>IyBzdGF0aWMga2V5</tls>'])).toBe('+      <tls>[REDACTED]</tls>');
+    const out = shown(['@@ -40,4 +40,4 @@', ` ${B64}`, `-${B64.slice(0, 44)}AAAA`, `+${'0123456789abcdef'.repeat(3)}`, ' -----END PRIVATE KEY-----</prv>']);
+    expect(out).not.toMatch(/MIIE|0123456789abcdef|END PRIVATE/);
+  });
+
+  it('counts what it hid, and leaves ordinary lines alone', () => {
+    const r = redactConfigDiff(['+<descr>Allow web to the server farm</descr>', '+<password>x</password>', '-<authkey>abc</authkey>']);
+    expect(r.redacted).toBe(2);
+    expect(r.lines[0]).toBe('+<descr>Allow web to the server farm</descr>');
+  });
+});
+
+describe('diffRevisions (#33)', () => {
+  const OLD = 'config-1796400000.01.xml', NEW = 'config-1796493216.16.xml';
+  const diffClient = () => ({
+    get: jest.fn(async (p: string) => {
+      if (p === '/core/backup/backups/this') return HISTORY;
+      if (p === `/core/backup/diff/this/${NEW}/${OLD}`) return { items: [
+        `--- /conf/backup/${OLD}`, `+++ /conf/backup/${NEW}`, '@@ -1,4 +1,4 @@',
+        '-      &lt;descr&gt;old &amp;amp; plain&lt;/descr&gt;', '+      &lt;descr&gt;new&lt;/descr&gt;',
+        '-      &lt;password&gt;$2y$10$abc&lt;/password&gt;', '+      &lt;privkey&gt;secretkey=&lt;/privkey&gt;', '       &lt;content&gt;192.0.2.1&lt;/content&gt;',
+      ] };
+      throw new Error('unexpected ' + p);
+    }),
+  });
+
+  it('shows the last change by default, unescaped, with secrets blanked', async () => {
+    const d = await new BackupManager(diffClient() as any, dir).diffRevisions();
+    expect([d.from.id, d.to.id]).toEqual([OLD, NEW]);
+    expect(d.lines).toContain('-      <descr>old &amp; plain</descr>');
+    expect(d.lines).toContain('-      <password>[REDACTED]</password>');
+    expect(d.lines).toContain('+      <privkey>[REDACTED]</privkey>');
+    expect(d.lines).toContain('       <content>192.0.2.1</content>');
+    expect(JSON.stringify(d)).not.toMatch(/abc|secretkey/);
+    expect([d.changed, d.redacted, d.truncated]).toEqual([4, 2, false]);
+  });
+
+  it('takes the revisions in either order, and by time only', async () => {
+    const d = await new BackupManager(diffClient() as any, dir).diffRevisions({ from: NEW, to: '1796400000.01', limit: 2 });
+    expect([d.from.id, d.to.id, d.lines.length, d.truncated]).toEqual([OLD, NEW, 2, true]);
+  });
+
+  it('names the revisions there are when one is unknown', async () => {
+    await expect(new BackupManager(diffClient() as any, dir).diffRevisions({ from: 'config-1.xml' })).rejects.toThrow(/No revision "config-1.xml".*config-1796493216/);
   });
 });

@@ -78,6 +78,7 @@ export default defineFeature({
         ]
       },
       writes: 'firewall',
+      level: 'operate',
       requires: { minVersion: '24.1' },
       json: async ({ res, args }) => res.status.reloadInterface(required(args, 'interface')),
     },

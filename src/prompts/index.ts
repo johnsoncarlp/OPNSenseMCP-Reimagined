@@ -69,9 +69,9 @@ export const PROMPTS: PromptDef[] = [
     render: a => `Allow ${opt(a.protocol, 'TCP')} from ${a.source} to ${a.destination} port ${a.port} on this OPNsense firewall, and nothing more.
 
 1. Find the interface the traffic arrives on (interface_list_overview / interface_get_config, or get_firewall_log for a blocked attempt).
-2. list_firewall_rule_order for that interface: find the rule that blocks this flow today and its tier. The new pass must be in the same tier as that block, with a lower sequence, or it will never be reached. A single-interface pass cannot beat a group or floating block.
+2. list_firewall_rule_order for that interface: find the rule that blocks this flow today and its tier. The new pass must be in the same tier as that block, with a lower sequence, or it will never be reached. A single-interface pass cannot beat a group or floating block: put it on the same group, or make it floating.
 3. Prefer existing aliases (list_firewall_aliases) over raw addresses; for "anything outside my networks" use a negated destination (destinationNot) rather than "any".
-4. Show the exact create_firewall_rule arguments and wait for confirmation, then create it. Use the safe_firewall_change steps if the server is not in dry-run mode.
+4. Show the exact create_firewall_rule arguments, with enabled=false, and wait for confirmation. Then create it, put it before the block with move_firewall_rule, and enable it with update_firewall_rule. Use the safe_firewall_change steps if the server is not in dry-run mode.
 5. Verify with get_firewall_log that the flow now passes, and clear_firewall_states for the source if an old blocked state lingers.`,
   },
 ];
