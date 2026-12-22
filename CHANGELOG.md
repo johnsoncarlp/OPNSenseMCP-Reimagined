@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-22
+
+Bug and security fixes only.
+
+**Before you update:** nothing breaks. A security fix changes what `create-api-user.mjs` gives a read-only user (see Security); users it made before keep their privileges until you run it again with `--update` and the same options.
+
 ### Security
 - A read-only API user from `create-api-user.mjs` (`--read-only` or `--role viewer`, the user documented for `OPNSENSE_READ_API_KEY`) could change saved alias contents on OPNsense 25.1, 25.7 and 26.1 and read WireGuard and certificate private keys (GHSA-96g5-fph4-vmmr). Such a user now leaves out "Diagnostics: PF Table IP addresses" before 26.7 (OPNsense checks "Deny config write" for it from 26.7 on), "VPN: WireGuard: Configuration" (it gets "VPN: WireGuard: Status" instead, from 25.7 on), "System: Trust: Certificates" and "Services: ACME Client". "Diagnostics: Configuration History", which downloads the whole configuration, comes only with `--config-history`, also with `--features`; before, `--features nat` added it. A tool refused for lack of one of these names the privilege, and `get_wireguard_status` shows the tunnels only. The docs no longer call the read key read-only and list what it can still do. **Existing users keep their privileges**: run `create-api-user.mjs --update` with the same options, or remove those privileges from the user's group in System > Access > Groups.
 
