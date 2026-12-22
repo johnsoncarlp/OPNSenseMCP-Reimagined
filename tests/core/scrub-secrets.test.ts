@@ -52,3 +52,10 @@ describe('a tool answer', () => {
     }
   });
 });
+
+describe('Kea DDNS secret (a viewer keeps Kea)', () => {
+  it('is scrubbed from a Kea settings answer', () => {
+    const out = scrubSecrets({ dhcpv4: { subnets: { subnet4: { a: { ddns_domain_key_name: 'k1', ddns_domain_key_secret: 'c2VjcmV0' } } } } }) as any;
+    expect(out.dhcpv4.subnets.subnet4.a).toEqual({ ddns_domain_key_name: 'k1', ddns_domain_key_secret: '[redacted]' });
+  });
+});

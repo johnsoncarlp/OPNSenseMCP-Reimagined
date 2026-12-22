@@ -114,7 +114,7 @@ export const PRIVILEGES = {
   'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
   'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
   'page-diagnostics-configurationhistory': { name: 'Diagnostics: Configuration History', gives: 'downloading the whole configuration, with its password hashes and keys, and reverting to an older one' },
-  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on' },
+  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on (kept so a viewer can read leases; the server scrubs the secret from answers, but the key itself can read it)' },
   'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings', gives: 'stopping Dnsmasq, even with "Deny config write"' },
   'page-status-dhcpleases': { name: 'Services: ISC DHCPv4: Leases', older: '25.x: Status: DHCP leases', gives: 'deleting DHCP leases, even with "Deny config write"' },
   'page-services-unbound': { name: 'Services: Unbound', older: '25.x: Services: Unbound (MVC)', gives: 'stopping Unbound, and saving the blocklist before 26.7.1, even with "Deny config write"' },
@@ -177,7 +177,6 @@ export const NOT_READ_ONLY = {
   'page-firewall-nat-npt': { keepFrom: '26.1.11' },
   'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11' },  // no API before 26.1
   // Reads a secret from a release on
-  'page-dhcp-kea-v4': { keepUntil: '26.1.5' },
   // Updates, reboots or replaces the firewall
   'page-system-firmware-manualupdate': {},
   'page-snapshots': {},

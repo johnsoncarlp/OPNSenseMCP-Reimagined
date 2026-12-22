@@ -72,7 +72,6 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
   { prefix: '/wireguard/service/', name: 'VPN: WireGuard: Status (on 25.1: VPN: WireGuard)',
     why: `${RO}reading the WireGuard private keys on OPNsense 25.1, where the status is part of "VPN: WireGuard"; from 25.7 on it keeps "VPN: WireGuard: Status".` },
   // Read secrets
-  { prefix: '/kea/', name: 'Services: DHCP: Kea(v4)', why: `${RO}reading the DDNS key secret from OPNsense 26.1.5 on; before 26.1.5 it keeps it.` },
   ...['/wireguard/general/', '/wireguard/server/', '/wireguard/client/'].map(prefix => ({ prefix, name: 'VPN: WireGuard: Configuration',
     why: `${RO}reading the WireGuard private keys.` })),
   { prefix: '/trust/cert/', name: 'System: Trust: Certificates', why: `${RO}reading certificate private keys.` },

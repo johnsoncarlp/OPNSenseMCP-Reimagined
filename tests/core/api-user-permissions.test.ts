@@ -83,7 +83,7 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr, #238)', () => {
   // Read secrets, update the firewall, or save configuration on some release.
   const risky = ['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager', 'page-services-acmeclient', CONFIG_HISTORY,
     'page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-system-firmware-manualupdate',
-    'page-snapshots', 'page-services-monit', 'page-dhcp-kea-v4', 'page-services-unbound', 'page-services-haproxy',
+    'page-snapshots', 'page-services-monit', 'page-services-unbound', 'page-services-haproxy',
     'page-diagnostics-packetcapture', 'page-firewall-aliases'];
   // Only operate things despite "Deny config write": kept, on every release (#238).
   const operates = ['page-status-services', 'page-status-openvpn', 'page-status-ipsec', 'page-diagnostics-showstates', 'page-status-dhcpleases',
@@ -107,11 +107,9 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr, #238)', () => {
     }
   });
 
-  it('keeps Kea only before 26.1.5, which shows the DDNS secret', () => {
+  it('keeps Kea on every release, so a viewer can read leases', () => {
     const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
-    expect(on('26.1.4')).toContain('page-dhcp-kea-v4');
-    expect(on('25.7.11_9')).toContain('page-dhcp-kea-v4');
-    for (const v of ['26.1.5', '26.7.11p3', undefined]) expect(on(v)).not.toContain('page-dhcp-kea-v4');
+    for (const v of ['25.1.12', '26.1.4', '26.1.5', '26.7.11p3', undefined]) expect(on(v)).toContain('page-dhcp-kea-v4');
   });
 
   it('keeps Unbound from 26.7.1 on, where saving the blocklist is checked', () => {
@@ -167,7 +165,7 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr, #238)', () => {
     const r = cli('--role', 'viewer');
     expect(r.stderr).toMatch(/Left out for a read-only user: VPN: WireGuard: Configuration.*private keys/);
     expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept from 26.7.1 on/);
-    expect(r.stderr).toMatch(/Left out for a read-only user: Services: DHCP: Kea\(v4\).*kept before 26.1.5/);
+    expect(r.stderr).toMatch(/Careful: "Services: DHCP: Kea\(v4\)" also allows .*DDNS key secret/);
     expect(r.stderr).toMatch(/Careful: "Status: Services" also allows starting, stopping/);
   });
 });

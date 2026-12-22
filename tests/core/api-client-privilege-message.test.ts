@@ -34,7 +34,6 @@ describe('a refused privilege', () => {
     ['get', '/firewall/filter/search_rule', /"Firewall: Rules".*rolling back.*26\.1\.11/],
     ['get', '/firewall/alias/export', /"Firewall: Aliases".*passwords/],
     ['get', '/firewall/alias/searchItem', /"Firewall: Aliases"/],
-    ['get', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*DDNS key secret.*26\.1\.5/],
     ['get', '/unbound/settings/get', /"Services: Unbound".*blocklist.*26\.7\.1/],
     ['get', '/haproxy/settings/get', /"Services: HAProxy".*passwords/],
     ['get', '/diagnostics/packet_capture/search_jobs', /"Diagnostics: Packet Capture".*contents/],
