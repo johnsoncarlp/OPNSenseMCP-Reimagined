@@ -61,7 +61,8 @@
   },
   "overrides": {
     "esbuild": "^0.28.2",
-    "follow-redirects": "^1.16.2"
+    "follow-redirects": "^1.16.2",
+    "hono": "4.13.26"
   },
   "contributors": [
     "VinSpo (original OPNSenseMCP author)"

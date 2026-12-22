@@ -19,6 +19,7 @@ Bug and security fixes only.
 
 ### Security
 
+- **hono 4.13.26** (GHSA-fchq-xxfc-3c5m, low). hono comes in through the MCP SDK; the advisory concerns its AWS Lambda adapters, which this server does not use. Pinned in `overrides` until the SDK requires it.
 - **API keys outside the MCP client's config** (#239). `OPNSENSE_MCP_CONFIG` names a JSON file of `OPNSENSE_*` settings, so the keys need not sit in `.mcp.json` or `claude_desktop_config.json`, which are often shared or read by agents. Settings in the environment still work and win over the file. On Linux and macOS the server refuses a file that group or others may read or change (`chmod 600`). See CONFIGURATION.md, "Settings file".
 - **No secrets in answers** (#238). Some read privileges return secrets on a plain GET (WireGuard private keys and PSKs, certificate keys, alias, Monit and HAProxy passwords, the Kea DDNS secret). The values of secret fields are now replaced in every tool answer and every recorded macro, whatever the role.
 
