@@ -345,9 +345,11 @@ here and on the firewall:
 node scripts/create-api-user.mjs --name dns-team --role dns-admin
 ```
 
-The script prints the API key and the matching `OPNSENSE_ROLE`. A second,
-read-only key (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call
-that only looks. See [docs/ROLES.md](docs/ROLES.md) for the roles and
+The script prints the API key and the matching `OPNSENSE_ROLE`. A second key
+for reads (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call that
+only looks. "Deny config write" does not make that key harmless: some of its
+privileges still allow actions, such as restarting services or rebooting, which
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) lists. See [docs/ROLES.md](docs/ROLES.md) for the roles and
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the privileges.
 
 ## Usage with Claude Desktop

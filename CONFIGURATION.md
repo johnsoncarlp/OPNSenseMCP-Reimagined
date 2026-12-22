@@ -46,7 +46,10 @@ that is enough for each call:
 - `configure` replaces both keys with the one it is given.
 
 Create the two users with `scripts/create-api-user.mjs`, for example with
-`--role viewer` and `--role firewall-admin`.
+`--role viewer` and `--role firewall-admin`. The read key's user has "Deny config
+write", which stops changes to the configuration but not every action: see
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) for what it can still
+do, and keep it as secret as the other key.
 
 This limits mistakes and server bugs, not someone who can read the server's
 settings: one process holds both keys. Two server entries with one key each

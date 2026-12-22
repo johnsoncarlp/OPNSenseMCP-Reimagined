@@ -46,8 +46,8 @@ export const FEATURES = {
     note: 'Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of updates and intrusion detection come with the privilege of that service, from 26.7 on also those of Monit, DHCRelay and Hostwatch (its own log privilege); before that these three need "All pages"',
   },
   nat: {
-    read: ['page-filter-snat-api', 'page-firewall-nat-portforward-edit', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-diagnostics-configurationhistory'], write: [],
-    note: 'Configuration History is for reading rules the NAT API does not list. Changing port forwards and outbound rules before 26.1 also needs SSH',
+    read: ['page-filter-snat-api', 'page-firewall-nat-portforward-edit', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt'], write: [],
+    note: 'Before 26.1 the NAT tools also need "Diagnostics: Configuration History" to read the rules the NAT API does not list; it allows downloading the whole configuration, so the script adds it only with --config-history. Changing port forwards and outbound rules before 26.1 also needs SSH',
   },
   dhcp: { read: ['page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases'], write: [], note: 'Only the privilege of the DHCP server you run is needed: Kea, Dnsmasq or ISC' },
   dns: { read: ['page-services-unbound', 'page-status-dnsoverview', 'page-diagnostics-networkinsight'], write: [] },
@@ -55,7 +55,10 @@ export const FEATURES = {
   interfaces: { read: ['page-status-interfaces', 'page-interfaces-assignnetworkports', 'page-interfaces-groups-edit', 'page-interfaces-vlan-edit', 'page-diagnostics-netstat', 'page-status-trafficgraph'], write: [] },
   vlans: { read: ['page-interfaces-vlan-edit'], write: [] },
   devices: { read: ['page-diagnostics-arptable', 'page-interfaces-vlan-edit', 'page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases', 'page-hostdiscovery'], write: [], note: 'As for `dhcp`, only the privilege of the DHCP server you run is needed. "Interfaces: Hostwatch" exists from 25.7.11 on' },
-  diagnostics: { read: ['page-diagnostics-ping', 'page-diagnostics-traceroute', 'page-system-gateways', 'page-wireguard-config', 'page-diagnostics-testport', 'page-status-trafficgraph'], write: [] },
+  diagnostics: {
+    read: ['page-diagnostics-ping', 'page-diagnostics-traceroute', 'page-system-gateways', 'page-wireguard-config', 'page-wireguard-diagnostics', 'page-diagnostics-testport', 'page-status-trafficgraph'], write: [],
+    note: 'A read-only user gets "VPN: WireGuard: Status" (25.7 and later) instead of "VPN: WireGuard: Configuration", which can read the private keys: `get_wireguard_status` then shows the tunnels only',
+  },
   vpn: { read: ['page-status-openvpn', 'page-status-ipsec'], write: [] },
   'packet-capture': { read: ['page-diagnostics-packetcapture', 'page-status-interfaces'], write: [], note: 'A user with "Deny config write" cannot start a capture' },
   firmware: { read: ['page-system-firmware-manualupdate', 'page-snapshots'], write: [] },
@@ -89,7 +92,7 @@ export const PRIVILEGES = {
   'page-firewall-categories': { name: 'Firewall: Categories' },
   'page-firewall-aliases': { name: 'Firewall: Aliases' },
   'page-firewall-alias-edit': { name: 'Firewall: Alias: Edit' },
-  'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses' },
+  'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses', gives: 'saving the contents of host and network aliases before 26.7, even with "Deny config write"' },
   'page-diagnostics-logs-firewall-dynamic': { name: 'Diagnostics: Logs: Firewall: Live View' },
   'page-diagnostics-showstates': { name: 'Diagnostics: Show States', gives: 'dropping firewall states, even with "Deny config write"' },
   'page-diagnostics-logs-system': { name: 'Diagnostics: Logs: System', gives: 'clearing the logs' },
@@ -126,6 +129,7 @@ export const PRIVILEGES = {
   'page-diagnostics-ping': { name: 'Diagnostics: Ping' },
   'page-diagnostics-traceroute': { name: 'Diagnostics: Traceroute' },
   'page-wireguard-config': { name: 'VPN: WireGuard: Configuration', older: '25.1: VPN: WireGuard', gives: 'reading WireGuard private keys' },
+  'page-wireguard-diagnostics': { name: 'VPN: WireGuard: Status', older: 'not in 25.1', gives: 'reloading WireGuard, even with "Deny config write"' },
   'page-diagnostics-packetcapture': { name: 'Diagnostics: Packet Capture', gives: 'recording network traffic' },
   'page-system-firmware-manualupdate': { name: 'System: Firmware', gives: 'updating the firewall, installing plugins and rebooting, even with "Deny config write"' },
   'page-system-status': { name: 'System: Status', gives: 'dismissing alerts' },
@@ -151,6 +155,26 @@ export const PRIVILEGES = {
 export const CONFIG_HISTORY = 'page-diagnostics-configurationhistory';
 
 /**
+ * What a read-only user leaves out (GHSA-96g5-fph4-vmmr): these allow more than
+ * reading despite "Deny config write", or read secrets. `from`: the release from
+ * which OPNsense checks "Deny config write" for it, so it is kept there.
+ */
+export const NOT_READ_ONLY = {
+  'page-diagnostics-tables': { from: '26.7' },
+  'page-wireguard-config': {},
+  'page-system-certmanager': {},
+  'page-services-acmeclient': {},
+  [CONFIG_HISTORY]: {},
+};
+
+/** Whether `version` ("26.7.11", "OPNsense 26.7.11p3-amd64") is `from` or later. */
+function atLeast(version, from) {
+  const v = String(version ?? '').match(/(\d+)\.(\d+)/);
+  const f = from.split('.').map(Number);
+  return !!v && (Number(v[1]) > f[0] || (Number(v[1]) === f[0] && Number(v[2]) >= f[1]));
+}
+
+/**
  * The server's built-in roles (src/roles.ts), by feature: a user for a role
  * can do on the firewall about what the role can do in the server. `write`:
  * also the privileges only changes need. `readOnly`: "Deny config write".
@@ -165,25 +189,40 @@ export const ROLES = {
 };
 
 /** The privilege IDs for one or more roles: the sum, so read-only only when every role is. */
-export function privilegesForRoles(names, { configHistory = false } = {}) {
+export function privilegesForRoles(names, { configHistory = false, version } = {}) {
   for (const n of names) if (!Object.hasOwn(ROLES, n)) throw new Error(`Unknown role "${n}". Roles: ${Object.keys(ROLES).join(', ')}`);
   const roles = names.map(n => ROLES[n]);
   const readOnly = roles.every(r => r.readOnly);
-  const ids = roles.flatMap(r => privilegesFor(r.features, { readOnly: !r.write }).filter(id => id !== READ_ONLY));
-  if (readOnly) ids.push(READ_ONLY);
   const keep = configHistory || roles.some(r => r.configHistory);
-  return { readOnly, privileges: [...new Set(ids)].filter(id => keep || id !== CONFIG_HISTORY) };
+  const ids = roles.flatMap(r => privilegesFor(r.features, { write: !!r.write, configHistory: keep }));
+  const all = [...new Set(ids)].filter(id => keep || id !== CONFIG_HISTORY);
+  return { readOnly, privileges: readOnly ? readOnlyPrivileges(all, { configHistory: keep, version }) : all };
 }
 
-/** The privilege IDs for `features`, without duplicates. */
-export function privilegesFor(features, { readOnly = false } = {}) {
+/** Without what a read-only user must not have, plus "Deny config write". */
+function readOnlyPrivileges(ids, { configHistory = false, version } = {}) {
+  const kept = ids.filter(id => {
+    if (id === CONFIG_HISTORY) return configHistory;
+    const rule = NOT_READ_ONLY[id];
+    return !rule || (rule.from !== undefined && atLeast(version, rule.from));
+  });
+  return [...new Set([...kept, READ_ONLY])];
+}
+
+/**
+ * The privilege IDs for `features`, without duplicates. `readOnly`: no write
+ * privileges, none of NOT_READ_ONLY (except Configuration History with
+ * `configHistory`), and "Deny config write". `version`: the firewall's, for
+ * privileges that are safe from some release on.
+ */
+export function privilegesFor(features, { readOnly = false, write = !readOnly, configHistory = false, version } = {}) {
   const ids = [...BASE];
   for (const f of features) {
     if (!Object.hasOwn(FEATURES, f)) throw new Error(`Unknown feature "${f}". Features: ${Object.keys(FEATURES).join(', ')}`);
-    ids.push(...FEATURES[f].read, ...(readOnly ? [] : FEATURES[f].write));
+    ids.push(...FEATURES[f].read, ...(write ? FEATURES[f].write : []));
   }
-  if (readOnly) ids.push(READ_ONLY);
-  return [...new Set(ids)];
+  if (configHistory) ids.push(CONFIG_HISTORY);
+  return readOnly ? readOnlyPrivileges(ids, { configHistory, version }) : [...new Set(ids)];
 }
 
 /** Minimal API client: JSON in and out, errors for anything but a 2xx. */
@@ -255,6 +294,17 @@ export async function createApiUser(api, { name, privileges }) {
     for (const step of undo) await step().catch(e => console.error(`Could not undo: ${e.message}`));
     throw error;
   }
+}
+
+/** The firewall's version, such as "OPNsense 26.7.11p3-amd64", or undefined. 25.1 spells the path in camelCase. */
+export async function firewallVersion(api) {
+  for (const path of ['diagnostics/system/system_information', 'diagnostics/system/systemInformation']) {
+    try {
+      const v = (await api('GET', path))?.versions?.[0];
+      if (typeof v === 'string' && v) return v;
+    } catch { /* try the other spelling */ }
+  }
+  return undefined;
 }
 
 /** Selected keys of an OPNsense option list ({ key: { value, selected } }). */
@@ -340,7 +390,7 @@ const USAGE = `Create an OPNsense API user for the MCP server, or bring one up t
   --features <list>   comma-separated features, or "all"
   --role <list>       instead of --features: the server's built-in roles, for a user that
                       matches OPNSENSE_ROLE: ${Object.keys(ROLES).join(', ')}
-  --config-history    with --role: also "Diagnostics: Configuration History", which the NAT
+  --config-history    also "Diagnostics: Configuration History", which the NAT
                       tools need before 26.1. It allows downloading the whole configuration
   --read-only         leave out write-only privileges and add "Deny config write"
   --update            for a user this script made earlier: set its group's privileges to what
@@ -383,17 +433,23 @@ async function main(argv) {
   if (opt.role !== undefined && (!roles.length || opt.features !== undefined || opt['read-only'])) {
     throw new Error('--role: a comma-separated list of roles, without --features or --read-only');
   }
-  if (!roles.length && opt['config-history']) throw new Error('--config-history goes with --role; with --features it comes with nat and backups');
   if (!roles.length && !wanted.length) throw new Error('--features: a comma-separated list, or "all" (see --list), or --role');
   if (opt['new-key'] && !opt.update) throw new Error('--new-key goes with --update; a new user always gets a key');
-  const { privileges, readOnly } = roles.length
-    ? privilegesForRoles(roles, { configHistory: opt['config-history'] })
-    : { privileges: privilegesFor(wanted.includes('all') ? Object.keys(FEATURES) : wanted, { readOnly: opt['read-only'] }), readOnly: opt['read-only'] ?? false };
-
-  console.error(`Privileges for ${name}${readOnly ? ' (read-only)' : ''}:\n${privileges.map(p => `  ${label(p)}`).join('\n')}`);
-  for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
-  if (roles.length && !privileges.includes(CONFIG_HISTORY)) console.error(`Left out: ${label(CONFIG_HISTORY)}. Without it the NAT tools cannot read everything before 26.1, and list_backups and diff_backups cannot read the config history. Add it with --config-history.`);
-  if (opt['dry-run'] && !opt.update) return;
+  const features = wanted.includes('all') ? Object.keys(FEATURES) : wanted;
+  const configHistory = opt['config-history'] ?? false;
+  const compute = version => (roles.length
+    ? privilegesForRoles(roles, { configHistory, version })
+    : { privileges: privilegesFor(features, { readOnly: opt['read-only'], configHistory, version }), readOnly: opt['read-only'] ?? false });
+  const show = ({ privileges, readOnly }, version) => {
+    console.error(`Privileges for ${name}${readOnly ? ' (read-only)' : ''}:\n${privileges.map(p => `  ${label(p)}`).join('\n')}`);
+    for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
+    if (readOnly) {
+      const out = Object.keys(NOT_READ_ONLY).filter(id => id !== CONFIG_HISTORY && !privileges.includes(id) && privilegesFor(features.length ? features : Object.keys(FEATURES), { write: false }).includes(id));
+      for (const id of out) console.error(`Left out for a read-only user: ${label(id)}, which allows ${PRIVILEGES[id].gives}${NOT_READ_ONLY[id].from ? ` (kept on ${NOT_READ_ONLY[id].from} and later${version ? '' : '; the version is read when the script contacts the firewall'})` : ''}.`);
+    }
+    if (!privileges.includes(CONFIG_HISTORY)) console.error(`Left out: ${label(CONFIG_HISTORY)}. Without it the NAT tools cannot read everything before 26.1, and list_backups and diff_backups cannot read the config history. Add it with --config-history.`);
+  };
+  if (opt['dry-run'] && !opt.update) { show(compute()); return; }
 
   const host = opt.host ?? process.env.OPNSENSE_HOST;
   const { OPNSENSE_ADMIN_KEY: key, OPNSENSE_ADMIN_SECRET: secret } = process.env;
@@ -401,6 +457,9 @@ async function main(argv) {
   if (!key || !secret) throw new Error('Set OPNSENSE_ADMIN_KEY and OPNSENSE_ADMIN_SECRET to an administrator\'s API key');
   const caFile = opt.ca ?? process.env.OPNSENSE_CA_PATH;
   const api = apiClient({ host, key, secret, insecure: opt.insecure, ca: caFile ? fs.readFileSync(caFile) : undefined });
+  const version = await firewallVersion(api);
+  const { privileges, readOnly } = compute(version);
+  show({ privileges, readOnly }, version);
 
   if (opt.update) {
     const u = await updateApiUser(api, { name, privileges, dryRun: opt['dry-run'], newKey: opt['new-key'] });

@@ -38,6 +38,8 @@ describe('privilegesFor', () => {
   });
 });
 
+const cli = (...args: string[]) => spawnSync(process.execPath, ['scripts/create-api-user.mjs', '--name', 'mcp', '--dry-run', ...args], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+
 describe('a user for a role', () => {
   it('has the same roles as the server, over the same features', () => {
     expect(Object.keys(ROLES)).toEqual(Object.keys(BUILT_IN_ROLES));
@@ -67,14 +69,52 @@ describe('a user for a role', () => {
     expect(() => privilegesForRoles(['constructor'])).toThrow(/Unknown role/);
   });
 
-  const cli = (...args: string[]) => spawnSync(process.execPath, ['scripts/create-api-user.mjs', '--name', 'mcp', '--dry-run', ...args], { encoding: 'utf8', env: { PATH: process.env.PATH } });
   it('works from the command line, and does not mix with --features or --read-only', () => {
     const r = cli('--role', 'firewall-admin');
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/Left out: Diagnostics: Configuration History/);
-    for (const args of [['--role', ''], ['--role', 'viewer', '--features', 'dns'], ['--role', 'viewer', '--read-only'], ['--features', 'dns', '--config-history']]) {
+    for (const args of [['--role', ''], ['--role', 'viewer', '--features', 'dns'], ['--role', 'viewer', '--read-only']]) {
       expect(cli(...args).status).toBe(1);
     }
+  });
+});
+
+describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
+  const risky = ['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager', 'page-services-acmeclient', CONFIG_HISTORY];
+
+  it('gets nothing that writes despite Deny config write or reads secrets, as viewer and with --read-only', () => {
+    for (const ids of [privilegesForRoles(['viewer']).privileges, privilegesFor(Object.keys(FEATURES), { readOnly: true })]) {
+      for (const id of risky) expect(ids).not.toContain(id);
+      expect(ids).toContain(READ_ONLY);
+      expect(ids).toContain('page-wireguard-diagnostics');
+    }
+  });
+
+  it('keeps PF tables from 26.7 on, where OPNsense checks Deny config write', () => {
+    expect(privilegesForRoles(['viewer'], { version: 'OPNsense 26.7.11p3-amd64' }).privileges).toContain('page-diagnostics-tables');
+    expect(privilegesForRoles(['viewer'], { version: 'OPNsense 26.1.11-amd64' }).privileges).not.toContain('page-diagnostics-tables');
+    expect(privilegesFor(['firewall-aliases'], { readOnly: true, version: '25.7.11' })).not.toContain('page-diagnostics-tables');
+  });
+
+  it('gets Configuration History only with --config-history, which also works with --features', () => {
+    expect(privilegesFor(['nat', 'backups'], { readOnly: true })).not.toContain(CONFIG_HISTORY);
+    expect(privilegesFor(['nat'], { readOnly: true, configHistory: true })).toContain(CONFIG_HISTORY);
+    expect(privilegesFor(['nat'])).not.toContain(CONFIG_HISTORY);
+    expect(privilegesFor(['backups'])).toContain(CONFIG_HISTORY);
+    const r = cli('--features', 'nat', '--read-only', '--config-history');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/Configuration History \(page-diagnostics-configurationhistory\)/);
+    expect(r.stderr).not.toMatch(/Left out: Diagnostics: Configuration History/);
+  });
+
+  it('a user that changes things keeps them', () => {
+    expect(privilegesForRoles(['operator']).privileges).toEqual(expect.arrayContaining(['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager']));
+  });
+
+  it('says in a dry run what it left out and why', () => {
+    const r = cli('--role', 'viewer');
+    expect(r.stderr).toMatch(/Left out for a read-only user: VPN: WireGuard: Configuration.*private keys/);
+    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept on 26.7 and later/);
   });
 });
 

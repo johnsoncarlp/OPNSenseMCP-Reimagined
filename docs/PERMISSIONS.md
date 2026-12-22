@@ -65,14 +65,14 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | `firewall-aliases` | Firewall: Aliases<br>Diagnostics: PF Table IP addresses | Firewall: Alias: Edit |  |
 | `firewall-log` | Diagnostics: Logs: Firewall: Live View<br>Diagnostics: Show States |  |  |
 | `logs` | Diagnostics: Logs: System<br>Diagnostics: Logs: Gateways<br>Status: System logs: Routing<br>Diagnostics: Log: Firewall: General<br>Services: Unbound DNS: Log File<br>Services: Dnsmasq DNS/DHCP: Log File<br>Services: DHCP: Kea Log File<br>Diagnostics: Logs: DHCP<br>Status: System logs: NTP<br>VPN: WireGuard: Log<br>Status: System logs: OpenVPN<br>Status: System logs: IPsec VPN<br>Status: System logs: PPP<br>Status: System logs: Captive portal |  | Leave out the logs you do not need. `audit` and `boot` need "All pages" before 26.7, `wireguard` on 25.1. The logs of updates and intrusion detection come with the privilege of that service, from 26.7 on also those of Monit, DHCRelay and Hostwatch (its own log privilege); before that these three need "All pages" |
-| `nat` | Firewall: NAT: Source NAT<br>Firewall: NAT: Destination NAT<br>Firewall: NAT: 1:1<br>Firewall: NAT: NPTv6<br>Diagnostics: Configuration History |  | Configuration History is for reading rules the NAT API does not list. Changing port forwards and outbound rules before 26.1 also needs SSH |
+| `nat` | Firewall: NAT: Source NAT<br>Firewall: NAT: Destination NAT<br>Firewall: NAT: 1:1<br>Firewall: NAT: NPTv6 |  | Before 26.1 the NAT tools also need "Diagnostics: Configuration History" to read the rules the NAT API does not list; it allows downloading the whole configuration, so the script adds it only with --config-history. Changing port forwards and outbound rules before 26.1 also needs SSH |
 | `interfaces` | Status: Interfaces<br>Interfaces: Assign network ports<br>Firewall: Groups<br>Interfaces: VLAN<br>Diagnostics: Netstat<br>Reporting: Traffic |  |  |
 | `vlans` | Interfaces: VLAN |  |  |
 | `devices` | Diagnostics: ARP Table<br>Interfaces: VLAN<br>Services: DHCP: Kea(v4)<br>Services: Dnsmasq DNS/DHCP: Settings<br>Services: ISC DHCPv4: Leases<br>Interfaces: Hostwatch |  | As for `dhcp`, only the privilege of the DHCP server you run is needed. "Interfaces: Hostwatch" exists from 25.7.11 on |
 | `dhcp` | Services: DHCP: Kea(v4)<br>Services: Dnsmasq DNS/DHCP: Settings<br>Services: ISC DHCPv4: Leases |  | Only the privilege of the DHCP server you run is needed: Kea, Dnsmasq or ISC |
 | `dns` | Services: Unbound<br>Status: DNS Overview<br>Diagnostics: Network Insight |  |  |
 | `routing` | System: Gateways<br>System: Gateway Groups<br>Diagnostics: Routing tables |  | `delete_route` needs "All pages" |
-| `diagnostics` | Diagnostics: Ping<br>Diagnostics: Traceroute<br>System: Gateways<br>VPN: WireGuard: Configuration<br>Diagnostics: Test Port<br>Reporting: Traffic |  |  |
+| `diagnostics` | Diagnostics: Ping<br>Diagnostics: Traceroute<br>System: Gateways<br>VPN: WireGuard: Configuration<br>VPN: WireGuard: Status<br>Diagnostics: Test Port<br>Reporting: Traffic |  | A read-only user gets "VPN: WireGuard: Status" (25.7 and later) instead of "VPN: WireGuard: Configuration", which can read the private keys: `get_wireguard_status` then shows the tunnels only |
 | `vpn` | Status: OpenVPN<br>Status: IPsec |  |  |
 | `packet-capture` | Diagnostics: Packet Capture<br>Status: Interfaces |  | A user with "Deny config write" cannot start a capture |
 | `firmware` | System: Firmware<br>System: Snapshots |  |  |
@@ -93,7 +93,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Firewall: Categories | `page-firewall-categories` |  |  |
 | Firewall: Aliases | `page-firewall-aliases` |  |  |
 | Firewall: Alias: Edit | `page-firewall-alias-edit` |  |  |
-| Diagnostics: PF Table IP addresses | `page-diagnostics-tables` |  |  |
+| Diagnostics: PF Table IP addresses | `page-diagnostics-tables` |  | saving the contents of host and network aliases before 26.7, even with "Deny config write" |
 | Diagnostics: Logs: Firewall: Live View | `page-diagnostics-logs-firewall-dynamic` |  |  |
 | Diagnostics: Show States | `page-diagnostics-showstates` |  | dropping firewall states, even with "Deny config write" |
 | Diagnostics: Logs: System | `page-diagnostics-logs-system` |  | clearing the logs |
@@ -130,6 +130,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Diagnostics: Ping | `page-diagnostics-ping` |  |  |
 | Diagnostics: Traceroute | `page-diagnostics-traceroute` |  |  |
 | VPN: WireGuard: Configuration | `page-wireguard-config` | 25.1: VPN: WireGuard | reading WireGuard private keys |
+| VPN: WireGuard: Status | `page-wireguard-diagnostics` | not in 25.1 | reloading WireGuard, even with "Deny config write" |
 | Diagnostics: Packet Capture | `page-diagnostics-packetcapture` |  | recording network traffic |
 | System: Firmware | `page-system-firmware-manualupdate` |  | updating the firewall, installing plugins and rebooting, even with "Deny config write" |
 | System: Status | `page-system-status` |  | dismissing alerts |
@@ -171,6 +172,24 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
     has other privileges as well.
 - An OPNsense privilege covers a page, both viewing and changing it, so there
   is no "view firewall rules only".
+- So a user from `--read-only` or `--role viewer` is limited, not harmless. It
+  leaves out the privileges that would let the key change the configuration
+  anyway or read secrets:
+  - "Diagnostics: PF Table IP addresses": before 26.7, OPNsense saves alias
+    contents through it without checking "Deny config write". Kept from 26.7
+    on; the script reads the version. Without it, `get_alias_contents` and
+    `find_aliases_for_ip` are refused.
+  - "VPN: WireGuard: Configuration", which reads the private keys. "VPN:
+    WireGuard: Status" (25.7 and later) takes its place, and
+    `get_wireguard_status` shows the tunnels only.
+  - "System: Trust: Certificates" and "Services: ACME Client", which read
+    private keys and DNS provider credentials. The HAProxy certificate and ACME
+    tools are refused.
+  - "Diagnostics: Configuration History", which downloads the whole
+    configuration with its secrets: only with `--config-history`.
+
+  The tools refused for lack of one of these name it. Everything marked "even
+  with Deny config write" in the table above stays possible with the key.
 
 ## Limits
 

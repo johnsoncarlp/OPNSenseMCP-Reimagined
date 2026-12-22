@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- A read-only API user from `create-api-user.mjs` (`--read-only` or `--role viewer`, the user documented for `OPNSENSE_READ_API_KEY`) could change saved alias contents on OPNsense 25.1, 25.7 and 26.1 and read WireGuard and certificate private keys (GHSA-96g5-fph4-vmmr). Such a user now leaves out "Diagnostics: PF Table IP addresses" before 26.7 (OPNsense checks "Deny config write" for it from 26.7 on), "VPN: WireGuard: Configuration" (it gets "VPN: WireGuard: Status" instead, from 25.7 on), "System: Trust: Certificates" and "Services: ACME Client". "Diagnostics: Configuration History", which downloads the whole configuration, comes only with `--config-history`, also with `--features`; before, `--features nat` added it. A tool refused for lack of one of these names the privilege, and `get_wireguard_status` shows the tunnels only. The docs no longer call the read key read-only and list what it can still do. **Existing users keep their privileges**: run `create-api-user.mjs --update` with the same options, or remove those privileges from the user's group in System > Access > Groups.
+
 ### Fixed
 - `move_firewall_rule` moves a rule before one that shares its sequence with a later rule: the rules tied with the target now go after it. The new order is checked before anything is saved, and if a move fails halfway, the old sequences are saved back, so no half-done order waits for the next apply, also when a request fails with an error. Rules sharing a number no longer pass each other while the new numbers are saved (#225).
 - `list_backups` names the missing privilege, "Diagnostics: Configuration History", when the API user lacks it, instead of a bare 403. `create-api-user.mjs --role` gives it only to `admin` or with `--config-history`; docs/ROLES.md now says which tools need it (#226).

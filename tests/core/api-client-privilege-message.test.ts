@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
+/**
+ * A read-only user from create-api-user.mjs leaves out privileges that allow
+ * more than reading (GHSA-96g5-fph4-vmmr). A 403 on their paths names the
+ * privilege and why it is left out, instead of a bare "Forbidden".
+ */
+import { describe, it, expect, jest } from '@jest/globals';
+
+const get = jest.fn<(...args: any[]) => Promise<any>>();
+const post = jest.fn<(...args: any[]) => Promise<any>>();
+jest.unstable_mockModule('axios', () => ({
+  default: {
+    create: jest.fn(() => ({
+      get, post,
+      interceptors: { request: { use: jest.fn() }, response: { use: jest.fn() } },
+    })),
+  },
+}));
+
+const { OPNSenseAPIClient } = await import('../../src/api/client.js');
+const client = () => new OPNSenseAPIClient({ host: 'https://192.0.2.1', apiKey: 'key', apiSecret: 'secret' });
+const forbidden = { status: 403, statusText: 'Forbidden', headers: {}, data: { status: 403, message: 'Forbidden' } };
+
+describe('a refused privilege', () => {
+  it.each([
+    ['post', '/firewall/alias_util/list/blocked', /"Diagnostics: PF Table IP addresses".*26\.7/],
+    ['get', '/wireguard/general/get', /"VPN: WireGuard: Configuration".*WireGuard: Status/],
+    ['get', '/trust/cert/search', /"System: Trust: Certificates".*private keys/],
+    ['get', '/acmeclient/settings/get', /"Services: ACME Client"/],
+    ['get', '/core/backup/backups/this', /"Diagnostics: Configuration History".*--config-history/],
+  ])('%s %s names it', async (method, path, message) => {
+    (method === 'get' ? get : post).mockResolvedValueOnce(forbidden);
+    const c = client();
+    await expect(method === 'get' ? c.get(path) : c.post(path, {})).rejects.toThrow(message);
+  });
+
+  it('leaves other refusals as OPNsense words them', async () => {
+    get.mockResolvedValueOnce(forbidden);
+    await expect(client().get('/core/firmware/info')).rejects.toThrow(/^Forbidden$/);
+  });
+});

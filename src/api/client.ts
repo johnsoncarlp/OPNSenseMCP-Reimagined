@@ -53,6 +53,27 @@ export function redactPayload(data: unknown): unknown {
     [k, SECRET_KEY.test(k) && (v === null || typeof v !== 'object') ? '[redacted]' : redactPayload(v)]));
 }
 
+/**
+ * Privileges that a read-only user from create-api-user.mjs leaves out, because
+ * they allow more than reading. A 403 on these paths names the privilege.
+ */
+const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }> = [
+  { prefix: '/firewall/alias_util/', name: 'Diagnostics: PF Table IP addresses',
+    why: 'Before OPNsense 26.7 it also lets the key save alias contents despite "Deny config write", so a read-only user has it only from 26.7 on.' },
+  { prefix: '/wireguard/', name: 'VPN: WireGuard: Configuration',
+    why: 'It also lets the key read the WireGuard private keys, so a read-only user gets "VPN: WireGuard: Status" instead (25.7 and later), which shows the handshakes only.' },
+  { prefix: '/trust/', name: 'System: Trust: Certificates',
+    why: 'It also lets the key read certificate private keys, so a read-only user does not get it.' },
+  { prefix: '/acmeclient/', name: 'Services: ACME Client',
+    why: 'It also lets the key read ACME account keys and DNS provider credentials, so a read-only user does not get it.' },
+  { prefix: '/core/backup/', name: 'Diagnostics: Configuration History',
+    why: 'It also lets the key download the whole configuration with its secrets; create-api-user.mjs adds it with --config-history.' },
+];
+
+function privilegeFor(path: string): { name: string; why: string } | undefined {
+  return LEFT_OUT_OF_READ_ONLY.find(p => path.startsWith(p.prefix));
+}
+
 export class OPNSenseAPIError extends Error {
   constructor(
     message: string,
@@ -216,7 +237,11 @@ export class OPNSenseAPIClient {
    * does not follow redirects (they would resend the API credentials), so say
    * where the firewall pointed and what to configure instead.
    */
-  private errorMessageFor(response: { status: number; statusText?: string; headers?: any; data?: any }): string {
+  private errorMessageFor(response: { status: number; statusText?: string; headers?: any; data?: any }, path = ''): string {
+    if (response.status === 403) {
+      const needed = privilegeFor(path);
+      if (needed) return `Forbidden: the API user lacks the privilege "${needed.name}". ${needed.why}`;
+    }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers?.location ?? response.headers?.Location;
       const target = typeof location === 'string' && location ? ` to ${location}` : '';
@@ -458,7 +483,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('GET', path, undefined, undefined, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -509,7 +534,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('POST', path, undefined, data, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -548,7 +573,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('PUT', path, undefined, data, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -586,7 +611,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('DELETE', path, undefined, undefined, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -678,7 +703,7 @@ export class OPNSenseAPIClient {
       let body: any = data.toString('utf8');
       try { body = JSON.parse(body); } catch { /* not JSON: keep the text */ }
       if (response.status >= 300 && response.status < 400) {
-        throw new OPNSenseAPIError(this.errorMessageFor(response), response.status, body);
+        throw new OPNSenseAPIError(this.errorMessageFor(response, path), response.status, body);
       }
       const detail = (typeof body === 'object' && body !== null ? this.extractErrorMessage(body) : String(body).slice(0, 200)) || response.statusText;
       throw new OPNSenseAPIError(`GET ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}`, response.status, body);
