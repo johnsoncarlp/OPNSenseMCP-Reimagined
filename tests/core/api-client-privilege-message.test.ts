@@ -57,5 +57,7 @@ describe('a refused privilege', () => {
   it('leaves other refusals as OPNsense words them', async () => {
     get.mockResolvedValueOnce(forbidden);
     await expect(client().get('/firewall/category/search_item')).rejects.toThrow(/^Forbidden$/);
+    get.mockResolvedValueOnce(forbidden);
+    await expect(client().get('/firewall/alias/reconfigure')).rejects.toThrow(/^Forbidden$/);
   });
 });

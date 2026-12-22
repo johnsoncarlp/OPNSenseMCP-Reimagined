@@ -12,7 +12,7 @@ import {
 } from '../../src/utils/opnsense-version.js';
 import { listPrompts } from '../../src/prompts/index.js';
 import { FEATURES, TOOLS, TOOL_GATES } from '../../src/features/index.js';
-import { FEATURES as PERMISSIONS, NO_PRIVILEGES, PRIVILEGES, ROLES, privilegesForRoles } from '../create-api-user.mjs';
+import { FEATURES as PERMISSIONS, NOT_READ_ONLY, NO_PRIVILEGES, PRIVILEGES, ROLES, privilegesForRoles } from '../create-api-user.mjs';
 
 const groups = new Map(FEATURES.map(f => [f.title, TOOLS.filter(t => t.feature === f)
   .map(t => ({ name: t.definition.name, description: t.definition.description ?? '', writes: t.writes, requires: t.requires }))]));
@@ -111,10 +111,24 @@ const filledFeatures = fillMarkers(PERMISSIONS_MD, 'permissions', permissions);
 
 // docs/PERMISSIONS.md: the exact privileges of a user for each role, per OPNsense release,
 // as create-api-user.mjs --role grants them, for anyone who creates the user by hand.
-const RELEASES: Array<[string, string]> = [
-  ['25.1', '25.1.12'], ['25.7', '25.7.11'], ['26.1–26.1.10', '26.1.10'], ['26.1.11+', '26.1.11'], ['26.7', '26.7'],
-  ['26.7.1–26.7.8', '26.7.8'], ['26.7.9', '26.7.9'], ['26.7.10+', '26.7.10'],
-];
+// The columns start at each supported release line and at every version where a
+// read-only rule changes, so no cut-off can fall inside a column. Each column is
+// computed at its first version, and the rules only change at column edges.
+const LINES = ['25.1', '25.7', '26.1', '26.7'];
+const num = (v: string) => { const [a, b, c = 0] = v.split('.').map(Number); return [a, b, c]; };
+const cmp = (x: string, y: string) => { const a = num(x), b = num(y); return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; };
+const edges = [...new Set([...LINES, ...Object.values(NOT_READ_ONLY as Record<string, { keepFrom?: string; keepUntil?: string }>)
+  .flatMap(r => [r.keepFrom, r.keepUntil]).filter((v): v is string => !!v)])]
+  .map(v => num(v).join('.')).filter((v, i, a) => a.indexOf(v) === i).sort(cmp);
+const short = (v: string) => v.replace(/\.0$/, '');
+const RELEASES: Array<[string, string]> = edges.map((v, i) => {
+  const next = edges[i + 1];
+  const [a, b, c] = num(v);
+  if (!next) return [c === 0 ? short(v) : `${short(v)}+`, v];
+  const [na, nb, nc] = num(next);
+  if (na === a && nb === b) return [nc - 1 === c ? short(v) : `${short(v)}–${a}.${b}.${nc - 1}`, v];
+  return [c === 0 ? short(v) : `${short(v)}+`, v];  // up to the next release line
+});
 let rolesTable = '';
 for (const role of Object.keys(ROLES)) {
   const sets = RELEASES.map(([, v]) => new Set<string>(privilegesForRoles([role], { version: v }).privileges));
