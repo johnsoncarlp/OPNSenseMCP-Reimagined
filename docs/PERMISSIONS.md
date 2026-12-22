@@ -500,6 +500,14 @@ granted for GET only to close this; until then, the steps below limit it.
 
 ## Limits
 
+- A read-only user or viewer from the script is refused, by design, for
+  `list_kea_reservations` and `list_kea_leases` from 26.1.5 on, and for
+  `list_firewall_aliases` and `get_firewall_alias`: OPNsense has no narrower
+  privilege for them. "Services: DHCP: Kea(v4)" covers leases and settings
+  alike, and the settings carry the DDNS secret. "Firewall: Aliases" also
+  shows URL table passwords and the GeoIP key. The refusal names the
+  privilege and the key. `get_alias_contents` and `find_aliases_for_ip` still
+  work for a viewer from 26.7.1.
 - On 25.1 a read-only user has no WireGuard status: there it is part of "VPN:
   WireGuard", which shows the private keys. `get_wireguard_status` says so.
   Not supported for a viewer on 25.1, which leaves the support window with 27.1.
