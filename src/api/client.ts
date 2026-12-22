@@ -109,6 +109,8 @@ export const POST_READS: ReadonlyArray<{ route: string; why: string }> = [
 ];
 
 /** The tool a request is made for, when that tool only reads (#238). Set by the tool registry. */
+const tlsWarned = new Set<string>();
+
 export const readOnlyTool = new AsyncLocalStorage<{ tool: string }>();
 
 export class OPNSenseAPIError extends Error {
@@ -186,10 +188,12 @@ export class OPNSenseAPIClient {
     if (this.config.caPath) {
       httpsAgentOptions.ca = fs.readFileSync(this.config.caPath);
     }
+    // Once per process: with two keys there are two clients for the same host.
+    const warnOnce = (message: string) => { if (!tlsWarned.has(message)) { tlsWarned.add(message); logger.warn(message); } };
     if (/^http:\/\//i.test(this.config.host)) {
-      logger.warn('OPNSENSE_HOST uses http://: the API key and secret are sent unencrypted. Use https://.');
+      warnOnce('OPNSENSE_HOST uses http://: the API key and secret are sent unencrypted. Use https://.');
     } else if (this.config.verifySsl === false) {
-      logger.warn('TLS certificate verification is off (OPNSENSE_VERIFY_SSL=false or verifySsl: false): anyone on the network path can impersonate the firewall and read the API key and secret. Set OPNSENSE_CA_PATH instead.');
+      warnOnce('TLS certificate verification is off (OPNSENSE_VERIFY_SSL=false or verifySsl: false): anyone on the network path can impersonate the firewall and read the API key and secret. Set OPNSENSE_CA_PATH instead.');
     }
     if (this.config.clientCertPfxPath) {
       httpsAgentOptions.pfx = fs.readFileSync(this.config.clientCertPfxPath);
