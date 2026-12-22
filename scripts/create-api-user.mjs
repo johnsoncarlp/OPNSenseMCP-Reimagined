@@ -243,6 +243,11 @@ export async function createApiUser(api, { name, privileges }) {
     const uid = (await rows('user')).find(r => r.name === name)?.uid;
     if (!uid) throw new Error('The new user has no uid.');
     await add('group', { name, priv: grant.join(','), member: String(uid), description: 'MCP server privileges' });
+    const also = await otherGroups(api, uid, name);
+    if (also.length) {
+      throw new Error(`The new user got uid ${uid}, which is also a member of ${also.map(g => `"${g}"`).join(', ')}, probably left there by a deleted user, `
+        + 'so it would have those privileges too. Remove that uid from those groups in System > Access > Groups, then run this again.');
+    }
     const made = await api('POST', `auth/user/add_api_key/${encodeURIComponent(name)}`, {});
     if (!made.key || !made.secret) throw new Error('OPNsense did not return an API key.');
     return { key: made.key, secret: made.secret, granted: grant, missing };
@@ -254,6 +259,21 @@ export async function createApiUser(api, { name, privileges }) {
 
 /** Selected keys of an OPNsense option list ({ key: { value, selected } }). */
 const selected = options => Object.keys(options ?? {}).filter(k => Number(options[k]?.selected) === 1);
+
+/**
+ * The other groups `uid` is a member of. OPNsense reuses the uid of a deleted
+ * user, and a group can still list a deleted user's uid, so a new user could
+ * get that group's privileges, such as those of admins.
+ */
+async function otherGroups(api, uid, own) {
+  const groups = (await api('POST', 'auth/group/search', { current: 1, rowCount: -1, searchPhrase: '' })).rows ?? [];
+  const found = [];
+  for (const g of groups.filter(g => g.name !== own)) {
+    const members = selected((await api('GET', `auth/group/get/${g.uuid}`)).group?.member);
+    if (members.includes(String(uid))) found.push(g.name);
+  }
+  return found;
+}
 
 /**
  * Brings the group of a user made by createApiUser up to date (#231): sets its
@@ -275,6 +295,11 @@ export async function updateApiUser(api, { name, privileges, dryRun = false, new
   const others = members.filter(m => m !== uid);
   if (others.length) {
     throw new Error(`Group "${name}" also has other members (uid ${others.join(', ')}), whose privileges would change too. Nothing was changed.`);
+  }
+  const also = await otherGroups(api, uid, name);
+  if (also.length) {
+    throw new Error(`User "${name}" (uid ${uid}) is also a member of ${also.map(g => `"${g}"`).join(', ')}, so it has those privileges too. `
+      + 'Remove it there in System > Access > Groups first. Nothing was changed.');
   }
   const offered = current.priv ?? {};
   const grant = privileges.filter(p => Object.hasOwn(offered, p));

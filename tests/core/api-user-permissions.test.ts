@@ -119,6 +119,16 @@ describe('createApiUser', () => {
     expect(f.paths()).toEqual(['auth/group/get']);
   });
 
+  it('undoes everything when the new uid is also in another group, such as admins', async () => {
+    const f = fakeAuth({ answers: {
+      'auth/group/search': { rows: [{ name: 'admins', uuid: 'g-admins' }] },
+      'auth/group/get/g-admins': { group: { member: { 0: { selected: 1 }, 2001: { selected: 1 } } } },
+    } });
+    await expect(createApiUser(f.api, { name: 'mcp', privileges })).rejects.toThrow(/uid 2001, which is also a member of "admins"/);
+    expect(f.paths().filter(p => p.includes('/del/'))).toEqual(['auth/group/del/group-1', 'auth/user/del/user-1']);
+    expect(f.paths().some(p => p.includes('add_api_key'))).toBe(false);
+  });
+
   it('does not touch an existing user', async () => {
     const f = fakeAuth({ existing: ['mcp'] });
     await expect(createApiUser(f.api, { name: 'mcp', privileges })).rejects.toThrow(/already exists/);
@@ -206,6 +216,15 @@ describe('updateApiUser (#231)', () => {
     const f = fakeExisting({ has: before, ...opts });
     await expect(updateApiUser(f.api, { name: 'mcp', privileges: now })).rejects.toThrow(message);
     expect(f.paths().filter(p => p.includes('/set/') || p.includes('add_api_key'))).toEqual([]);
+  });
+
+  it('changes nothing when the user is also in another group', async () => {
+    const f = fakeExisting({ has: before, answers: {
+      'auth/group/search': { rows: [{ name: 'mcp', uuid: 'group-1' }, { name: 'admins', uuid: 'g-admins' }] },
+      'auth/group/get/g-admins': { group: { member: { 0: { selected: 1 }, 2000: { selected: 1 } } } },
+    } });
+    await expect(updateApiUser(f.api, { name: 'mcp', privileges: now })).rejects.toThrow(/also a member of "admins"/);
+    expect(f.paths().filter(p => p.includes('/set/'))).toEqual([]);
   });
 
   it('refuses a name with no user or group', async () => {
