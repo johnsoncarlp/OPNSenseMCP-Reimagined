@@ -418,9 +418,9 @@ granted for GET only to close this; until then, the steps below limit it.
 ### What this server and the script do about it
 
 - **The server's read tools send only reads.** A tool that only reads may
-  send GET and five POSTs that OPNsense answers only as POST and that only
-  read: firewall states, alias references, IPsec phase 2 entries, the DNS
-  blocklist test and log files (each checked in OPNsense's source for every
+  send GET and six POSTs that only read and that OPNsense handles fully only
+  as POST: firewall states, alias references, IPsec phase 2 entries, the DNS
+  blocklist test, DNS queries of one client, and log files (each checked in OPNsense's source for every
   supported release). Anything else is refused before it is sent, whatever the
   mode or role. `OPNSENSE_READ_ONLY=true` and the `viewer` role refuse every
   change and every job on the firewall (ping, traceroute, the port probe,

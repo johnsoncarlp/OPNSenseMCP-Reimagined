@@ -182,6 +182,7 @@ describe('OPNSenseAPIClient.isPostRead (#238)', () => {
     '/firewall/aliasUtil/findReferences',
     '/ipsec/sessions/search_phase2',
     '/unbound/diagnostics/test_blocklist',
+    '/unbound/overview/search_queries',
     '/diagnostics/log/core/system',
     '/diagnostics/log/wireguard/wireguard',
   ])('treats %s as a read', (path) => {

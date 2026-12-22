@@ -35,7 +35,7 @@ top of them is covered automatically — including any added later.
 ## OPNSenseAPIClient (`src/api/client.ts`)
 
 Reads go out as GET; searches too, through `OPNSenseAPIClient.search()`.
-Five reads that OPNsense answers only as POST (`POST_READS` and log files,
+Six reads that OPNsense handles fully only as POST (`POST_READS` and log files,
 matched exactly by `isPostRead()`) pass every mode. Every other POST, PUT or
 DELETE is a change.
 

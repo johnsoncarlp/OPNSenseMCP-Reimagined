@@ -7,15 +7,15 @@ import { featureHarness } from '../../helpers/feature-harness.js';
 
 const now = Math.floor(Date.now() / 1000);
 const q = (domain: string, action = 'Pass', age = 0) => ({ time: now - age, client: 'pc', domain, type: 'A', action, source: 'Recursion', rcode: 'NOERROR', resolve_time_ms: 5, blocklist: action === 'Block' ? 'List' : null, policy: '' });
-const run = (rows: unknown[], enabled = '1') => featureHarness(dns, { readOnly: true, api: { 'GET /unbound/overview/search_queries': { rows }, 'GET /unbound/overview/is_enabled': { enabled } } });
+const run = (rows: unknown[], enabled = '1') => featureHarness(dns, { readOnly: true, api: { 'POST /unbound/overview/search_queries': { rows }, 'GET /unbound/overview/is_enabled': { enabled } } });
 
 describe('search_dns_queries', () => {
   it('filters on outcome and age, and passes the text on', async () => {
     const fw = run([q('a.example', 'Block'), q('b.example'), q('c.example', 'Block', 7200)]);
     const r = JSON.parse(await fw.text('search_dns_queries', { search: 'example', action: 'Block', hours: 1 }));
     expect(r).toMatchObject({ matched: 1, queries: [{ domain: 'a.example', blocklist: 'List', ms: 5 }] });
-    // A search is a GET (#238): its parameters arrive as query-string text.
-    expect(fw.requests[0].body).toEqual({ current: '1', rowCount: '-1', searchPhrase: 'example' });
+    // A POST read (#238): OPNsense filters by client and period only on JSON numbers.
+    expect(fw.requests[0].body).toEqual({ current: 1, rowCount: -1, searchPhrase: 'example' });
   });
   it('asks for one client with the period OPNsense needs, as numbers', async () => {
     const fw = run([q('a.example')]);

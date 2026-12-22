@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
-// A tool that only reads may send GET and the five POST reads, nothing else,
+// A tool that only reads may send GET and the POST reads, nothing else,
 // whatever the mode or role (#238). Real client; only its HTTP transport is faked.
 import { describe, it, expect } from '@jest/globals';
 import { OPNSenseAPIClient, readOnlyTool } from '../../src/api/client.js';

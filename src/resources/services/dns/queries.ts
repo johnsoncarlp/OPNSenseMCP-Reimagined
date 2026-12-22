@@ -32,7 +32,8 @@ export class DnsQueryResource {
     const limit = Math.min(Math.max(Math.trunc(q.limit || 50), 1), 1000);
     const now = Math.floor(Date.now() / 1000);
     const hours = q.hours || 24;
-    const r: any = await this.client.search('/unbound/overview/search_queries', {
+    // A POST read (#238): OPNsense applies the client and period only when they arrive as JSON numbers.
+    const r: any = await this.client.post('/unbound/overview/search_queries', {
       current: 1, rowCount: -1, searchPhrase: q.search ?? '',
       // OPNsense uses these three together or not at all.
       ...(q.client ? { client: q.client, timeStart: now - Math.round(hours * 3600), timeEnd: now } : {}),

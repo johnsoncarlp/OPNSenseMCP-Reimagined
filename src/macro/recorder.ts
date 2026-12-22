@@ -42,7 +42,7 @@ function failureInAnswer(call: APICall, response: any): string | undefined {
   return undefined;
 }
 
-/** A POST that only reads (#238): the five in POST_READS. */
+/** A POST that only reads (#238): POST_READS and log files. */
 const onlyReads = (path: string): boolean => OPNSenseAPIClient.isPostRead(path);
 
 export class MacroRecorder implements IMacroRecorder {

@@ -40,6 +40,7 @@ describe('a refused privilege', () => {
     ['get', '/diagnostics/packet_capture/search_jobs', /"Diagnostics: Packet Capture".*contents/],
     ['get', '/firewall/alias_util/list/x', /"Diagnostics: PF Table IP addresses".*26\.7\.1,/],
     ['get', '/monit/settings/get', /"Services: Monit".*passwords/],
+    ['get', '/wireguard/service/show', /"VPN: WireGuard: Status \(on 25\.1: VPN: WireGuard\)".*25\.7/],
   ])('%s %s names it', async (method, path, message) => {
     (method === 'get' ? get : post).mockResolvedValueOnce(forbidden);
     const c = client();

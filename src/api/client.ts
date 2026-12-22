@@ -68,6 +68,9 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
     why: `${RO}saving the blocklist before OPNsense 26.7.1, despite "Deny config write"; from 26.7.1 on it keeps it.` },
   ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
     .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11, despite "Deny config write"; from 26.1.11 on it keeps it.` })),
+  // On 25.1 WireGuard's status is part of "VPN: WireGuard", which shows the private keys; 25.7 split it off.
+  { prefix: '/wireguard/service/', name: 'VPN: WireGuard: Status (on 25.1: VPN: WireGuard)',
+    why: `${RO}reading the WireGuard private keys on OPNsense 25.1, where the status is part of "VPN: WireGuard"; from 25.7 on it keeps "VPN: WireGuard: Status".` },
   // Read secrets
   { prefix: '/kea/', name: 'Services: DHCP: Kea(v4)', why: `${RO}reading the DDNS key secret from OPNsense 26.1.5 on; before 26.1.5 it keeps it.` },
   ...['/wireguard/general/', '/wireguard/server/', '/wireguard/client/'].map(prefix => ({ prefix, name: 'VPN: WireGuard: Configuration',
@@ -94,13 +97,14 @@ function privilegeFor(path: string): { name: string; why: string } | undefined {
 /**
  * The POSTs that only read (#238), found in OPNsense's source for 25.1, 25.7,
  * 26.1 and 26.7. Every other read goes out as GET. Log files
- * (diagnostics/log/<module>/<name>) are the fifth; isPostRead() matches them
+ * (diagnostics/log/<module>/<name>) are one more; isPostRead() matches them
  * by shape, because the module and log name vary.
  */
 export const POST_READS: ReadonlyArray<{ route: string; why: string }> = [
   { route: 'diagnostics/firewall/querystates', why: 'FirewallController::queryStatesAction lists states; it answers only a POST (isPost) and kills nothing.' },
   { route: 'firewall/aliasutil/findreferences', why: 'AliasUtilController::findReferencesAction looks up which aliases hold an address; it reads the address from POST only.' },
   { route: 'ipsec/sessions/searchphase2', why: 'SessionsController::searchPhase2Action lists the child SAs of the tunnel whose id it reads from POST only.' },
+  { route: 'unbound/overview/searchqueries', why: 'OverviewController::searchQueriesAction lists recorded DNS queries; it filters by client and period only when timeStart and timeEnd are integers (is_int), which only a JSON POST body gives.' },
   { route: 'unbound/diagnostics/testblocklist', why: 'DiagnosticsController::testBlocklistAction asks Unbound whether a domain is blocked; it answers only a POST and saves nothing.' },
 ];
 
@@ -367,7 +371,7 @@ export class OPNSenseAPIClient {
   /**
    * Whether a POST only reads (#238). OPNsense's privileges cover a page for
    * GET and POST alike, so this server decides by verb: a read sends GET.
-   * These five actions read but answer only a POST; each was checked in
+   * These actions read but work only as a POST; each was checked in
    * OPNsense's source for every supported release, and none of them changes
    * anything (the reason is with each entry in POST_READS). Nothing else
    * counts: searches go out as GET through search().
