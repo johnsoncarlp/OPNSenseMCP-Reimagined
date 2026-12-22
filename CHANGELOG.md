@@ -49,6 +49,7 @@ Safer firewall changes: roles that limit what a server may do, separate keys for
 - `create_firewall_alias` creates an external alias, which has no entries: `content` was required for every type.
 - `create_firewall_rule` and `create_firewall_preset` find an interface by its description, and refuse an unknown name with the list of interfaces (#210).
 - `list_firewall_rules` shows every interface of a rule instead of the first, and the names of its categories instead of one UUID (#210).
+- On OPNsense 25.1, a limited API user from `create-api-user.mjs` now sees only the tools its release has. The server could not read the version with that user's privileges, so it offered tools from newer releases, which then failed with "Endpoint not found".
 
 ## [1.3.0] - 2026-12-21
 

@@ -145,8 +145,19 @@ describe('OPNSenseAPIClient.detectVersion', () => {
     );
   });
 
+  it('tries the 25.1 spelling, which is what "Lobby: Dashboard" allows there', async () => {
+    mockAxiosInstance.get
+      .mockResolvedValueOnce({ status: 403, statusText: 'Forbidden', data: {}, headers: {} })
+      .mockResolvedValueOnce({ status: 200, statusText: 'OK', data: { versions: ['OPNsense 25.1.12-amd64'] } });
+    const client = new OPNSenseAPIClient(baseConfig());
+    expect(await client.detectVersion(undefined)).toBe('OPNsense 25.1.12-amd64');
+    expect(mockAxiosInstance.get).toHaveBeenLastCalledWith('/diagnostics/system/systemInformation', expect.anything());
+  });
+
   it('returns null when the fallback is denied too', async () => {
-    mockAxiosInstance.get.mockResolvedValueOnce({ status: 403, statusText: 'Forbidden', data: {}, headers: {} });
+    mockAxiosInstance.get
+      .mockResolvedValueOnce({ status: 403, statusText: 'Forbidden', data: {}, headers: {} })
+      .mockResolvedValueOnce({ status: 403, statusText: 'Forbidden', data: {}, headers: {} });
     const client = new OPNSenseAPIClient(baseConfig());
     expect(await client.detectVersion(undefined)).toBeNull();
   });

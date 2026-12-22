@@ -975,18 +975,24 @@ export class OPNSenseAPIClient {
    * their API. `known` is what testConnection() already read from
    * core/firmware/info; when that probe was denied (least-privilege key) fall
    * back to diagnostics/system/system_information (24.7+), whose `versions[0]`
-   * is e.g. "OPNsense 26.7.10p1-amd64". Returns null if neither is readable;
-   * callers must then treat the version as unknown, not as old.
+   * is e.g. "OPNsense 26.7.10p1-amd64". "Lobby: Dashboard" allows it, but up
+   * to 25.1 that privilege names the path systemInformation, and OPNsense
+   * matches privileges against the path as sent, so that spelling is tried
+   * next. Returns null if none is readable; callers must then treat the
+   * version as unknown, not as old.
    */
   async detectVersion(known?: string): Promise<string | null> {
     if (known) return known;
-    try {
-      const info = await this.get<any>('/diagnostics/system/system_information');
-      const first = Array.isArray(info?.versions) ? info.versions[0] : undefined;
-      return typeof first === 'string' && first ? first : null;
-    } catch {
-      return null;
+    for (const path of ['/diagnostics/system/system_information', '/diagnostics/system/systemInformation']) {
+      try {
+        const info = await this.get<any>(path);
+        const first = Array.isArray(info?.versions) ? info.versions[0] : undefined;
+        if (typeof first === 'string' && first) return first;
+      } catch {
+        // refused or absent: try the next spelling
+      }
     }
+    return null;
   }
 
   /**
