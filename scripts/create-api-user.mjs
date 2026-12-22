@@ -87,10 +87,10 @@ export const NO_PRIVILEGES = {
 export const PRIVILEGES = {
   'page-system-login-logout': { name: 'Lobby: Dashboard' },
   [READ_ONLY]: { name: 'System: Deny config write' },
-  'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
+  'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
   'page-firewall-rules': { name: 'Firewall: Rules [legacy]', older: 'before 26.7: Firewall: Rules' },
   'page-firewall-categories': { name: 'Firewall: Categories' },
-  'page-firewall-aliases': { name: 'Firewall: Aliases' },
+  'page-firewall-aliases': { name: 'Firewall: Aliases', gives: 'reading the user names and passwords of URL table aliases and the GeoIP download key' },
   'page-firewall-alias-edit': { name: 'Firewall: Alias: Edit' },
   'page-diagnostics-tables': { name: 'Diagnostics: PF Table IP addresses', gives: 'saving the contents of host and network aliases before 26.7.1, even with "Deny config write"' },
   'page-diagnostics-logs-firewall-dynamic': { name: 'Diagnostics: Logs: Firewall: Live View' },
@@ -109,10 +109,10 @@ export const PRIVILEGES = {
   'page-status-systemlogs-ipsecvpn': { name: 'Status: System logs: IPsec VPN', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
   'page-status-systemlogs-ppp': { name: 'Status: System logs: PPP', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
   'page-status-systemlogs-portalauth': { name: 'Status: System logs: Captive portal', gives: 'clearing the log before 26.7.10, even with "Deny config write"' },
-  'page-filter-snat-api': { name: 'Firewall: NAT: Source NAT', older: '25.x: Firewall: Automation: Source NAT', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
-  'page-firewall-nat-portforward-edit': { name: 'Firewall: NAT: Destination NAT', older: '25.x: Firewall: NAT: Port Forward: Edit', gives: 'rolling back the stored rules from 26.1 to 26.1.10, even with "Deny config write"' },
-  'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
-  'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
+  'page-filter-snat-api': { name: 'Firewall: NAT: Source NAT', older: '25.x: Firewall: Automation: Source NAT', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
+  'page-firewall-nat-portforward-edit': { name: 'Firewall: NAT: Destination NAT', older: '25.x: Firewall: NAT: Port Forward: Edit', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
+  'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
+  'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
   'page-diagnostics-configurationhistory': { name: 'Diagnostics: Configuration History', gives: 'downloading the whole configuration, with its password hashes and keys, and reverting to an older one' },
   'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on' },
   'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings', gives: 'stopping Dnsmasq, even with "Deny config write"' },
@@ -122,7 +122,7 @@ export const PRIVILEGES = {
   'page-system-gatewaygroups': { name: 'System: Gateway Groups', gives: 'applying the gateway groups again, even with "Deny config write"' },
   'page-diagnostics-routingtables': { name: 'Diagnostics: Routing tables' },
   'page-status-interfaces': { name: 'Status: Interfaces', gives: 'reconfiguring an interface, even with "Deny config write"' },
-  'page-interfaces-assignnetworkports': { name: 'Interfaces: Assign network ports' },
+  'page-interfaces-assignnetworkports': { name: 'Interfaces: Assign network ports', gives: 'applying pending interface assignments before 26.7.5, even with "Deny config write"' },
   'page-interfaces-groups-edit': { name: 'Firewall: Groups', older: '25.1: Interfaces: Groups: Edit', gives: 'applying the interface groups again, even with "Deny config write"' },
   'page-interfaces-vlan-edit': { name: 'Interfaces: VLAN', gives: 'applying the VLAN settings again, even with "Deny config write"' },
   'page-diagnostics-arptable': { name: 'Diagnostics: ARP Table' },
@@ -163,11 +163,12 @@ export const NOT_READ_ONLY = {
   // Saves, changes or operates something without checking "Deny config write"
   // (kept from the release that checks it)
   'page-diagnostics-tables': { keepFrom: '26.7.1' },
-  'page-filter-api': { keepFrom: '26.1.11' },
-  'page-filter-snat-api': { keepFrom: '26.1.11' },
-  'page-firewall-nat-1-1-edit': { keepFrom: '26.1.11' },
-  'page-firewall-nat-npt': { keepFrom: '26.1.11' },
-  'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11' },  // no API before 26.1
+  'page-filter-api': { keepFrom: '26.1.11', keepUntil: '26.7' },
+  'page-filter-snat-api': { keepFrom: '26.1.11', keepUntil: '26.7' },
+  'page-firewall-nat-1-1-edit': { keepFrom: '26.1.11', keepUntil: '26.7' },
+  'page-firewall-nat-npt': { keepFrom: '26.1.11', keepUntil: '26.7' },
+  'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11', keepUntil: '26.7' },  // no API before 26.1
+  'page-interfaces-assignnetworkports': { keepFrom: '26.7.5' },  // no API before 26.7
   'page-system-status': { keepFrom: '26.7.9' },
   'page-diagnostics-logs-system': { keepFrom: '26.7.10' },
   'page-diagnostics-logs-gateways': { keepFrom: '26.7.10' },
@@ -208,6 +209,7 @@ export const NOT_READ_ONLY = {
   'page-diagnostics-testport': {},
   'page-diagnostics-packetcapture': {},
   // Reads secrets
+  'page-firewall-aliases': {},
   'page-wireguard-config': {},
   'page-system-certmanager': {},
   'page-services-acmeclient': {},
@@ -234,7 +236,8 @@ function atLeast(version, from) {
 function safeForReadOnly(id, version) {
   const rule = NOT_READ_ONLY[id];
   if (!rule) return true;
-  if (rule.keepFrom) return atLeast(version, rule.keepFrom);
+  // keepUntil: a later release line lost the check again (26.7 rebuilt the rule apply without it).
+  if (rule.keepFrom) return atLeast(version, rule.keepFrom) && !(rule.keepUntil && atLeast(version, rule.keepUntil));
   return false;
 }
 
@@ -517,7 +520,7 @@ async function main(argv) {
       const out = Object.keys(NOT_READ_ONLY).filter(id => id !== CONFIG_HISTORY && !privileges.includes(id) && privilegesFor(features.length ? features : Object.keys(FEATURES), { write: false }).includes(id));
       for (const id of out) {
         const r = NOT_READ_ONLY[id];
-        const when = r.keepFrom ? ` (kept from ${r.keepFrom} on` : '';
+        const when = r.keepFrom ? (r.keepUntil ? ` (kept from ${r.keepFrom} until before ${r.keepUntil}` : ` (kept from ${r.keepFrom} on`) : '';
         console.error(`Left out for a read-only user: ${label(id)}, which allows ${PRIVILEGES[id].gives}${when ? `${when}${version ? '' : '; the version is read when the script contacts the firewall'})` : ''}.`);
       }
     }

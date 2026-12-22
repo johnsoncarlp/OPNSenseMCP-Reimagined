@@ -77,7 +77,7 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
   { prefix: '/dhcpv4/leases/', name: 'Services: ISC DHCPv4: Leases', why: `${RO}deleting leases, despite "Deny config write".` },
   { prefix: '/monit/', name: 'Services: Monit', why: `${RO}reading the mail server and Monit passwords.` },
   ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
-    .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11, despite "Deny config write"; from 26.1.11 on it keeps it.` })),
+    .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11 and applying pending rule changes on 26.7, despite "Deny config write"; it keeps it on 26.1.11 and later 26.1 releases.` })),
   { prefix: '/kea/', name: 'Services: DHCP: Kea(v4)', why: `${RO}stopping Kea, despite "Deny config write", and from OPNsense 26.1.5 on reading the DDNS key secret.` },
   { prefix: '/unbound/', name: 'Services: Unbound', why: `${RO}stopping Unbound, despite "Deny config write" (and before 26.7.1 saving the blocklist). "Status: DNS Overview" is left out too: it resets the statistics.` },
   { prefix: '/dnsmasq/', name: 'Services: Dnsmasq DNS/DHCP: Settings', why: `${RO}stopping Dnsmasq, despite "Deny config write".` },
@@ -95,6 +95,9 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
   { prefix: '/diagnostics/portprobe/', name: 'Diagnostics: Test Port', why: `${RO}opening test connections from the firewall.` },
   { prefix: '/diagnostics/packet_capture/', name: 'Diagnostics: Packet Capture', why: `${RO}capturing traffic, contents included.` },
   { prefix: '/diagnostics/log/', name: 'Diagnostics: Logs (the one for this log)', why: `${RO}clearing the log before OPNsense 26.7.10, despite "Deny config write"; from 26.7.10 on it keeps it.` },
+  { prefix: '/firewall/alias/', name: 'Firewall: Aliases', why: `${RO}reading the user names and passwords of URL table aliases and the GeoIP download key.` },
+  { prefix: '/interfaces/assignment/', name: 'Interfaces: Assign network ports', why: `${RO}applying pending interface assignments before OPNsense 26.7.5, despite "Deny config write"; from 26.7.5 on it keeps it.` },
+  { prefix: '/routes/gateway/status', name: 'System: Gateways', why: `${RO}applying the gateway settings again, despite "Deny config write".` },
   { prefix: '/core/system/status', name: 'System: Status', why: `${RO}dismissing alerts before OPNsense 26.7.9, despite "Deny config write"; from 26.7.9 on it keeps it.` },
 ];
 

@@ -78,15 +78,14 @@ one in the release you run is the one that matches your server.
 | Diagnostics: PF Table IP addresses | `page-diagnostics-tables` |  |  |  |  |  | ✓ | ✓ | ✓ |
 | Diagnostics: Routing tables | `page-diagnostics-routingtables` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Diagnostics: System Activity | `page-diagnostics-system-activity` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Firewall: Aliases | `page-firewall-aliases` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Firewall: Categories | `page-firewall-categories` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Firewall: NAT: 1:1 | `page-firewall-nat-1-1-edit` |  |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Firewall: NAT: Destination NAT | `page-firewall-nat-portforward-edit` |  |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Firewall: NAT: NPTv6 | `page-firewall-nat-npt` |  |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Firewall: NAT: Source NAT | `page-filter-snat-api` |  |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Firewall: Rules | `page-filter-api` |  |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Firewall: NAT: 1:1 | `page-firewall-nat-1-1-edit` |  |  |  | ✓ |  |  |  |  |
+| Firewall: NAT: Destination NAT | `page-firewall-nat-portforward-edit` |  |  |  | ✓ |  |  |  |  |
+| Firewall: NAT: NPTv6 | `page-firewall-nat-npt` |  |  |  | ✓ |  |  |  |  |
+| Firewall: NAT: Source NAT | `page-filter-snat-api` |  |  |  | ✓ |  |  |  |  |
+| Firewall: Rules | `page-filter-api` |  |  |  | ✓ |  |  |  |  |
 | Firewall: Rules [legacy] | `page-firewall-rules` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Interfaces: Assign network ports | `page-interfaces-assignnetworkports` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Interfaces: Assign network ports | `page-interfaces-assignnetworkports` |  |  |  |  |  | ✓ | ✓ | ✓ |
 | Lobby: Dashboard | `page-system-login-logout` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Reporting: Traffic | `page-status-trafficgraph` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Services: DHCP: Kea Log File | `page-diagnostics-logs-kea` |  |  |  |  |  |  |  | ✓ |
@@ -310,10 +309,10 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 |---|---|---|---|
 | Lobby: Dashboard | `page-system-login-logout` |  |  |
 | System: Deny config write | `user-config-readonly` |  |  |
-| Firewall: Rules | `page-filter-api` | 26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter | rolling back the stored rules before 26.1.11, even with "Deny config write" |
+| Firewall: Rules | `page-filter-api` | 26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
 | Firewall: Rules [legacy] | `page-firewall-rules` | before 26.7: Firewall: Rules |  |
 | Firewall: Categories | `page-firewall-categories` |  |  |
-| Firewall: Aliases | `page-firewall-aliases` |  |  |
+| Firewall: Aliases | `page-firewall-aliases` |  | reading the user names and passwords of URL table aliases and the GeoIP download key |
 | Firewall: Alias: Edit | `page-firewall-alias-edit` |  |  |
 | Diagnostics: PF Table IP addresses | `page-diagnostics-tables` |  | saving the contents of host and network aliases before 26.7.1, even with "Deny config write" |
 | Diagnostics: Logs: Firewall: Live View | `page-diagnostics-logs-firewall-dynamic` |  |  |
@@ -332,10 +331,10 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Status: System logs: IPsec VPN | `page-status-systemlogs-ipsecvpn` |  | clearing the log before 26.7.10, even with "Deny config write" |
 | Status: System logs: PPP | `page-status-systemlogs-ppp` |  | clearing the log before 26.7.10, even with "Deny config write" |
 | Status: System logs: Captive portal | `page-status-systemlogs-portalauth` |  | clearing the log before 26.7.10, even with "Deny config write" |
-| Firewall: NAT: Source NAT | `page-filter-snat-api` | 25.x: Firewall: Automation: Source NAT | rolling back the stored rules before 26.1.11, even with "Deny config write" |
-| Firewall: NAT: Destination NAT | `page-firewall-nat-portforward-edit` | 25.x: Firewall: NAT: Port Forward: Edit | rolling back the stored rules from 26.1 to 26.1.10, even with "Deny config write" |
-| Firewall: NAT: 1:1 | `page-firewall-nat-1-1-edit` |  | rolling back the stored rules before 26.1.11, even with "Deny config write" |
-| Firewall: NAT: NPTv6 | `page-firewall-nat-npt` |  | rolling back the stored rules before 26.1.11, even with "Deny config write" |
+| Firewall: NAT: Source NAT | `page-filter-snat-api` | 25.x: Firewall: Automation: Source NAT | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
+| Firewall: NAT: Destination NAT | `page-firewall-nat-portforward-edit` | 25.x: Firewall: NAT: Port Forward: Edit | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
+| Firewall: NAT: 1:1 | `page-firewall-nat-1-1-edit` |  | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
+| Firewall: NAT: NPTv6 | `page-firewall-nat-npt` |  | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
 | Diagnostics: Configuration History | `page-diagnostics-configurationhistory` |  | downloading the whole configuration, with its password hashes and keys, and reverting to an older one |
 | Services: DHCP: Kea(v4) | `page-dhcp-kea-v4` |  | stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on |
 | Services: Dnsmasq DNS/DHCP: Settings | `page-services-dnsforwarder` |  | stopping Dnsmasq, even with "Deny config write" |
@@ -345,7 +344,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | System: Gateway Groups | `page-system-gatewaygroups` |  | applying the gateway groups again, even with "Deny config write" |
 | Diagnostics: Routing tables | `page-diagnostics-routingtables` |  |  |
 | Status: Interfaces | `page-status-interfaces` |  | reconfiguring an interface, even with "Deny config write" |
-| Interfaces: Assign network ports | `page-interfaces-assignnetworkports` |  |  |
+| Interfaces: Assign network ports | `page-interfaces-assignnetworkports` |  | applying pending interface assignments before 26.7.5, even with "Deny config write" |
 | Firewall: Groups | `page-interfaces-groups-edit` | 25.1: Interfaces: Groups: Edit | applying the interface groups again, even with "Deny config write" |
 | Interfaces: VLAN | `page-interfaces-vlan-edit` |  | applying the VLAN settings again, even with "Deny config write" |
 | Diagnostics: ARP Table | `page-diagnostics-arptable` |  |  |
@@ -406,7 +405,8 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 
   | Privilege | Why | Kept from |
   |---|---|---|
-  | Firewall: Rules; Firewall: NAT: Source NAT, Destination NAT, 1:1, NPTv6 | roll back the stored rules | 26.1.11 |
+  | Firewall: Rules; Firewall: NAT: Source NAT, Destination NAT, 1:1, NPTv6 | roll back the stored rules before 26.1.11; on 26.7 apply pending rule changes | 26.1.11 up to 26.7 (not on 26.7) |
+  | Interfaces: Assign network ports | applies pending interface assignments | 26.7.5 (no API before 26.7) |
   | Diagnostics: PF Table IP addresses | saves alias contents | 26.7.1 |
   | System: Status | dismisses alerts | 26.7.9 |
   | The log privileges (Diagnostics: Logs: …, Status: System logs: …, VPN: WireGuard: Log) | clear the log | 26.7.10 |
@@ -416,6 +416,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
   | System: Firmware, System: Snapshots | update, reboot, activate boot environments | never |
   | Diagnostics: Show States, Services: ISC DHCPv4: Leases, Status: DNS Overview, Diagnostics: System Health | drop states, delete leases, reset statistics, delete history | never |
   | Diagnostics: Ping, Traceroute, Test Port, Packet Capture | run tests from the firewall; a capture shows traffic contents | never |
+  | Firewall: Aliases | shows the user names and passwords of URL table aliases and the GeoIP download key | never |
   | VPN: WireGuard: Configuration, System: Trust: Certificates, Services: ACME Client, Services: Monit | show private keys, credentials, passwords | never |
   | Diagnostics: Configuration History | downloads the whole configuration with its secrets | only with `--config-history` |
 

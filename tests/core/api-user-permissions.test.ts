@@ -86,13 +86,14 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
     'page-services-monit', 'page-dhcp-kea-v4', 'page-services-unbound', 'page-status-dnsoverview', 'page-services-dnsforwarder', 'page-hostdiscovery',
     'page-wireguard-diagnostics', 'page-services-haproxy', 'page-status-interfaces', 'page-interfaces-vlan-edit', 'page-interfaces-groups-edit',
     'page-system-gateways', 'page-system-gatewaygroups', 'page-diagnostics-health', 'page-diagnostics-ping', 'page-diagnostics-traceroute',
-    'page-diagnostics-testport', 'page-diagnostics-packetcapture', 'page-diagnostics-logs-system', 'page-system-status'];
+    'page-diagnostics-testport', 'page-diagnostics-packetcapture', 'page-diagnostics-logs-system', 'page-system-status', 'page-firewall-aliases',
+    'page-interfaces-assignnetworkports'];
 
   it('gets nothing that writes despite Deny config write or reads secrets, as viewer and with --read-only', () => {
     for (const ids of [privilegesForRoles(['viewer']).privileges, privilegesFor(Object.keys(FEATURES), { readOnly: true })]) {
       for (const id of risky) expect(ids).not.toContain(id);
       expect(ids).toContain(READ_ONLY);
-      expect(ids).toEqual(expect.arrayContaining(['page-firewall-aliases', 'page-diagnostics-arptable', 'page-diagnostics-routingtables']));
+      expect(ids).toEqual(expect.arrayContaining(['page-firewall-categories', 'page-diagnostics-arptable', 'page-diagnostics-routingtables']));
     }
   });
 
@@ -105,17 +106,23 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
     expect(on('OPNsense 26.1.11-amd64')).not.toContain('page-diagnostics-logs-system');
   });
 
+  it('keeps interface assignments from 26.7.5 on, where applying them is checked', () => {
+    expect(privilegesForRoles(['viewer'], { version: '26.7.5' }).privileges).toContain('page-interfaces-assignnetworkports');
+    expect(privilegesForRoles(['viewer'], { version: '26.7.4' }).privileges).not.toContain('page-interfaces-assignnetworkports');
+  });
+
   it('treats a Business Edition version as unknown, since it is built on an earlier community release', () => {
     const be = privilegesForRoles(['viewer'], { version: 'OPNsense 26.4.2-amd64' }).privileges;
     expect(be).toEqual(privilegesForRoles(['viewer']).privileges);
     expect(be).not.toContain('page-filter-api');
   });
 
-  it('keeps rules and NAT from 26.1.11 on, where rolling back is checked', () => {
+  it('keeps rules and NAT on 26.1.11 and later 26.1 only: 26.7 applies pending rules without the check', () => {
     const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
     for (const id of ['page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-firewall-nat-portforward-edit']) {
       expect(on('OPNsense 26.1.11-amd64')).toContain(id);
-      expect(on('OPNsense 26.7.11p3-amd64')).toContain(id);
+      expect(on('OPNsense 26.7.11p3-amd64')).not.toContain(id);
+      expect(on('OPNsense 26.7-amd64')).not.toContain(id);
       expect(on('OPNsense 26.1.10-amd64')).not.toContain(id);
       expect(on('OPNsense 25.7.11_9-amd64')).not.toContain(id);
     }
@@ -175,7 +182,7 @@ function fakeAuth({ offered = Object.keys(PRIVILEGES), answers = {} as Record<st
 }
 
 describe('createApiUser', () => {
-  const privileges = privilegesFor(['firewall-aliases', 'firewall-rules'], { readOnly: true });
+  const privileges = privilegesFor(['firewall-rules', 'routing'], { readOnly: true });
 
   it('puts the privileges on a group with the user in it, not on the user', async () => {
     const f = fakeAuth();
@@ -253,7 +260,7 @@ describe('updateApiUser (#231)', () => {
     expect(f.paths().filter(p => p.includes('/set/'))).toEqual([]);
   });
 
-  const now = privilegesFor(['dns', 'firewall-rules'], { readOnly: true, version: '26.7.11' });
+  const now = privilegesFor(['dns', 'firewall-rules'], { readOnly: true, version: '26.1.11' });
   const before = [...privilegesFor(['dns'], { readOnly: true }), 'page-diagnostics-configurationhistory'];
 
   it('sets the group to what the features need now, reports the difference, and keeps the user and keys', async () => {

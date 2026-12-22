@@ -26,12 +26,15 @@ const forbidden = { status: 403, statusText: 'Forbidden', headers: {}, data: { s
 describe('a refused privilege', () => {
   it.each([
     ['post', '/firewall/alias_util/list/blocked', /"Diagnostics: PF Table IP addresses".*26\.7/],
-    ['get', '/wireguard/general/get', /"VPN: WireGuard: Configuration".*WireGuard: Status/],
+    ['get', '/wireguard/general/get', /"VPN: WireGuard: Configuration".*private keys/],
     ['get', '/trust/cert/search', /"System: Trust: Certificates".*private keys/],
     ['get', '/acmeclient/settings/get', /"Services: ACME Client"/],
     ['get', '/core/backup/backups/this', /"Diagnostics: Configuration History".*--config-history/],
     ['get', '/core/firmware/status', /"System: Firmware".*rebooting/],
-    ['post', '/firewall/filter/search_rule', /"Firewall: Rules".*26\.1\.11/],
+    ['post', '/firewall/filter/search_rule', /"Firewall: Rules".*26\.1\.11.*26\.7/],
+    ['get', '/firewall/alias/export', /"Firewall: Aliases".*passwords/],
+    ['get', '/interfaces/assignment/search_item', /"Interfaces: Assign network ports".*26\.7\.5/],
+    ['get', '/routes/gateway/status', /"System: Gateways"/],
     ['post', '/diagnostics/firewall/query_states', /"Diagnostics: Show States"/],
     ['post', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*stopping Kea/],
     ['get', '/unbound/settings/get', /"Services: Unbound".*stopping Unbound/],
@@ -53,6 +56,6 @@ describe('a refused privilege', () => {
 
   it('leaves other refusals as OPNsense words them', async () => {
     get.mockResolvedValueOnce(forbidden);
-    await expect(client().get('/firewall/alias/search_item')).rejects.toThrow(/^Forbidden$/);
+    await expect(client().get('/firewall/category/search_item')).rejects.toThrow(/^Forbidden$/);
   });
 });
