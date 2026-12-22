@@ -34,6 +34,16 @@ top of them is covered automatically — including any added later.
 
 ## OPNSenseAPIClient (`src/api/client.ts`)
 
+Reads go out as GET; searches too, through `OPNSenseAPIClient.search()`.
+Six reads that OPNsense handles fully only as POST (`POST_READS` and log files,
+matched exactly by `isPostRead()`) pass every mode. Every other POST, PUT or
+DELETE is a change.
+
+A tool that declares `writes: 'none'` runs inside a verb gate
+(`readOnlyTool`, set by the tool registry): if it sends anything but GET or a
+POST read, the client refuses it before it is sent, whatever the mode or
+role, and says that this is a bug in the tool (#238).
+
 `OPNSenseAPIClient.post/put/delete` each start with a call to a private
 `guardMutation(method, path, data)`:
 

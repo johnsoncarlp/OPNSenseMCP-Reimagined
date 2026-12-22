@@ -58,8 +58,13 @@ it('get_top_talkers asks for every interface, or the one named', async () => {
 
 describe('port_probe', () => {
   const probe = (response: unknown, opts = {}) => featureHarness(diagnostics, { api: { 'POST /diagnostics/portprobe/set': response }, ...opts });
-  it('tells open from closed, in read-only mode too', async () => {
-    const open = probe({ result: 'ok', response: { message: 'Connection to 192.0.2.1 443 port [tcp/https] succeeded!' } }, { readOnly: true });
+  it('runs a job on the firewall, so read-only mode refuses it and sends nothing (#238)', async () => {
+    const ro = probe({ result: 'ok', response: { message: 'x' } }, { readOnly: true });
+    expect(await ro.text('port_probe', { host: '192.0.2.1', port: 443 })).toMatch(/read-only mode/);
+    expect(ro.requests).toEqual([]);
+  });
+  it('tells open from closed', async () => {
+    const open = probe({ result: 'ok', response: { message: 'Connection to 192.0.2.1 443 port [tcp/https] succeeded!' } });
     expect(JSON.parse(await open.text('port_probe', { host: '192.0.2.1', port: 443 }))).toMatchObject({ open: true });
     expect(open.requests[0].body).toEqual({ portprobe: { settings: { hostname: '192.0.2.1', port: '443', ipproto: 'inet', showtext: '0' } } });
     const closed = probe({ result: 'ok', response: { message: 'nc: connect to 192.0.2.1 port 9 (tcp) failed: Connection refused' } });

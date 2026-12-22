@@ -18,7 +18,7 @@ describe('DhcpLeaseResource.listLeases', () => {
         { address: '192.0.2.5', hwaddr: 'AA:BB:CC:00:00:01', hostname: 'cam', if: 'opt7' },
       ] };
     });
-    const r = new DhcpLeaseResource({ post } as any);
+    const r = new DhcpLeaseResource({ post, search: post } as any);
     const leases = await r.listLeases();
     expect(leases.map(l => [l.hostname, l.type])).toEqual([['cam', 'kea'], ['laptop', 'dnsmasq']]);
     expect(leases[0]).toMatchObject({ if: 'opt7', interface: 'Cameras', state: 'active' });
@@ -31,7 +31,7 @@ describe('DhcpLeaseResource.listLeases', () => {
       if (path.startsWith('/dhcpv4/')) return { rows: [{ address: '203.0.113.4', mac: 'aa:bb:cc:00:00:04', hostname: 'old', if: 'lan' }] };
       throw notFound();
     });
-    const leases = await new DhcpLeaseResource({ post } as any).listLeases();
+    const leases = await new DhcpLeaseResource({ post, search: post } as any).listLeases();
     expect(leases).toHaveLength(1);
     expect(leases[0]).toMatchObject({ hwaddr: 'aa:bb:cc:00:00:04', type: 'isc' });
   });

@@ -24,10 +24,40 @@ cannot change the safety modes.
 | `OPNSENSE_API_KEY` | API key (System > Access > Users > API keys) |
 | `OPNSENSE_API_SECRET` | API secret |
 | `OPNSENSE_READ_API_KEY`, `OPNSENSE_READ_API_SECRET` | Optional second key, for reads only. See [Separate keys](#separate-keys-for-reads-and-changes) |
+| `OPNSENSE_MCP_CONFIG` | Optional path to a file with these settings, so the keys stay out of the MCP client's config. See [Settings file](#settings-file) |
 
 Give the API user only the privileges you need:
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists them per feature, with a script
 that creates the user.
+
+### Settings file
+
+The MCP client's config (`.mcp.json`, `claude_desktop_config.json`) is often
+shared, copied between projects or read by the agents working there. Keep the
+keys in a file of their own instead, and point the server at it:
+
+```bash
+cat > ~/.config/opnsense-mcp.json <<'JSON'
+{
+  "OPNSENSE_HOST": "https://192.0.2.1",
+  "OPNSENSE_API_KEY": "your-api-key",
+  "OPNSENSE_API_SECRET": "your-api-secret"
+}
+JSON
+chmod 600 ~/.config/opnsense-mcp.json
+claude mcp add opnsense -e OPNSENSE_MCP_CONFIG=~/.config/opnsense-mcp.json -e OPNSENSE_READ_ONLY=true -- npx -y <release .tgz URL>
+```
+
+- It is a JSON object of any `OPNSENSE_*` settings: strings, numbers or
+  booleans. Anything else stops the server with the reason.
+- A setting that is also in the environment comes from the environment, so
+  existing configs keep working, and you can move the keys out one at a time.
+- On Linux and macOS the server refuses a file that group or others may read
+  or change: `chmod 600`, as for an SSH key.
+- It is read once, when the server starts. Error messages name the file and
+  the setting, never a value.
+- An agent that can read the file can still read the keys. Keep it outside
+  the folders the agent works in, or run the server as its own user.
 
 ### Separate keys for reads and changes
 

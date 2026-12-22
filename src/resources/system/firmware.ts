@@ -44,7 +44,7 @@ export class FirmwareResource {
   }
 
   async listSnapshots(): Promise<any[]> {
-    const res: any = await this.client.post('/core/snapshots/search', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/core/snapshots/search', { current: 1, rowCount: -1 });
     // Without ZFS, 26.7.11 answers with a row count and null rows.
     return (res?.rows ?? []).filter((r: any) => r && typeof r === 'object').map((r: any) => ({
       uuid: r.uuid, name: r.name, created: r.created_str ?? r.created, size: r.size,

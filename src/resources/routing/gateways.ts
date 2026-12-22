@@ -51,7 +51,7 @@ export class GatewayResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async list(): Promise<Gateway[]> {
-    const res: any = await this.client.post('/routing/settings/search_gateway', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/routing/settings/search_gateway', { current: 1, rowCount: -1 });
     return (res?.rows ?? []).map((r: any) => ({
       uuid: String(r.uuid ?? ''),
       name: String(r.name ?? ''),
@@ -117,7 +117,7 @@ export class GatewayResource {
   // ---- gateway groups (26.7+) ----
 
   async listGroups(): Promise<any[]> {
-    const res: any = await this.client.post('/routing/group_settings/search', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/routing/group_settings/search', { current: 1, rowCount: -1 });
     return (res?.rows ?? []).map((r: any) => ({
       uuid: String(r.uuid ?? ''),
       name: String(r.name ?? ''),

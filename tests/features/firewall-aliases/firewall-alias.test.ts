@@ -21,6 +21,7 @@ function fakeClient() {
       if (p === `/firewall/alias/getItem/${UUID}`) return { alias: item };
       throw new Error('unexpected GET ' + p);
     }),
+    get search() { return this.post; },
     post: jest.fn(async (p: string) => {
       if (p === '/firewall/alias/searchItem') return { rows: [{ uuid: UUID, name: 'cams', type: 'host', enabled: '1', content: '192.0.2.1\n192.0.2.2', description: 'cameras', current_items: '2' }] };
       if (p === '/firewall/alias/addItem') return { result: 'saved', uuid: 'new-uuid' };

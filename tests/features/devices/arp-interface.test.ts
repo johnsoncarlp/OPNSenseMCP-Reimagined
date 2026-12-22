@@ -9,7 +9,7 @@ import { featureHarness, type HarnessOptions } from '../../helpers/feature-harne
 
 const arp = (ip: string, intf: string, name: string) => ({ ip, mac: '02:00:00:00:00:01', intf, intf_description: name, permanent: false, hostname: '' });
 const harness = (opts: HarnessOptions = {}) => featureHarness(devices, { ...opts, api: {
-  'POST /diagnostics/interface/search_arp': { rows: [arp('192.0.2.1', 'igc3', 'LAN'), arp('192.0.2.2', 'vlan0.20', 'Guest net')] },
+  'GET /diagnostics/interface/search_arp': { rows: [arp('192.0.2.1', 'igc3', 'LAN'), arp('192.0.2.2', 'vlan0.20', 'Guest net')] },
   'GET /diagnostics/interface/get_interface_names': { igc3: 'LAN', 'vlan0.20': 'Guest net', igc0: 'WAN' },
   'GET /interfaces/overview/interfacesInfo': { rows: [{ identifier: 'lan', device: 'igc3' }, { identifier: 'opt1', device: 'vlan0.20' }, { identifier: 'wan', device: 'igc0' }] },
 } });

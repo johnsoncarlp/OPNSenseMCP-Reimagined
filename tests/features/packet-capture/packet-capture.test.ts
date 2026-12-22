@@ -23,6 +23,7 @@ function client() {
         { timestamp: '2026-01-01T00:00:02', esrc: 'aa', edst: 'bb', raw: 'IPv4, reply' },
         { timestamp: '2026-01-01T00:00:01', esrc: 'bb', edst: 'aa', raw: 'IPv4, request' },
       ] } } }),
+    get search() { return this.post; },
     post: jest.fn(async (p: string, body: any) => {
       posts.push([p, body]);
       if (p.endsWith('/set')) return { result: 'ok', uuid: JOB };

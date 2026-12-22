@@ -69,7 +69,7 @@ export class NatApiResource {
     const known = this.available.get(family);
     if (known !== undefined) return known;
     try {
-      await this.client.post(`/firewall/${family}/search_rule`, { current: 1, rowCount: 1 });
+      await this.client.search(`/firewall/${family}/search_rule`, { current: 1, rowCount: 1 });
       this.available.set(family, true);
     } catch (error) {
       if (error instanceof OPNSenseAPIError && error.statusCode === 404) this.available.set(family, false);
@@ -79,7 +79,7 @@ export class NatApiResource {
   }
 
   private async rows(family: NatFamily): Promise<any[]> {
-    const res: any = await this.client.post(`/firewall/${family}/search_rule`, { current: 1, rowCount: -1 });
+    const res: any = await this.client.search(`/firewall/${family}/search_rule`, { current: 1, rowCount: -1 });
     return res?.rows ?? [];
   }
 

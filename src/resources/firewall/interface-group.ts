@@ -25,7 +25,7 @@ export class InterfaceGroupResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async list(search = ''): Promise<InterfaceGroup[]> {
-    const res = await this.client.post<any>('/firewall/group/searchItem', {
+    const res = await this.client.search<any>('/firewall/group/searchItem', {
       current: 1, rowCount: -1, searchPhrase: search,
     });
     return (Array.isArray(res?.rows) ? res.rows : []).map(InterfaceGroupResource.fromRow);

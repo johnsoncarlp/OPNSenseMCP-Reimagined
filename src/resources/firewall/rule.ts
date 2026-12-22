@@ -263,10 +263,9 @@ export class FirewallRuleResource {
    */
   private async searchAllRules(): Promise<FirewallRule[]> {
     const rules: FirewallRule[] = [];
-    const searchResponse = await this.client.post('/firewall/filter/searchRule', {
+    const searchResponse = await this.client.search('/firewall/filter/searchRule', {
       current: 1,
       rowCount: 10000,
-      sort: {},
       searchPhrase: ''
     });
 

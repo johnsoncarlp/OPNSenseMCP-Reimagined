@@ -84,7 +84,7 @@ export class FirewallAliasResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async list(search = ''): Promise<FirewallAlias[]> {
-    const res = await this.client.post<any>('/firewall/alias/searchItem', {
+    const res = await this.client.search<any>('/firewall/alias/searchItem', {
       current: 1, rowCount: -1, searchPhrase: search,
     });
     return (Array.isArray(res?.rows) ? res.rows : []).map(FirewallAliasResource.fromRow);
@@ -171,7 +171,7 @@ export class FirewallAliasResource {
    */
   async liveContents(name: string, limit = 500): Promise<{ alias: string; total: number; entries: string[]; truncated: boolean }> {
     if (!/^[A-Za-z0-9_]+$/.test(name)) throw new Error(`Not an alias name: ${name}`);
-    const res: any = await this.client.post(`/firewall/alias_util/list/${name}`, { current: 1, rowCount: -1 });
+    const res: any = await this.client.search(`/firewall/alias_util/list/${name}`, { current: 1, rowCount: -1 });
     const entries: string[] = (res?.rows ?? []).map((r: any) => String(r.ip ?? r.address ?? Object.values(r)[0] ?? ''));
     return { alias: name, total: Number(res?.total ?? entries.length), entries: entries.slice(0, limit), truncated: entries.length > limit };
   }

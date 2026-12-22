@@ -9,7 +9,7 @@ const row = (id: string, running: number, locked = 0) => ({ id, name: id.split('
 /** A client whose service list goes through `states` one call at a time (the last one repeats). */
 function fake(states: any[][], result: unknown = { result: 'ok' }) {
   const posts: string[] = []; let n = 0;
-  const client: any = { post: async (p: string) => {
+  const client: any = { get search() { return this.post; }, post: async (p: string) => {
     posts.push(p);
     if (p === '/core/service/search') return { rows: states[Math.min(n++, states.length - 1)] };
     return result;

@@ -31,7 +31,7 @@ function mockClient(opts: { pending?: boolean; setResult?: any; dryRun?: boolean
     if (path.endsWith('/reconfigure')) return { status: 'ok' };
     return {};
   });
-  return { client: { get, post } as any, get, post };
+  return { client: { get, post, search: post } as any, get, post };
 }
 
 describe('flattenAssignment', () => {

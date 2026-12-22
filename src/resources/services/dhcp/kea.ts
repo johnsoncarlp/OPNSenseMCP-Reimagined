@@ -50,7 +50,7 @@ export class KeaDhcpResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async listSubnets(search = ''): Promise<KeaSubnet[]> {
-    const res = await this.client.post<any>('/kea/dhcpv4/searchSubnet', { current: 1, rowCount: -1, searchPhrase: search });
+    const res = await this.client.search<any>('/kea/dhcpv4/searchSubnet', { current: 1, rowCount: -1, searchPhrase: search });
     return (Array.isArray(res?.rows) ? res.rows : []).map((r: any) => ({
       uuid: r.uuid,
       subnet: r.subnet,
@@ -62,7 +62,7 @@ export class KeaDhcpResource {
   }
 
   async listReservations(search = '', subnet?: string): Promise<KeaReservation[]> {
-    const res = await this.client.post<any>('/kea/dhcpv4/searchReservation', { current: 1, rowCount: -1, searchPhrase: search });
+    const res = await this.client.search<any>('/kea/dhcpv4/searchReservation', { current: 1, rowCount: -1, searchPhrase: search });
     const all: KeaReservation[] = (Array.isArray(res?.rows) ? res.rows : []).map((r: any) => ({
       uuid: r.uuid,
       subnetUuid: r.subnet,
@@ -77,7 +77,7 @@ export class KeaDhcpResource {
 
   /** Current DHCPv4 leases from Kea (OPNsense 24.1+). */
   async listLeases(opts: { search?: string; interface?: string } = {}): Promise<KeaLease[]> {
-    const res: any = await this.client.post('/kea/leases4/search', {
+    const res: any = await this.client.search('/kea/leases4/search', {
       current: 1, rowCount: -1, searchPhrase: opts.search ?? '',
     });
     const states: Record<string, string> = { '0': 'active', '1': 'declined', '2': 'expired-reclaimed' };

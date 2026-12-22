@@ -3,7 +3,9 @@
 // Copyright (c) 2026 Carl Johnson
 
 // Consolidated OPNsense API Client with enhanced error handling and full functionality
+import { scrubSecrets } from '../utils/scrub-secrets.js';
 import axios, { AxiosInstance, AxiosError } from 'axios';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import https from 'https';
 import fs from 'fs';
 import { APICall } from '../macro/types.js';
@@ -59,53 +61,56 @@ export function redactPayload(data: unknown): unknown {
  */
 const RO = 'A read-only user from create-api-user.mjs leaves it out, because it also allows ';
 const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }> = [
-  ...['/firewall/alias_util/'].map(prefix => ({ prefix, name: 'Diagnostics: PF Table IP addresses',
-    why: `${RO}saving alias contents before OPNsense 26.7.1, despite "Deny config write"; from 26.7.1 on it keeps it.` })),
+  // Save configuration without checking "Deny config write" before a release (#238)
+  { prefix: '/firewall/alias_util/', name: 'Diagnostics: PF Table IP addresses',
+    why: `${RO}saving alias contents before OPNsense 26.7.1, despite "Deny config write"; from 26.7.1 on it keeps it.` },
+  { prefix: '/unbound/', name: 'Services: Unbound',
+    why: `${RO}saving the blocklist before OPNsense 26.7.1, despite "Deny config write"; from 26.7.1 on it keeps it.` },
+  ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
+    .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11, despite "Deny config write"; from 26.1.11 on it keeps it.` })),
+  // On 25.1 WireGuard's status is part of "VPN: WireGuard", which shows the private keys; 25.7 split it off.
+  { prefix: '/wireguard/service/', name: 'VPN: WireGuard: Status (on 25.1: VPN: WireGuard)',
+    why: `${RO}reading the WireGuard private keys on OPNsense 25.1, where the status is part of "VPN: WireGuard"; from 25.7 on it keeps "VPN: WireGuard: Status".` },
+  // Read secrets
   ...['/wireguard/general/', '/wireguard/server/', '/wireguard/client/'].map(prefix => ({ prefix, name: 'VPN: WireGuard: Configuration',
     why: `${RO}reading the WireGuard private keys.` })),
   { prefix: '/trust/cert/', name: 'System: Trust: Certificates', why: `${RO}reading certificate private keys.` },
   { prefix: '/acmeclient/', name: 'Services: ACME Client', why: `${RO}reading ACME account keys and DNS provider credentials.` },
-  { prefix: '/core/backup/', name: 'Diagnostics: Configuration History',
-    why: 'It also allows downloading the whole configuration with its secrets, so create-api-user.mjs adds it only with --config-history.' },
-  { prefix: '/core/firmware/', name: 'System: Firmware', why: `${RO}updating and rebooting the firewall, despite "Deny config write".` },
-  { prefix: '/core/snapshots/', name: 'System: Snapshots', why: `${RO}creating and activating boot environments, despite "Deny config write".` },
-  { prefix: '/core/service/', name: 'Status: Services', why: `${RO}stopping any service, despite "Deny config write". Starting and stopping services is for the operator role.` },
-  { prefix: '/openvpn/service/', name: 'Status: OpenVPN', why: `${RO}ending sessions and stopping OpenVPN, despite "Deny config write".` },
-  { prefix: '/ipsec/sessions/', name: 'Status: IPsec', why: `${RO}connecting and disconnecting tunnels, despite "Deny config write".` },
-  ...['/diagnostics/firewall/query_states', '/diagnostics/firewall/kill_states', '/diagnostics/firewall/del_state', '/diagnostics/firewall/flush_states', '/diagnostics/firewall/flush_sources']
-    .map(prefix => ({ prefix, name: 'Diagnostics: Show States', why: `${RO}dropping firewall states, despite "Deny config write".` })),
-  { prefix: '/dhcpv4/leases/', name: 'Services: ISC DHCPv4: Leases', why: `${RO}deleting leases, despite "Deny config write".` },
   { prefix: '/monit/', name: 'Services: Monit', why: `${RO}reading the mail server and Monit passwords.` },
-  ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
-    .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11 and applying pending rule changes on 26.7, despite "Deny config write"; it keeps it on 26.1.11 and later 26.1 releases.` })),
-  { prefix: '/kea/', name: 'Services: DHCP: Kea(v4)', why: `${RO}stopping Kea, despite "Deny config write", and from OPNsense 26.1.5 on reading the DDNS key secret.` },
-  { prefix: '/unbound/', name: 'Services: Unbound', why: `${RO}stopping Unbound, despite "Deny config write" (and before 26.7.1 saving the blocklist). "Status: DNS Overview" is left out too: it resets the statistics.` },
-  { prefix: '/dnsmasq/', name: 'Services: Dnsmasq DNS/DHCP: Settings', why: `${RO}stopping Dnsmasq, despite "Deny config write".` },
-  { prefix: '/hostdiscovery/', name: 'Interfaces: Hostwatch', why: `${RO}stopping host discovery, despite "Deny config write".` },
-  { prefix: '/wireguard/service/', name: 'VPN: WireGuard: Status', why: `${RO}stopping WireGuard, despite "Deny config write".` },
-  { prefix: '/haproxy/', name: 'Services: HAProxy', why: `${RO}stopping HAProxy, despite "Deny config write", and reading its user passwords.` },
-  { prefix: '/interfaces/overview/', name: 'Status: Interfaces', why: `${RO}reconfiguring an interface, despite "Deny config write".` },
-  { prefix: '/interfaces/vlan_settings/', name: 'Interfaces: VLAN', why: `${RO}applying the VLAN settings again, despite "Deny config write".` },
-  { prefix: '/firewall/group/', name: 'Firewall: Groups', why: `${RO}applying the interface groups again, despite "Deny config write".` },
-  { prefix: '/routing/settings/', name: 'System: Gateways', why: `${RO}applying the gateway settings again, despite "Deny config write".` },
-  { prefix: '/routing/group_settings/', name: 'System: Gateway Groups', why: `${RO}applying the gateway groups again, despite "Deny config write".` },
-  { prefix: '/diagnostics/systemhealth/', name: 'Diagnostics: System Health', why: `${RO}deleting the recorded history, despite "Deny config write".` },
-  { prefix: '/diagnostics/ping/', name: 'Diagnostics: Ping', why: `${RO}running ping jobs from the firewall.` },
-  { prefix: '/diagnostics/traceroute/', name: 'Diagnostics: Traceroute', why: `${RO}running traceroute from the firewall.` },
-  { prefix: '/diagnostics/portprobe/', name: 'Diagnostics: Test Port', why: `${RO}opening test connections from the firewall.` },
+  { prefix: '/haproxy/', name: 'Services: HAProxy', why: `${RO}reading its user passwords.` },
   { prefix: '/diagnostics/packet_capture/', name: 'Diagnostics: Packet Capture', why: `${RO}capturing traffic, contents included.` },
-  { prefix: '/diagnostics/log/', name: 'Diagnostics: Logs (the one for this log)', why: `${RO}clearing the log before OPNsense 26.7.10, despite "Deny config write"; from 26.7.10 on it keeps it.` },
   ...['/firewall/alias/get', '/firewall/alias/search_item', '/firewall/alias/searchItem', '/firewall/alias/list_categories', '/firewall/alias/list_countries',
     '/firewall/alias/list_network_aliases', '/firewall/alias/list_user_groups', '/firewall/alias/export'].map(prefix => ({ prefix, name: 'Firewall: Aliases',
     why: `${RO}reading the user names and passwords of URL table aliases and the GeoIP download key.` })),
-  { prefix: '/interfaces/assignment/', name: 'Interfaces: Assign network ports', why: `${RO}applying pending interface assignments before OPNsense 26.7.5, despite "Deny config write"; from 26.7.5 on it keeps it.` },
-  { prefix: '/routes/gateway/status', name: 'System: Gateways', why: `${RO}applying the gateway settings again, despite "Deny config write".` },
-  { prefix: '/core/system/status', name: 'System: Status', why: `${RO}dismissing alerts before OPNsense 26.7.9, despite "Deny config write"; from 26.7.9 on it keeps it.` },
+  { prefix: '/core/backup/', name: 'Diagnostics: Configuration History',
+    why: 'It also allows downloading the whole configuration with its secrets, so create-api-user.mjs adds it only with --config-history.' },
+  // Update or replace the firewall
+  { prefix: '/core/firmware/', name: 'System: Firmware', why: `${RO}updating and rebooting the firewall, despite "Deny config write".` },
+  { prefix: '/core/snapshots/', name: 'System: Snapshots', why: `${RO}creating and activating boot environments, despite "Deny config write".` },
 ];
 
 function privilegeFor(path: string): { name: string; why: string } | undefined {
   return LEFT_OUT_OF_READ_ONLY.find(p => path.startsWith(p.prefix));
 }
+
+/**
+ * The POSTs that only read (#238), found in OPNsense's source for 25.1, 25.7,
+ * 26.1 and 26.7. Every other read goes out as GET. Log files
+ * (diagnostics/log/<module>/<name>) are one more; isPostRead() matches them
+ * by shape, because the module and log name vary.
+ */
+export const POST_READS: ReadonlyArray<{ route: string; why: string }> = [
+  { route: 'diagnostics/firewall/querystates', why: 'FirewallController::queryStatesAction lists states; it answers only a POST (isPost) and kills nothing.' },
+  { route: 'firewall/aliasutil/findreferences', why: 'AliasUtilController::findReferencesAction looks up which aliases hold an address; it reads the address from POST only.' },
+  { route: 'ipsec/sessions/searchphase2', why: 'SessionsController::searchPhase2Action lists the child SAs of the tunnel whose id it reads from POST only.' },
+  { route: 'unbound/overview/searchqueries', why: 'OverviewController::searchQueriesAction lists recorded DNS queries; it filters by client and period only when timeStart and timeEnd are integers (is_int), which only a JSON POST body gives.' },
+  { route: 'unbound/diagnostics/testblocklist', why: 'DiagnosticsController::testBlocklistAction asks Unbound whether a domain is blocked; it answers only a POST and saves nothing.' },
+];
+
+/** The tool a request is made for, when that tool only reads (#238). Set by the tool registry. */
+const tlsWarned = new Set<string>();
+
+export const readOnlyTool = new AsyncLocalStorage<{ tool: string }>();
 
 export class OPNSenseAPIError extends Error {
   constructor(
@@ -182,10 +187,12 @@ export class OPNSenseAPIClient {
     if (this.config.caPath) {
       httpsAgentOptions.ca = fs.readFileSync(this.config.caPath);
     }
+    // Once per process: with two keys there are two clients for the same host.
+    const warnOnce = (message: string) => { if (!tlsWarned.has(message)) { tlsWarned.add(message); logger.warn(message); } };
     if (/^http:\/\//i.test(this.config.host)) {
-      logger.warn('OPNSENSE_HOST uses http://: the API key and secret are sent unencrypted. Use https://.');
+      warnOnce('OPNSENSE_HOST uses http://: the API key and secret are sent unencrypted. Use https://.');
     } else if (this.config.verifySsl === false) {
-      logger.warn('TLS certificate verification is off (OPNSENSE_VERIFY_SSL=false or verifySsl: false): anyone on the network path can impersonate the firewall and read the API key and secret. Set OPNSENSE_CA_PATH instead.');
+      warnOnce('TLS certificate verification is off (OPNSENSE_VERIFY_SSL=false or verifySsl: false): anyone on the network path can impersonate the firewall and read the API key and secret. Set OPNSENSE_CA_PATH instead.');
     }
     if (this.config.clientCertPfxPath) {
       httpsAgentOptions.pfx = fs.readFileSync(this.config.clientCertPfxPath);
@@ -365,33 +372,22 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * Whether a POST is a read in disguise. OPNsense serves its list/search
-   * endpoints as POST (the bootgrid body carries paging, sort and the search
-   * phrase), e.g. `firewall/filter/searchRule`, `kea/leases4/search`,
-   * `diagnostics/firewall/query_states`. These change nothing on the router,
-   * so the safety modes must not block or simulate them — otherwise every
-   * list tool is broken under OPNSENSE_READ_ONLY, the mode meant for
-   * looking around safely.
-   *
-   * Matched on the action segment (`module/controller/action[/params]`),
-   * camelCase or snake_case. Deliberately narrow: only `search*` and `query*`.
+   * Whether a POST only reads (#238). OPNsense's privileges cover a page for
+   * GET and POST alike, so this server decides by verb: a read sends GET.
+   * These actions read but work only as a POST; each was checked in
+   * OPNsense's source for every supported release, and none of them changes
+   * anything (the reason is with each entry in POST_READS). Nothing else
+   * counts: searches go out as GET through search().
    */
-  static isReadOnlyPost(path: string): boolean {
+  static isPostRead(path: string): boolean {
     const segments = path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/');
-    const action = segments[2];
-    if (!action) return false;
-    // Ping, traceroute and the port probe keep their settings in memory (<mount>:memory:)
-    // and change nothing on the firewall, so they stay usable read-only.
-    // Packet captures likewise: settings in memory, the capture file in /tmp,
-    // nothing in the firewall configuration.
-    if (segments[0] === 'diagnostics' && ['ping', 'traceroute', 'portprobe', 'packet_capture', 'packetCapture'].includes(segments[1])) return true;
-    // A log file: diagnostics/log/<module>/<name>. One segment more (/clear) empties it.
-    if (segments[0] === 'diagnostics' && segments[1] === 'log') return segments.length === 4 && segments[3] !== '';
-    // Reads that happen to be POSTs, and the update-catalogue refresh (no config change).
-    const route = segments.slice(0, 3).map(x => x.replace(/_/g, '').toLowerCase()).join('/');
-    if (['firewall/aliasutil/list', 'firewall/aliasutil/findreferences', 'interfaces/overview/interfacesinfo',
-      'core/firmware/check', 'unbound/diagnostics/testblocklist'].includes(route)) return true;
-    return /^(search|query)([A-Z_]|$)/.test(action);
+    const norm = (x: string | undefined) => (x ?? '').replace(/_/g, '').toLowerCase();
+    // diagnostics/log/<module>/<name>: returns the lines; one segment more (/clear) empties the log.
+    if (norm(segments[0]) === 'diagnostics' && norm(segments[1]) === 'log') {
+      return segments.length === 4 && /^[a-z0-9_-]+$/i.test(segments[2]) && /^[a-z0-9_-]+$/i.test(segments[3]);
+    }
+    const route = segments.slice(0, 3).map(norm).join('/');
+    return POST_READS.some(r => r.route === route) && segments.length <= 3;
   }
 
   /**
@@ -469,7 +465,8 @@ export class OPNSenseAPIClient {
     if (response) {
       call.response = {
         status: response.status,
-        data: response.data,
+        // A saved macro keeps no secrets (#238).
+        data: scrubSecrets(response.data),
         headers: response.headers
       };
     }
@@ -528,11 +525,50 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * A tool that only reads may send GET and the POSTs in POST_READS, nothing
+   * else, whatever the mode or role (#238). A refusal here is a bug in the
+   * tool, so it says so; no request is sent.
+   */
+  private assertToolMaySend(method: 'POST' | 'PUT' | 'DELETE', path: string): void {
+    const scope = readOnlyTool.getStore();
+    if (!scope || (method === 'POST' && OPNSenseAPIClient.isPostRead(path))) return;
+    const message = `${scope.tool} only reads, so it may not send ${method} ${path}. No request was sent. This is a bug in the tool: please report it.`;
+    logger.error('[API Verb Gate] ' + message);
+    this.recordCall(method, path, undefined, undefined, undefined, 0, { code: 'READ_TOOL_WRITE', message });
+    throw new OPNSenseAPIError(message, 403);
+  }
+
+  /**
+   * An OPNsense search, sent as GET (#238): paging and the search phrase go in
+   * the query string. Searches built on searchRecordsetBase (leases, ARP, DNS
+   * queries, sessions...) read their parameters from POST only, so over GET
+   * they return every row (up to 9999); the rows are then filtered here the
+   * way OPNsense filters them: every word of the phrase must appear in some
+   * field. Sorting is POST-only in OPNsense, so a search here is unsorted.
+   */
+  async search<T = any>(path: string, params: Record<string, string | number | boolean | undefined> = {}): Promise<T> {
+    const { searchPhrase, ...rest } = params;
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries({ current: 1, rowCount: -1, ...rest, ...(searchPhrase ? { searchPhrase } : {}) })) {
+      if (v !== undefined && v !== '') query.set(k, String(v));
+    }
+    const res: any = await this.get(`${path}?${query.toString()}`);
+    const words = String(searchPhrase ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length || !Array.isArray(res?.rows)) return res;
+    const rows = res.rows.filter((row: unknown) => {
+      const text = JSON.stringify(row).toLowerCase();
+      return words.every(w => text.includes(w));
+    });
+    return { ...res, rows, rowCount: rows.length, total: rows.length } as T;
+  }
+
+  /**
    * POST request - WITH Content-Type header
    */
   async post<T = any>(path: string, data: any = {}): Promise<T> {
     OPNSenseAPIClient.assertSafePath(path);
-    const guarded = OPNSenseAPIClient.isReadOnlyPost(path)
+    this.assertToolMaySend('POST', path);
+    const guarded = OPNSenseAPIClient.isPostRead(path)
       ? undefined
       : this.guardMutation('POST', path, data);
     if (guarded) return guarded as unknown as T;
@@ -582,6 +618,7 @@ export class OPNSenseAPIClient {
    * PUT request - WITH Content-Type header
    */
   async put<T = any>(path: string, data: any = {}): Promise<T> {
+    this.assertToolMaySend('PUT', path);
     OPNSenseAPIClient.assertSafePath(path);
     const guarded = this.guardMutation('PUT', path, data);
     if (guarded) return guarded as unknown as T;
@@ -621,6 +658,7 @@ export class OPNSenseAPIClient {
    * DELETE request
    */
   async delete<T = any>(path: string): Promise<T> {
+    this.assertToolMaySend('DELETE', path);
     OPNSenseAPIClient.assertSafePath(path);
     const guarded = this.guardMutation('DELETE', path);
     if (guarded) return guarded as unknown as T;
@@ -664,12 +702,11 @@ export class OPNSenseAPIClient {
     const searchParams = {
       current: params.current || 1,
       rowCount: params.rowCount || 100,
-      sort: params.sort || {},
       searchPhrase: params.searchPhrase || ''
     };
 
     // Use the working endpoint
-    return this.post('/interfaces/vlan_settings/searchItem', searchParams);
+    return this.search('/interfaces/vlan_settings/searchItem', searchParams);
   }
 
   /**
@@ -716,10 +753,9 @@ export class OPNSenseAPIClient {
     const searchParams = {
       current: params.current || 1,
       rowCount: params.rowCount || 1000,
-      sort: params.sort || {},
       searchPhrase: params.searchPhrase || ''
     };
-    return this.post('/firewall/filter/searchRule', searchParams);
+    return this.search('/firewall/filter/searchRule', searchParams);
   }
 
   // ===== BACKUP METHODS =====

@@ -79,17 +79,20 @@ describe('a user for a role', () => {
   });
 });
 
-describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
+describe('a read-only user (GHSA-96g5-fph4-vmmr, #238)', () => {
+  // Read secrets, update the firewall, or save configuration on some release.
   const risky = ['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager', 'page-services-acmeclient', CONFIG_HISTORY,
     'page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-system-firmware-manualupdate',
-    'page-snapshots', 'page-status-services', 'page-status-openvpn', 'page-status-ipsec', 'page-diagnostics-showstates', 'page-status-dhcpleases',
-    'page-services-monit', 'page-dhcp-kea-v4', 'page-services-unbound', 'page-status-dnsoverview', 'page-services-dnsforwarder', 'page-hostdiscovery',
-    'page-wireguard-diagnostics', 'page-services-haproxy', 'page-status-interfaces', 'page-interfaces-vlan-edit', 'page-interfaces-groups-edit',
-    'page-system-gateways', 'page-system-gatewaygroups', 'page-diagnostics-health', 'page-diagnostics-ping', 'page-diagnostics-traceroute',
-    'page-diagnostics-testport', 'page-diagnostics-packetcapture', 'page-diagnostics-logs-system', 'page-system-status', 'page-firewall-aliases',
-    'page-interfaces-assignnetworkports'];
+    'page-snapshots', 'page-services-monit', 'page-services-unbound', 'page-services-haproxy',
+    'page-diagnostics-packetcapture', 'page-firewall-aliases'];
+  // Only operate things despite "Deny config write": kept, on every release (#238).
+  const operates = ['page-status-services', 'page-status-openvpn', 'page-status-ipsec', 'page-diagnostics-showstates', 'page-status-dhcpleases',
+    'page-status-dnsoverview', 'page-services-dnsforwarder', 'page-hostdiscovery', 'page-wireguard-diagnostics', 'page-status-interfaces',
+    'page-interfaces-vlan-edit', 'page-interfaces-groups-edit', 'page-system-gateways', 'page-system-gatewaygroups', 'page-diagnostics-health',
+    'page-diagnostics-ping', 'page-diagnostics-traceroute', 'page-diagnostics-testport', 'page-diagnostics-logs-system', 'page-wireguard-logs',
+    'page-system-status', 'page-interfaces-assignnetworkports'];
 
-  it('gets nothing that writes despite Deny config write or reads secrets, as viewer and with --read-only', () => {
+  it('gets nothing that reads secrets, updates the firewall or may save configuration, as viewer and with --read-only', () => {
     for (const ids of [privilegesForRoles(['viewer']).privileges, privilegesFor(Object.keys(FEATURES), { readOnly: true })]) {
       for (const id of risky) expect(ids).not.toContain(id);
       expect(ids).toContain(READ_ONLY);
@@ -97,18 +100,22 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
     }
   });
 
-  it('keeps logs from 26.7.10 and System: Status from 26.7.9 on, where clearing and dismissing are checked', () => {
-    const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
-    expect(on('OPNsense 26.7.10-amd64')).toEqual(expect.arrayContaining(['page-diagnostics-logs-system', 'page-wireguard-logs', 'page-system-status']));
-    expect(on('OPNsense 26.7.9-amd64')).toContain('page-system-status');
-    expect(on('OPNsense 26.7.9-amd64')).not.toContain('page-diagnostics-logs-system');
-    expect(on('OPNsense 26.7.8-amd64')).not.toContain('page-system-status');
-    expect(on('OPNsense 26.1.11-amd64')).not.toContain('page-diagnostics-logs-system');
+  it('keeps what only operates things, on every release and an unknown one', () => {
+    for (const v of [undefined, '25.1.12', '25.7.11_9', '26.1.4', '26.7.11p3', 'OPNsense 26.4.2-amd64']) {
+      const ids = privilegesForRoles(['viewer'], { version: v }).privileges;
+      for (const id of operates) expect(`${v} ${id} ${ids.includes(id)}`).toBe(`${v} ${id} true`);
+    }
   });
 
-  it('keeps interface assignments from 26.7.5 on, where applying them is checked', () => {
-    expect(privilegesForRoles(['viewer'], { version: '26.7.5' }).privileges).toContain('page-interfaces-assignnetworkports');
-    expect(privilegesForRoles(['viewer'], { version: '26.7.4' }).privileges).not.toContain('page-interfaces-assignnetworkports');
+  it('keeps Kea on every release, so a viewer can read leases', () => {
+    const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
+    for (const v of ['25.1.12', '26.1.4', '26.1.5', '26.7.11p3', undefined]) expect(on(v)).toContain('page-dhcp-kea-v4');
+  });
+
+  it('keeps Unbound from 26.7.1 on, where saving the blocklist is checked', () => {
+    const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
+    expect(on('26.7.1')).toContain('page-services-unbound');
+    expect(on('26.7')).not.toContain('page-services-unbound');
   });
 
   it('treats a Business Edition version as unknown, since it is built on an earlier community release', () => {
@@ -117,17 +124,17 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
     expect(be).not.toContain('page-filter-api');
   });
 
-  it('keeps rules and NAT on 26.1.11 and later 26.1 only: 26.7 applies pending rules without the check', () => {
+  it('keeps rules and NAT from 26.1.11 on, where rolling back is checked; on 26.7 apply only operates', () => {
     const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
     for (const id of ['page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-firewall-nat-portforward-edit']) {
       expect(on('OPNsense 26.1.11-amd64')).toContain(id);
-      expect(on('OPNsense 26.7.11p3-amd64')).not.toContain(id);
-      expect(on('OPNsense 26.7-amd64')).not.toContain(id);
+      expect(on('OPNsense 26.7.11p3-amd64')).toContain(id);
+      expect(on('OPNsense 26.7-amd64')).toContain(id);
       expect(on('OPNsense 26.1.10-amd64')).not.toContain(id);
       expect(on('OPNsense 25.7.11_9-amd64')).not.toContain(id);
     }
     for (const v of [undefined, 'OPNsense 26.7.11p3-amd64']) {
-      for (const id of ['page-system-firmware-manualupdate', 'page-snapshots', 'page-status-services', 'page-services-monit', 'page-diagnostics-showstates']) expect(on(v)).not.toContain(id);
+      for (const id of ['page-system-firmware-manualupdate', 'page-snapshots', 'page-services-monit', 'page-services-haproxy']) expect(on(v)).not.toContain(id);
     }
   });
 
@@ -154,12 +161,12 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
     expect(privilegesForRoles(['operator']).privileges).toEqual(expect.arrayContaining(['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager']));
   });
 
-  it('says in a dry run what it left out and why', () => {
+  it('says in a dry run what it left out and why, and what a kept privilege still allows', () => {
     const r = cli('--role', 'viewer');
     expect(r.stderr).toMatch(/Left out for a read-only user: VPN: WireGuard: Configuration.*private keys/);
     expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept from 26.7.1 on/);
-    expect(r.stderr).toMatch(/Left out for a read-only user: Services: Unbound.*stopping Unbound/);
-    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: Ping.*running ping/);
+    expect(r.stderr).toMatch(/Careful: "Services: DHCP: Kea\(v4\)" also allows .*DDNS key secret/);
+    expect(r.stderr).toMatch(/Careful: "Status: Services" also allows starting, stopping/);
   });
 });
 

@@ -88,7 +88,9 @@ describe('which key a tool uses', () => {
 
   it.each([[{ OPNSENSE_READ_ONLY: 'true' }], [{ OPNSENSE_ROLE: 'viewer' }]])('does not use the write key with %j', async extra => {
     await withServer({ ...two, ...extra }, async call => {
-      expect(await keysOf(call, 'port_probe', { host: '192.0.2.1', port: 1 })).toEqual(['read']);
+      expect(await keysOf(call, 'list_firewall_aliases')).toEqual(['read']);
+      // A job on the firewall (#238): refused, so it sends nothing with either key.
+      expect(await keysOf(call, 'port_probe', { host: '192.0.2.1', port: 1 })).toEqual([]);
       expect(JSON.parse(await call('test_connection')).keys.write).toMatch(/^not used/);
     });
   }, 30000);

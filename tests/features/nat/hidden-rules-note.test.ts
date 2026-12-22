@@ -16,10 +16,10 @@ function firewall(mode: string, canReadConfig: boolean) {
   return featureHarness(nat, {
     api: {
       'GET /firewall/source_nat/get': { filter: { general: { snat_mode: { [mode]: { selected: 1 } } } } },
-      'POST /firewall/source_nat/search_rule': { rows: [] },
-      'POST /firewall/d_nat/search_rule': { rows: [] },
-      'POST /firewall/one_to_one/search_rule': { rows: [] },
-      'POST /firewall/npt/search_rule': { rows: [] },
+      'GET /firewall/source_nat/search_rule': { rows: [] },
+      'GET /firewall/d_nat/search_rule': { rows: [] },
+      'GET /firewall/one_to_one/search_rule': { rows: [] },
+      'GET /firewall/npt/search_rule': { rows: [] },
       [`POST /firewall/source_nat/del_rule/${UUID}`]: { result: 'deleted' },
       'POST /firewall/source_nat/apply': { status: 'OK' },
       'GET /core/backup/download/this': Buffer.from(XML),

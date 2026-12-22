@@ -93,7 +93,7 @@ export class StatusResource {
       const started: any = await this.client.post(`/diagnostics/ping/start/${job}`, {});
       if (started?.status && started.status !== 'ok') throw new Error(`Ping did not start: ${JSON.stringify(started)}`);
       await sleep(seconds * 1000 + 500);
-      const jobs: any = await this.client.post('/diagnostics/ping/search_jobs', { current: 1, rowCount: -1 });
+      const jobs: any = await this.client.search('/diagnostics/ping/search_jobs', { current: 1, rowCount: -1 });
       const row = (jobs?.rows ?? []).find((r: any) => r.id === job) ?? {};
       return {
         host,
@@ -156,7 +156,7 @@ export class StatusResource {
    * briefly. OPNsense 24.1+.
    */
   async reloadInterface(name: string): Promise<{ interface: string; dryRun: boolean; message?: string }> {
-    const info: any = await this.client.post('/interfaces/overview/interfaces_info', { current: 1, rowCount: -1 });
+    const info: any = await this.client.search('/interfaces/overview/interfaces_info', { current: 1, rowCount: -1 });
     const rows: any[] = info?.rows ?? [];
     const lc = name.toLowerCase();
     const hit = rows.find(r => r.identifier === name) ?? rows.find(r => String(r.description ?? '').toLowerCase() === lc)

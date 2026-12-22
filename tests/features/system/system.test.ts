@@ -113,7 +113,7 @@ describe('get_system_health', () => {
 
 it('list_services filters on running, in read-only mode too', async () => {
   const rows = [{ id: 'unbound', description: 'Unbound DNS', running: 1, locked: 0 }, { id: 'openvpn/1', description: 'OpenVPN', running: 0, locked: 0 }];
-  const fw = featureHarness(system, { readOnly: true, api: { 'POST /core/service/search': { rows } } });
+  const fw = featureHarness(system, { readOnly: true, api: { 'GET /core/service/search': { rows } } });
   expect(await json(fw, 'list_services')).toHaveLength(2);
   expect(await json(fw, 'list_services', { running: false })).toEqual([{ id: 'openvpn/1', description: 'OpenVPN', running: false, locked: false }]);
 });

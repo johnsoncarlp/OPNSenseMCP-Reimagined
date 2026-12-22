@@ -14,6 +14,7 @@ const ruleTree = { filter: { rules: { rule: { [UUID]: { enabled: '1', sequence: 
 function client(get: (path: string) => any, post: (path: string) => any = () => { throw denied(); }) {
   return {
     get: jest.fn(async (p: string) => get(p)),
+    get search() { return this.post; },
     post: jest.fn(async (p: string) => post(p)),
   } as any;
 }

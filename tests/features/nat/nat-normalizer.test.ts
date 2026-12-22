@@ -104,6 +104,7 @@ describe('legacy NAT helper', () => {
 function pre261(xml: string, extra: Record<string, any> = {}) {
   const posts: any[] = [];
   const client = {
+    async search(path: string, body?: any) { return (this as any).post(path, body); },
     async post(path: string, body: any) {
       posts.push({ path, body });
       if (path.startsWith('/firewall/d_nat/')) throw new OPNSenseAPIError('Endpoint not found', 404);
@@ -166,7 +167,7 @@ describe('NATResource before 26.1', () => {
   });
   it('fails loudly, not with an empty list, when it cannot read config.xml', async () => {
     const notFound = async () => { throw new OPNSenseAPIError('Endpoint not found', 404); };
-    const nat = new NATResource({ get: notFound, post: notFound, getBinary: notFound } as any);
+    const nat = new NATResource({ get: notFound, post: notFound, search: notFound, getBinary: notFound } as any);
     await expect(nat.listPortForwards()).rejects.toThrow(/Cannot read the NAT configuration/);
     await expect(nat.listOutboundRules()).rejects.toThrow(/Cannot read the NAT configuration/);
   });
@@ -184,6 +185,7 @@ function snatMode(mode: string) {
   const posts: string[] = [];
   let configReads = 0;
   const client = {
+    async search(path: string, body?: any) { return (this as any).post(path, body); },
     async post(path: string) {
       posts.push(path);
       if (path === '/firewall/source_nat/search_rule') {

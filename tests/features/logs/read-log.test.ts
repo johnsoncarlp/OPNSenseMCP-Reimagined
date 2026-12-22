@@ -57,7 +57,7 @@ describe('read_log', () => {
 
 describe('the read-only rule for log files', () => {
   it('lets reading through, never clearing', () => {
-    const allowed = (p: string) => OPNSenseAPIClient.isReadOnlyPost(p);
+    const allowed = (p: string) => OPNSenseAPIClient.isPostRead(p);
     expect(allowed('/diagnostics/log/core/system')).toBe(true);
     for (const p of ['/diagnostics/log/core/system/clear', '/diagnostics/log/core/system/', '/diagnostics/log/core/', '/diagnostics/log/core', '/diagnostics/log/search/system/clear']) {
       expect(`${p}: ${allowed(p)}`).toBe(`${p}: false`);

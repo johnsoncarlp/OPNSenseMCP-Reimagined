@@ -114,7 +114,7 @@ export const PRIVILEGES = {
   'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
   'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6', gives: 'rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write"' },
   'page-diagnostics-configurationhistory': { name: 'Diagnostics: Configuration History', gives: 'downloading the whole configuration, with its password hashes and keys, and reverting to an older one' },
-  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on' },
+  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on (kept so a viewer can read leases; the server scrubs the secret from answers, but the key itself can read it)' },
   'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings', gives: 'stopping Dnsmasq, even with "Deny config write"' },
   'page-status-dhcpleases': { name: 'Services: ISC DHCPv4: Leases', older: '25.x: Status: DHCP leases', gives: 'deleting DHCP leases, even with "Deny config write"' },
   'page-services-unbound': { name: 'Services: Unbound', older: '25.x: Services: Unbound (MVC)', gives: 'stopping Unbound, and saving the blocklist before 26.7.1, even with "Deny config write"' },
@@ -160,60 +160,34 @@ export const CONFIG_HISTORY = 'page-diagnostics-configurationhistory';
  * which OPNsense checks "Deny config write" for it, so it is kept there.
  */
 export const NOT_READ_ONLY = {
-  // Saves, changes or operates something without checking "Deny config write"
-  // (kept from the release that checks it)
+  // A read-only user reads values and settings. OPNsense's privileges cover a page for GET and
+  // POST alike, and "Deny config write" only stops saves, so a privilege can let a holder of the
+  // key do more (#238). Kept: privileges whose unchecked actions only operate things (stop a
+  // service, drop states, apply saved settings again, clear a log); each says so in `gives`, and
+  // the server's own tools never send them for a viewer. Left out: privileges that save
+  // configuration without the check (kept from the release that checks it), read secrets, or
+  // update the firewall.
+  //
+  // Saves configuration despite "Deny config write" before the release that checks it
   'page-diagnostics-tables': { keepFrom: '26.7.1' },
-  'page-filter-api': { keepFrom: '26.1.11', keepUntil: '26.7' },
-  'page-filter-snat-api': { keepFrom: '26.1.11', keepUntil: '26.7' },
-  'page-firewall-nat-1-1-edit': { keepFrom: '26.1.11', keepUntil: '26.7' },
-  'page-firewall-nat-npt': { keepFrom: '26.1.11', keepUntil: '26.7' },
-  'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11', keepUntil: '26.7' },  // no API before 26.1
-  'page-interfaces-assignnetworkports': { keepFrom: '26.7.5' },  // no API before 26.7
-  'page-system-status': { keepFrom: '26.7.9' },
-  'page-diagnostics-logs-system': { keepFrom: '26.7.10' },
-  'page-diagnostics-logs-gateways': { keepFrom: '26.7.10' },
-  'page-status-systemlogs-routing': { keepFrom: '26.7.10' },
-  'page-diagnostics-logs-firewall-general': { keepFrom: '26.7.10' },
-  'page-diagnostics-logs-resolver': { keepFrom: '26.7.10' },
-  'page-diagnostics-logs-dnsmasq': { keepFrom: '26.7.10' },
-  'page-diagnostics-logs-kea': { keepFrom: '26.7.10' },
-  'page-diagnostics-logs-dhcp': { keepFrom: '26.7.10' },
-  'page-status-systemlogs-ntpd': { keepFrom: '26.7.10' },
-  'page-wireguard-logs': { keepFrom: '26.7.10' },
-  'page-status-systemlogs-openvpn': { keepFrom: '26.7.10' },
-  'page-status-systemlogs-ipsecvpn': { keepFrom: '26.7.10' },
-  'page-status-systemlogs-ppp': { keepFrom: '26.7.10' },
-  'page-status-systemlogs-portalauth': { keepFrom: '26.7.10' },
+  'page-services-unbound': { keepFrom: '26.7.1' },
+  'page-filter-api': { keepFrom: '26.1.11' },
+  'page-filter-snat-api': { keepFrom: '26.1.11' },
+  'page-firewall-nat-1-1-edit': { keepFrom: '26.1.11' },
+  'page-firewall-nat-npt': { keepFrom: '26.1.11' },
+  'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11' },  // no API before 26.1
+  // Reads a secret from a release on
+  // Updates, reboots or replaces the firewall
   'page-system-firmware-manualupdate': {},
   'page-snapshots': {},
-  'page-status-services': {},
-  'page-status-openvpn': {},
-  'page-status-ipsec': {},
-  'page-diagnostics-showstates': {},
-  'page-status-dhcpleases': {},
-  'page-services-unbound': {},
-  'page-status-dnsoverview': {},
-  'page-services-dnsforwarder': {},
-  'page-dhcp-kea-v4': {},
-  'page-hostdiscovery': {},
-  'page-wireguard-diagnostics': {},
-  'page-services-haproxy': {},
-  'page-status-interfaces': {},
-  'page-interfaces-vlan-edit': {},
-  'page-interfaces-groups-edit': {},
-  'page-system-gateways': {},
-  'page-system-gatewaygroups': {},
-  'page-diagnostics-health': {},
-  'page-diagnostics-ping': {},
-  'page-diagnostics-traceroute': {},
-  'page-diagnostics-testport': {},
-  'page-diagnostics-packetcapture': {},
-  // Reads secrets
+  // Reads secrets, or traffic that may hold them
   'page-firewall-aliases': {},
   'page-wireguard-config': {},
   'page-system-certmanager': {},
   'page-services-acmeclient': {},
   'page-services-monit': {},
+  'page-services-haproxy': {},
+  'page-diagnostics-packetcapture': {},
   [CONFIG_HISTORY]: {},
 };
 
@@ -236,9 +210,10 @@ function atLeast(version, from) {
 function safeForReadOnly(id, version) {
   const rule = NOT_READ_ONLY[id];
   if (!rule) return true;
-  // keepUntil: a later release line lost the check again (26.7 rebuilt the rule apply without it).
-  if (rule.keepFrom) return atLeast(version, rule.keepFrom) && !(rule.keepUntil && atLeast(version, rule.keepUntil));
-  return false;
+  if (!rule.keepFrom && !rule.keepUntil) return false;
+  // An unknown version (or a Business Edition) keeps nothing that depends on the version.
+  if (!atLeast(version, '0.1')) return false;
+  return (!rule.keepFrom || atLeast(version, rule.keepFrom)) && !(rule.keepUntil && atLeast(version, rule.keepUntil));
 }
 
 /**
@@ -520,7 +495,8 @@ async function main(argv) {
       const out = Object.keys(NOT_READ_ONLY).filter(id => id !== CONFIG_HISTORY && !privileges.includes(id) && privilegesFor(features.length ? features : Object.keys(FEATURES), { write: false }).includes(id));
       for (const id of out) {
         const r = NOT_READ_ONLY[id];
-        const when = r.keepFrom ? (r.keepUntil ? ` (kept from ${r.keepFrom} until before ${r.keepUntil}` : ` (kept from ${r.keepFrom} on`) : '';
+        const when = r.keepFrom ? (r.keepUntil ? ` (kept from ${r.keepFrom} until before ${r.keepUntil}` : ` (kept from ${r.keepFrom} on`)
+          : r.keepUntil ? ` (kept before ${r.keepUntil}` : '';
         console.error(`Left out for a read-only user: ${label(id)}, which allows ${PRIVILEGES[id].gives}${when ? `${when}${version ? '' : '; the version is read when the script contacts the firewall'})` : ''}.`);
       }
     }

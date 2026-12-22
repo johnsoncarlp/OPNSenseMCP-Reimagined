@@ -28,7 +28,7 @@ const arp = [{ ip: '192.0.2.10', mac: '02:00:00:00:00:01', intf: 'igc1', hostnam
 const route = [{ proto: 'ipv4', destination: 'default', gateway: '192.0.2.1', netif: 'igc0' }];
 const names = { igc0: 'WAN' };
 const api = {
-  'POST /diagnostics/interface/search_arp': { total: 1, rows: arp },
+  'GET /diagnostics/interface/search_arp': { total: 1, rows: arp },
   'GET /diagnostics/interface/get_arp': arp,
   'GET /diagnostics/interface/getArp': arp,
   'GET /diagnostics/interface/get_routes': route,

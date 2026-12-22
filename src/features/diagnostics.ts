@@ -37,7 +37,7 @@ export default defineFeature({
     },
     {
       name: 'ping_host',
-      description: 'Ping a host from the firewall for a few seconds and return sent/received/loss and round-trip times. Changes nothing on the firewall.',
+      description: 'Ping a host from the firewall for a few seconds and return sent/received/loss and round-trip times. Runs a job on the firewall (operator role); changes no settings.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -48,8 +48,8 @@ export default defineFeature({
         },
         required: ['host']
       },
-      writes: 'none',
-      needsWriteKey: true,
+      writes: 'local',
+      level: 'operate',
       requires: { minVersion: '23.1.6' },
       json: async ({ res, args }) => res.status.ping(host(args), {
         seconds: args.seconds as number | undefined,
@@ -59,7 +59,7 @@ export default defineFeature({
     },
     {
       name: 'traceroute_host',
-      description: 'Traceroute from the firewall to a host. Changes nothing on the firewall; can take up to a minute.',
+      description: 'Traceroute from the firewall to a host. Runs a job on the firewall (operator role); changes no settings; can take up to a minute.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -70,8 +70,8 @@ export default defineFeature({
         },
         required: ['host']
       },
-      writes: 'none',
-      needsWriteKey: true,
+      writes: 'local',
+      level: 'operate',
       requires: { minVersion: '23.1.7' },
       json: async ({ res, args }) => res.status.traceroute(host(args), {
         ipproto: args.ipproto as 'inet' | 'inet6' | undefined,
@@ -81,7 +81,7 @@ export default defineFeature({
     },
     {
       name: 'port_probe',
-      description: 'Test from the firewall whether a TCP port accepts connections. Sends no data and changes nothing on the firewall; a closed or filtered port can take 10 seconds.',
+      description: 'Test from the firewall whether a TCP port accepts connections. Sends no data; runs a job on the firewall (operator role) and changes no settings; a closed or filtered port can take 10 seconds.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -92,8 +92,8 @@ export default defineFeature({
         },
         required: ['host', 'port']
       },
-      writes: 'none',
-      needsWriteKey: true,
+      writes: 'local',
+      level: 'operate',
       requires: { minVersion: '23.1.7' },
       json: async ({ res, args }) => res.status.portProbe(host(args), args.port as number, {
         ipproto: args.ipproto as 'inet' | 'inet6' | undefined,

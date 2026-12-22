@@ -6,7 +6,7 @@ import vpn from '../../../src/features/vpn.js';
 import { featureHarness } from '../../helpers/feature-harness.js';
 
 it('list_openvpn_sessions shows clients, servers and instances that are not running', async () => {
-  const fw = featureHarness(vpn, { readOnly: true, api: { 'POST /openvpn/service/search_sessions': { rows: [
+  const fw = featureHarness(vpn, { readOnly: true, api: { 'GET /openvpn/service/search_sessions': { rows: [
     { type: 'server', id: '1_203.0.113.5:1194', description: 'Road', status: 'ok', is_client: true, common_name: 'ann', real_address: '203.0.113.5:1194', virtual_address: '192.0.2.10', virtual_ipv6_address: '', connected_since: '2026-12-21 10:00:00', bytes_received: '10', bytes_sent: '20' },
     { type: 'client', id: '2', description: '', status: 'failed', bytes_received: null, bytes_sent: null },
     { type: 'server', id: '3', description: 'Spare', status: null, is_client: null },
@@ -20,7 +20,7 @@ it('list_openvpn_sessions shows clients, servers and instances that are not runn
 
 it('list_ipsec_sessions reads the tunnels of connected ones only', async () => {
   const fw = featureHarness(vpn, { readOnly: true, api: {
-    'POST /ipsec/sessions/search_phase1': { rows: [
+    'GET /ipsec/sessions/search_phase1': { rows: [
       { name: 'con1', phase1desc: 'Office', connected: true, version: 'IKEv2', 'local-addrs': '192.0.2.1', 'remote-addrs': '203.0.113.9', 'bytes-in': 1, 'bytes-out': 2 },
       { name: 'con2', phase1desc: null, connected: false, version: 'IKEv2' },
     ] },
@@ -30,6 +30,6 @@ it('list_ipsec_sessions reads the tunnels of connected ones only', async () => {
   expect(r[0]).toMatchObject({ connection: 'Office', connected: true, tunnels: [{ name: 'LAN', state: 'INSTALLED', secondsUp: 60 }] });
   expect(r[1]).toMatchObject({ connection: 'con2', connected: false, tunnels: [] });
   expect(fw.requests.map(x => x.body.id).filter(Boolean)).toEqual(['con1']);
-  const none = featureHarness(vpn, { api: { 'POST /ipsec/sessions/search_phase1': { rows: [] } } });
+  const none = featureHarness(vpn, { api: { 'GET /ipsec/sessions/search_phase1': { rows: [] } } });
   expect(JSON.parse(await none.text('list_ipsec_sessions'))).toEqual({ connections: [], note: expect.stringMatching(/not running/) });
 });

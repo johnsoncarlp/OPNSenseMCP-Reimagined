@@ -19,7 +19,7 @@ export class FirewallCategoryResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async list(): Promise<FirewallCategory[]> {
-    const res = await this.client.post('/firewall/category/search_item', { current: 1, rowCount: -1 });
+    const res = await this.client.search('/firewall/category/search_item', { current: 1, rowCount: -1 });
     if (!Array.isArray(res?.rows)) throw new Error('OPNsense did not return a list of categories');
     return res.rows.map((r: any) => ({
       uuid: String(r.uuid), name: String(r.name ?? ''), color: String(r.color ?? ''), automatic: String(r.auto ?? '0') === '1',

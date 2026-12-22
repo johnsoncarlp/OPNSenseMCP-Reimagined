@@ -14,6 +14,7 @@ describe('search_dns_queries', () => {
     const fw = run([q('a.example', 'Block'), q('b.example'), q('c.example', 'Block', 7200)]);
     const r = JSON.parse(await fw.text('search_dns_queries', { search: 'example', action: 'Block', hours: 1 }));
     expect(r).toMatchObject({ matched: 1, queries: [{ domain: 'a.example', blocklist: 'List', ms: 5 }] });
+    // A POST read (#238): OPNsense filters by client and period only on JSON numbers.
     expect(fw.requests[0].body).toEqual({ current: 1, rowCount: -1, searchPhrase: 'example' });
   });
   it('asks for one client with the period OPNsense needs, as numbers', async () => {

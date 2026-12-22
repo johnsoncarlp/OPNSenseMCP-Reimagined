@@ -46,8 +46,8 @@ export class ArpTableResource {
 
       // In this spelling: OPNsense matches the "ARP Table" privilege against
       // the URL as sent, and search_arp is the one every release lists.
-      const response = await this.client.post('/diagnostics/interface/search_arp', {
-        current: 1, rowCount: -1, sort: {}, searchPhrase: ''
+      const response = await this.client.search('/diagnostics/interface/search_arp', {
+        current: 1, rowCount: -1, searchPhrase: ''
       });
 
       if (this.debugMode) {
@@ -220,7 +220,7 @@ export class ArpTableResource {
    * firewall instead of guessing.
    */
   private async vlanDevices(vlanTag: string): Promise<string[]> {
-    const res: any = await this.client.post('/interfaces/vlan_settings/search_item', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/interfaces/vlan_settings/search_item', { current: 1, rowCount: -1 });
     return (res?.rows ?? [])
       .filter((r: any) => String(r.tag) === String(vlanTag))
       // search rows decorate the device with its assignment: 'vlan0.200 [IoT]'

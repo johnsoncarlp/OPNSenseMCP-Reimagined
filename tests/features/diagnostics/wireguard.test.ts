@@ -9,6 +9,7 @@ describe('WireGuard status', () => {
   it('never returns WireGuard private keys', async () => {
     const client = {
       get: jest.fn(async (p: string) => (p.endsWith('general/get') ? { general: { enabled: '1' } } : { rows: [] })),
+      get search() { return this.post; },
       post: jest.fn(async () => ({ rows: [{ uuid: 'u', name: 'wg0', privkey: 'SECRET', psk: 'SECRET2', pubkey: 'pub' }] })),
     };
     const out = JSON.stringify(await new WireGuardResource(client as any).overview());
@@ -20,6 +21,7 @@ describe('WireGuard status', () => {
     const refuse = async () => { throw new OPNSenseAPIError('Forbidden: the API user lacks the privilege "VPN: WireGuard: Configuration".', 403); };
     const client = {
       get: jest.fn(async (p: string) => (p.endsWith('service/show') ? { rows: [{ name: 'wg0', 'latest-handshake': 1 }] } : refuse())),
+      get search() { return this.post; },
       post: jest.fn(refuse),
     };
     const out = await new WireGuardResource(client as any).overview();
@@ -28,7 +30,7 @@ describe('WireGuard status', () => {
   });
 
   it('does not hide other errors', async () => {
-    const client = { get: jest.fn(async () => { throw new OPNSenseAPIError('Server error', 500); }), post: jest.fn(async () => ({ rows: [] })) };
+    const client = { get: jest.fn(async () => { throw new OPNSenseAPIError('Server error', 500); }), post: jest.fn(async () => ({ rows: [] })), get search() { return this.post; } };
     await expect(new WireGuardResource(client as any).overview()).rejects.toThrow(/Server error/);
   });
 });

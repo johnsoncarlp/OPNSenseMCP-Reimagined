@@ -10,6 +10,7 @@ const RES = { uuid: 'res-1', subnet: 'sub-iot', '%subnet': '192.0.2.0/24', ip_ad
 
 function fakeClient(overrides: Record<string, any> = {}) {
   return {
+    get search() { return this.post; },
     post: jest.fn(async (p: string) => {
       if (p in overrides) return overrides[p];
       if (p === '/kea/dhcpv4/searchSubnet') return { rows: [SUB_IOT, SUB_LAN] };

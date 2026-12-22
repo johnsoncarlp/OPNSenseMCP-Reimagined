@@ -10,7 +10,7 @@ export class VpnSessionResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async openvpn(): Promise<unknown[]> {
-    const r: any = await this.client.post('/openvpn/service/search_sessions', ALL);
+    const r: any = await this.client.search('/openvpn/service/search_sessions', ALL);
     return ((r?.rows ?? []) as any[]).map(s => ({
       role: s.type, instance: s.description || s.id,
       // Enabled but absent from the running ones: no status at all.
@@ -24,7 +24,7 @@ export class VpnSessionResource {
   }
 
   async ipsec(): Promise<{ connections: unknown[]; note?: string }> {
-    const r: any = await this.client.post('/ipsec/sessions/search_phase1', ALL);
+    const r: any = await this.client.search('/ipsec/sessions/search_phase1', ALL);
     const out: unknown[] = [];
     for (const c of (r?.rows ?? []) as any[]) {
       const children: any = c.connected ? await this.client.post('/ipsec/sessions/search_phase2', { ...ALL, id: c.name }) : null;

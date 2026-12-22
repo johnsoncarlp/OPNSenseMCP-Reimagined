@@ -42,9 +42,8 @@ function failureInAnswer(call: APICall, response: any): string | undefined {
   return undefined;
 }
 
-/** A POST a read-only user may send too: ping and the like save their settings first. */
-const onlyReads = (path: string): boolean => OPNSenseAPIClient.isReadOnlyPost(path)
-  && !/^\/?(api\/)?diagnostics\/(ping|traceroute|portprobe|packet_?capture)\//i.test(path);
+/** A POST that only reads (#238): POST_READS and log files. */
+const onlyReads = (path: string): boolean => OPNSenseAPIClient.isPostRead(path);
 
 export class MacroRecorder implements IMacroRecorder {
   private state: RecorderState = {

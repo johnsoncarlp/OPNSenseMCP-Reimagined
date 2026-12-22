@@ -4,6 +4,8 @@
 // Copyright (c) 2026 Carl Johnson
 
 // OPNsense MCP server: tool definitions and handlers, over stdio, SSE or Streamable HTTP.
+// First: settings from OPNSENSE_MCP_CONFIG, before anything reads them (#239).
+import './load-config-file.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,

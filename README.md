@@ -222,6 +222,41 @@ issued by, exported as PEM from System > Trust > Authorities (or the GUI
 certificate itself, if it is self-signed). The host name in `OPNSENSE_HOST`
 must be one the certificate names. See [CONFIGURATION.md](CONFIGURATION.md#tls).
 
+#### Where the keys go
+
+Two ways, which you can mix (from 1.4.2):
+
+1. **In the MCP client's config**, as above: each setting is an environment
+   variable (`-e` for Claude Code, `env` in `claude_desktop_config.json` or
+   `.mcp.json`). Simple, but those files are often shared, copied between
+   projects, committed or read by the agents working there.
+2. **In a settings file of their own** (recommended): a JSON object of the
+   same `OPNSENSE_*` settings, readable only by you, and in the client's
+   config just its path:
+
+   ```bash
+   mkdir -p -m 700 ~/.config/opnsense-mcp
+   cat > ~/.config/opnsense-mcp/opnsense-mcp.json <<'JSON'
+   {
+     "OPNSENSE_HOST": "https://your-opnsense-host",
+     "OPNSENSE_API_KEY": "your-api-key",
+     "OPNSENSE_API_SECRET": "your-api-secret",
+     "OPNSENSE_CA_PATH": "/path/to/opnsense-ca.pem"
+   }
+   JSON
+   chmod 600 ~/.config/opnsense-mcp/opnsense-mcp.json
+
+   claude mcp add opnsense \
+     -e OPNSENSE_MCP_CONFIG=~/.config/opnsense-mcp/opnsense-mcp.json -e OPNSENSE_READ_ONLY=true \
+     -- npx -y <release .tgz URL as above>
+   ```
+
+   A setting given in the environment wins over the file, so existing configs
+   keep working and you can move the keys one at a time. On Linux and macOS
+   the server refuses to start if group or others may read or change the
+   file. Keep it outside the folders the agent works in. Details:
+   [Settings file](CONFIGURATION.md#settings-file).
+
 For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
 
 #### Create a limited API user
@@ -350,9 +385,13 @@ node create-api-user.mjs --name dns-team --role dns-admin
 
 The script prints the API key and the matching `OPNSENSE_ROLE`. A second key
 for reads (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call that
-only looks. "Deny config write" does not make that key harmless: some of its
-privileges still allow actions, such as restarting services or rebooting, which
-[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) lists. See [docs/ROLES.md](docs/ROLES.md) for the roles and
+only looks. OPNsense has no "view only" privilege: a privilege covers a page
+for reading and changing alike, and "Deny config write" only stops saves. So
+the read key can still operate some things, such as stopping a service, if
+someone uses it directly. The server's read tools send only reads and its
+answers carry no secrets;
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) lists what the key
+itself can still do. See [docs/ROLES.md](docs/ROLES.md) for the roles and
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the privileges.
 
 ## Usage with Claude Desktop
@@ -375,6 +414,10 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   }
 }
 ```
+
+With the keys in a settings file (see [Where the keys go](#where-the-keys-go)),
+`env` holds only its path: `"env": { "OPNSENSE_MCP_CONFIG": "~/.config/opnsense-mcp/opnsense-mcp.json" }`.
+The server expands a leading `~/` itself.
 
 From a source checkout, use `"command": "node"` with `"args": ["/path/to/OPNSenseMCP-Reimagined/dist/index.js"]` instead.
 

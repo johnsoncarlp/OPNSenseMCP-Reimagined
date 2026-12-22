@@ -134,7 +134,10 @@ describe('API paths', () => {
     const operator = role('operator');
     expect(operator.requestRefusal('POST', '/firewall/filter/toggle_rule/x/1')).toBeNull();
     expect(operator.requestRefusal('POST', '/firewall/filter/setRule/x')).toContain('firewall-rules:change');
-    expect(operator.requestRefusal('POST', '/firewall/filter/searchRule')).toBeNull();
+    // A search is a GET (#238); the same path as a POST is not a read.
+    expect(operator.requestRefusal('GET', '/firewall/filter/searchRule')).toBeNull();
+    expect(operator.requestRefusal('POST', '/firewall/filter/searchRule')).toContain('firewall-rules:change');
+    expect(role('viewer').requestRefusal('POST', '/diagnostics/firewall/query_states')).toBeNull();
   });
 
   it.each(['/core/backup/download/this', '/api/core/backup/download/this', '//core//backup/download/this', '/CORE/Backup/download/this?x=1',
@@ -145,14 +148,14 @@ describe('API paths', () => {
   });
 
   it('the API client refuses a change outside the role, and sends nothing', async () => {
-    const { client, requests } = fakeApiClient({ api: { 'POST /unbound/service/reconfigure': { status: 'ok' }, 'POST /firewall/filter/searchRule': { rows: [] } } });
+    const { client, requests } = fakeApiClient({ api: { 'POST /unbound/service/reconfigure': { status: 'ok' }, 'GET /firewall/filter/searchRule': { rows: [] } } });
     const dns = role('dns-admin');
     client.setWriteCheck((m, p) => dns.writeRefusal(m, p));
     await expect(client.post('/firewall/filter/addRule', {})).rejects.toThrow('firewall-rules:change');
     await expect(client.post('/auth/user/add', {})).rejects.toThrow('*:admin');
     expect(requests).toEqual([]);
     await expect(client.post('/unbound/service/reconfigure')).resolves.toEqual({ status: 'ok' });
-    await expect(client.post('/firewall/filter/searchRule')).resolves.toEqual({ rows: [] });
+    await expect(client.search('/firewall/filter/searchRule')).resolves.toEqual({ rows: [] });
   });
 
   it('viewer sends no change at all', () => {
