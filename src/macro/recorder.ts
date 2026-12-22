@@ -42,6 +42,17 @@ function failureInAnswer(call: APICall, response: any): string | undefined {
   return undefined;
 }
 
+/** The search parameters of a recorded POST search body (sort is dropped: GET cannot sort). */
+function searchParams(payload: unknown): Record<string, string | number | boolean | undefined> {
+  const out: Record<string, string | number | boolean | undefined> = {};
+  if (payload && typeof payload === 'object') {
+    for (const [k, v] of Object.entries(payload as Record<string, unknown>)) {
+      if (['string', 'number', 'boolean'].includes(typeof v)) out[k] = v as string | number | boolean;
+    }
+  }
+  return out;
+}
+
 /** A POST that only reads (#238): POST_READS and log files. */
 const onlyReads = (path: string): boolean => OPNSenseAPIClient.isPostRead(path);
 
@@ -229,7 +240,10 @@ export class MacroRecorder implements IMacroRecorder {
               response = await this.readClient.get(finalCall.path);
               break;
             case 'POST':
-              response = await (onlyReads(finalCall.path) ? this.readClient : this.client).post(finalCall.path, finalCall.payload);
+              // A search recorded before 1.4.2 is replayed as the GET search it is now.
+              response = OPNSenseAPIClient.isRecordedSearchPost(finalCall.path)
+                ? await this.readClient.search(finalCall.path, searchParams(finalCall.payload))
+                : await (onlyReads(finalCall.path) ? this.readClient : this.client).post(finalCall.path, finalCall.payload);
               break;
             case 'PUT':
               response = await this.client.put(finalCall.path, finalCall.payload);

@@ -7,18 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-22
+
 Bug and security fixes only.
 
 **Before you update:** your configuration keeps working; the settings file (`OPNSENSE_MCP_CONFIG`) is optional. A read-only user from `create-api-user.mjs` 1.4.1 lost too much: firewall rules and NAT on 26.7, logs, services, gateways and more. Run the script of this release with `--update` and the same options to get them back. `ping_host`, `traceroute_host`, `port_probe` and `check_firmware_updates` now need the `operator` role (or a role with `operate` in their area): they run jobs on the firewall. Read-only mode refuses them.
 
 ### Fixed
 
+- **Review fixes before release** (#244): a settings file with broken JSON is reported by line and column only, never with text from the file; in dry-run mode `ping_host`, `traceroute_host`, `port_probe` and packet captures say that nothing was sent instead of "OPNsense refused"; macros recorded before 1.4.2 replay their searches as GET reads (they were refused for an operator and sent with the change key); MCP resources (`opnsense://…`) go through the same verb gate and secret scrubbing as read tools.
 - **The TLS warning appears once** (#239). With a read key and a change key it was logged twice at startup.
 - **Read tools send only reads** (#238). OPNsense's privileges don't tell reading from changing: a privilege covers a page for GET and POST alike, and "Deny config write" only stops saves. The server now does: a tool that only reads may send GET and six POSTs that only read and that OPNsense handles fully only as POST (firewall states, alias references, IPsec phase 2, the DNS blocklist test, the DNS queries of one client, log files). Each was checked in OPNsense's source for every supported release; anything else is refused before it is sent, whatever the mode or role. Searches go out as GET. Read-only mode and the `viewer` role no longer let through every POST named `search*` or `query*`, nor ping, traceroute, the port probe, packet captures or the update check.
 - **A viewer is usable again** (#238). `--read-only` and `--role viewer` keep the privileges whose unchecked actions only operate things: services, sessions, states, interfaces, gateways, logs, health, and firewall rules and NAT from 26.1.11 on (including 26.7). **This reverses 1.4.1 on 26.7:** there OPNsense does not check "Deny config write" when rules or NAT are applied, so the read key itself can activate rule changes that someone else saved but did not apply. It cannot create or edit rules. The server never does this for a viewer; docs/PERMISSIONS.md lists this and every other such gap. **A viewer also keeps Kea, so it can read leases and reservations:** OPNsense has no narrower privilege, so from 26.1.5 the read key itself can read the Kea DDNS (TSIG) secret if one is set; the server scrubs it from answers. They still leave out what, on the firewall's release, saves configuration despite "Deny config write", shows a secret, or updates the firewall. The dry run says what each kept privilege still lets the key do, and docs/PERMISSIONS.md explains the gap in OPNsense's privilege model and lists them per release.
 
 ### Security
 
+- **Secret field names in camelCase** (`clientSecret`, `sshPassword`, `authToken`) and `bindpw`/`seed` fields are scrubbed too (#244). A field named just `pass`, the firewall action, is not a secret.
 - **hono 4.13.26** (GHSA-fchq-xxfc-3c5m, low). hono comes in through the MCP SDK; the advisory concerns its AWS Lambda adapters, which this server does not use. Pinned in `overrides` until the SDK requires it.
 - **API keys outside the MCP client's config** (#239). `OPNSENSE_MCP_CONFIG` names a JSON file of `OPNSENSE_*` settings, so the keys need not sit in `.mcp.json` or `claude_desktop_config.json`, which are often shared or read by agents. Settings in the environment still work and win over the file. On Linux and macOS the server refuses a file that group or others may read or change (`chmod 600`). See CONFIGURATION.md, "Settings file".
 - **No secrets in answers** (#238). Some read privileges return secrets on a plain GET (WireGuard private keys and PSKs, certificate keys, alias, Monit and HAProxy passwords, the Kea DDNS secret). The values of secret fields are now replaced in every tool answer and every recorded macro, whatever the role.

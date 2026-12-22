@@ -3,7 +3,12 @@
 
 // Read-mostly status and diagnostics over the OPNsense API:
 // gateways, firmware, ping, traceroute and firewall state clearing.
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
+
+/** Dry-run mode does not start jobs on the firewall: say so instead of blaming OPNsense. */
+export function refuseInDryRun(res: unknown, what: string): void {
+  if (isDryRunResponse(res)) throw new Error(`Dry-run mode: ${what} would start a job on the firewall, so nothing was sent.`);
+}
 
 export interface GatewayStatus {
   name: string;
@@ -85,6 +90,7 @@ export class StatusResource {
     const settings: Record<string, string> = { hostname: host, fam: opts.family ?? 'ip', interval: '1' };
     if (opts.sourceAddress) settings.source_address = opts.sourceAddress;
     const set: any = await this.client.post('/diagnostics/ping/set', { ping: { settings } });
+    refuseInDryRun(set, 'the ping');
     if (set?.result !== 'ok' || !set?.uuid) {
       throw new Error(`OPNsense refused the ping: ${JSON.stringify(set?.validations ?? set)}`);
     }
@@ -118,6 +124,7 @@ export class StatusResource {
     };
     if (opts.sourceAddress) settings.source_address = opts.sourceAddress;
     const res: any = await this.client.post('/diagnostics/traceroute/set', { traceroute: { settings } });
+    refuseInDryRun(res, 'the traceroute');
     if (res?.result !== 'ok') throw new Error(`OPNsense refused the traceroute: ${JSON.stringify(res?.validations ?? res)}`);
     return res.response;
   }
@@ -127,6 +134,7 @@ export class StatusResource {
     const settings: Record<string, string> = { hostname: host, port: String(port), ipproto: opts.ipproto || 'inet', showtext: '0' };
     if (opts.sourceAddress) settings.source_address = opts.sourceAddress;
     const res: any = await this.client.post('/diagnostics/portprobe/set', { portprobe: { settings } });
+    refuseInDryRun(res, 'the port probe');
     if (res?.result !== 'ok') throw new Error(`OPNsense refused the port probe: ${JSON.stringify(res?.validations ?? res)}`);
     const message = String(res.response?.message ?? '');
     if (!message) throw new Error('OPNsense gave no result, so the port was not tested.');

@@ -2,6 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
 
+import { OPNSenseAPIClient } from '../api/client.js';
 import { 
   MacroRecording, 
   ToolDefinition, 
@@ -225,7 +226,10 @@ import { OPNSenseAPIClient } from './api/client.js';`;
         break;
       case 'POST': {
         const payload = this.generatePayload(call.payload, parameters);
-        code += `this.client.post('${pathWithParams}', ${payload})`;
+        // Searches are GETs from 1.4.2 on: a POST would be refused in a read tool.
+        code += OPNSenseAPIClient.isRecordedSearchPost(call.path)
+          ? `this.client.search('${pathWithParams}', ${payload})`
+          : `this.client.post('${pathWithParams}', ${payload})`;
         break;
       }
       case 'PUT': {

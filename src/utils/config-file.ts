@@ -31,10 +31,18 @@ export function loadConfigFile(env: NodeJS.ProcessEnv = process.env, platform: N
     throw new Error(`${where}: group or others may read or change it (mode ${(stat.mode & 0o777).toString(8)}). Run chmod 600 on it.`);
   }
   let data: unknown;
+  const text = fs.readFileSync(file, 'utf8');
   try {
-    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data = JSON.parse(text);
   } catch (e) {
-    throw new Error(`${where}: not valid JSON (${(e as Error).message.split('\n')[0]})`);
+    // Node quotes the text around the error, which can be a secret: give only where it is.
+    const at = /position (\d+)/.exec((e as Error).message);
+    let where_ = '';
+    if (at) {
+      const before = text.slice(0, Number(at[1])).split('\n');
+      where_ = ` at line ${before.length}, column ${before[before.length - 1].length + 1}`;
+    }
+    throw new Error(`${where}: not valid JSON${where_}`);
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(`${where}: must be a JSON object of OPNSENSE_* settings`);
   const supplied: string[] = [];

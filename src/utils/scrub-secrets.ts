@@ -12,7 +12,14 @@
  * (pubkey, keyid, key_type) stays. An empty value stays empty, so "is a
  * password set" can still be read.
  */
-export const SECRET_FIELD = /(^|[_-])(priv(ate)?[_-]?key|prv|psk|pre[_-]?shared[_-]?key|presharedkey|pass(word|wd|phrase)?|secret|api[_-]?key|apikey|api[_-]?secret|token|tsig[_-]?key|auth[_-]?pass|community)$/i;
+export const SECRET_FIELD = /(^|[_-])(priv(ate)?[_-]?key|prv|psk|pre[_-]?shared[_-]?key|presharedkey|pass(word|wd|phrase)?|secret|api[_-]?key|apikey|api[_-]?secret|token|tsig[_-]?key|auth[_-]?pass|community|bindpw|seed)$/i;
+
+/** Whether a field holds a secret, also in camelCase (clientSecret, sshPassword, authToken). */
+export function isSecretField(name: string): boolean {
+  // A bare "pass" is the firewall action (pass/block/reject), not a password; smtp_pass still counts.
+  if (name.toLowerCase() === 'pass') return false;
+  return SECRET_FIELD.test(name) || SECRET_FIELD.test(name.replace(/([a-z0-9])([A-Z])/g, '$1_$2'));
+}
 
 export const REDACTED = '[redacted]';
 
@@ -22,7 +29,7 @@ export function scrubSecrets<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [
     k,
-    SECRET_FIELD.test(k) && v !== null && typeof v !== 'object' && v !== '' ? REDACTED : scrubSecrets(v),
+    isSecretField(k) && v !== null && typeof v !== 'object' && v !== '' ? REDACTED : scrubSecrets(v),
   ])) as T;
 }
 
@@ -41,5 +48,5 @@ export function scrubSecretsInText(text: string): string {
     } catch { /* not JSON as a whole: fall through */ }
   }
   return text.replace(/"([^"\\]{1,64})"(\s*:\s*)"((?:[^"\\]|\\.)+)"/g, (all, key: string, colon: string) =>
-    SECRET_FIELD.test(key) ? `"${key}"${colon}"${REDACTED}"` : all);
+    isSecretField(key) ? `"${key}"${colon}"${REDACTED}"` : all);
 }

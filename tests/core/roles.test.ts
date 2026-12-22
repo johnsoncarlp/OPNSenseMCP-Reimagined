@@ -134,9 +134,11 @@ describe('API paths', () => {
     const operator = role('operator');
     expect(operator.requestRefusal('POST', '/firewall/filter/toggle_rule/x/1')).toBeNull();
     expect(operator.requestRefusal('POST', '/firewall/filter/setRule/x')).toContain('firewall-rules:change');
-    // A search is a GET (#238); the same path as a POST is not a read.
+    // A search is a GET (#238). A POST search, as macros recorded before 1.4.2 hold it,
+    // is replayed as that GET, so it is a read too (#244); other POSTs are not.
     expect(operator.requestRefusal('GET', '/firewall/filter/searchRule')).toBeNull();
-    expect(operator.requestRefusal('POST', '/firewall/filter/searchRule')).toContain('firewall-rules:change');
+    expect(operator.requestRefusal('POST', '/firewall/filter/searchRule')).toBeNull();
+    expect(operator.requestRefusal('POST', '/firewall/filter/addRule')).toContain('firewall-rules:change');
     expect(role('viewer').requestRefusal('POST', '/diagnostics/firewall/query_states')).toBeNull();
   });
 

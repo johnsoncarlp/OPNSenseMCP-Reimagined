@@ -18,7 +18,7 @@ Dropping a Node.js version that has reached its end of life is announced in the 
 
 ### 1.5.0: Updates and health
 
-Is it safe to update, and did it go well? Plugins and the security audit, services still running an old version, a health summary to compare before and after, and certificates about to expire. Also: the integration suite becomes something anyone can run against their own test firewalls ([#235](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/235)), and every file carries its license ([#236](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/236)). [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/6)
+Is it safe to update, and did it go well? Plugins and the security audit, services still running an old version, a health summary to compare before and after, and certificates about to expire. Also: the integration suite becomes something anyone can run against their own test firewalls ([#235](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/235)), every file carries its license ([#236](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/236)), and with two keys, chosen features such as aliases can be read with the change key ([#241](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/241)). [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/6)
 
 ### 2.0.0: Roles required, and DNS management
 
@@ -40,7 +40,7 @@ Missing something, or want one of these sooner? [Open an issue](https://github.c
 
 ## Released
 
-- **1.4**: safer firewall changes: roles that limit what a server may do, separate API keys for reading and changing, rule order and floating rules, categories, temporary blocks through an external alias, service control, and a diff between two configurations. 1.4.1: a read-only API user that really only reads, `create-api-user.mjs --update`, and bug fixes
+- **1.4**: safer firewall changes: roles that limit what a server may do, separate API keys for reading and changing, rule order and floating rules, categories, temporary blocks through an external alias, service control, and a diff between two configurations. 1.4.1: a read-only API user that really only reads, `create-api-user.mjs --update`, and bug fixes. 1.4.2: read tools send only reads, a usable viewer that reads leases, no secrets in answers, and API keys in a settings file outside the MCP client's config
 - **1.3**: troubleshooting: read-only tools that show what is wrong right now, such as log files, interface errors and live traffic, system health, services, DNS queries, discovered hosts, VPN sessions and a port test. Drops Node.js 20
 - **1.2**: tools rebuilt as separate feature modules, a script that creates an API user with only the privileges it needs, and arguments checked before a tool runs
 - **1.1**: fixes from the first code review
