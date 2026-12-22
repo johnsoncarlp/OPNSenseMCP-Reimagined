@@ -13,7 +13,7 @@ const rows = [
 
 describe('InterfaceGroupResource', () => {
   it('posts an unpaged search and maps members to their descriptions', async () => {
-    const client = { post: jest.fn(async () => ({ rows })) };
+    const client = { get search() { return this.post; }, post: jest.fn(async () => ({ rows })) };
     const groups = await new InterfaceGroupResource(client as any).list('iot');
     expect(client.post).toHaveBeenCalledWith('/firewall/group/searchItem', { current: 1, rowCount: -1, searchPhrase: 'iot' });
     expect(groups[1]).toEqual({
@@ -25,7 +25,7 @@ describe('InterfaceGroupResource', () => {
   });
 
   it('marks system groups as builtin and falls back to ids without descriptions', async () => {
-    const client = { post: jest.fn(async () => ({ rows })) };
+    const client = { get search() { return this.post; }, post: jest.fn(async () => ({ rows })) };
     const [enc0, , quiet] = await new InterfaceGroupResource(client as any).list();
     expect(enc0).toMatchObject({ name: 'enc0', builtin: true, members: [], uuid: undefined });
     expect(quiet).toMatchObject({ hiddenFromRules: true, members: [{ id: 'opt10', name: 'opt10' }] });

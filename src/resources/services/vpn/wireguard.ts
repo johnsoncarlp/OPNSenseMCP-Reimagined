@@ -14,8 +14,8 @@ export class WireGuardResource {
     try {
       [general, servers, clients] = await Promise.all([
         this.client.get('/wireguard/general/get'),
-        this.client.post('/wireguard/server/search_server', page),
-        this.client.post('/wireguard/client/search_client', page),
+        this.client.search('/wireguard/server/search_server', page),
+        this.client.search('/wireguard/client/search_client', page),
       ]);
     } catch (error) {
       // A user with "VPN: WireGuard: Status" but not the configuration, whose privilege

@@ -14,7 +14,7 @@ const fw = (type = 'external', table: string[] = ['192.0.2.7'], opts: HarnessOpt
   'POST /firewall/alias_util/add/blocked': { status: 'done' },
   'POST /firewall/alias_util/delete/blocked': { status: 'done' },
   'POST /firewall/alias_util/flush/blocked': { status: 'done' },
-  'POST /firewall/alias_util/list/blocked': { total: table.length, rows: table.map(ip => ({ ip })) },
+  'GET /firewall/alias_util/list/blocked': { total: table.length, rows: table.map(ip => ({ ip })) },
   ...opts.api,
 } });
 

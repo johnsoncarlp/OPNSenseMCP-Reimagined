@@ -150,7 +150,7 @@ export class SystemResource {
 
   /** Every service OPNsense knows, plugins included. */
   async services(running?: boolean): Promise<Array<Record<string, unknown>>> {
-    const r: any = await this.client.post('/core/service/search', { current: 1, rowCount: -1, searchPhrase: '' });
+    const r: any = await this.client.search('/core/service/search', { current: 1, rowCount: -1, searchPhrase: '' });
     return ((r?.rows ?? []) as any[])
       .map(s => ({ id: s.id, description: s.description, running: Number(s.running) === 1, locked: Number(s.locked) === 1 }))
       .filter(s => running === undefined || s.running === running);
@@ -171,7 +171,7 @@ const NO_STOP: Record<string, string> = {
  */
 export async function controlService(client: OPNSenseAPIClient, id: string, action: 'start' | 'stop' | 'restart',
   wait: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))): Promise<Record<string, unknown>> {
-  const list = async () => (((await client.post('/core/service/search', { current: 1, rowCount: -1, searchPhrase: '' })) as any)?.rows ?? []) as any[];
+  const list = async () => (((await client.search('/core/service/search', { current: 1, rowCount: -1, searchPhrase: '' })) as any)?.rows ?? []) as any[];
   const before = (await list()).find(s => s.id === id);
   if (!before) throw new Error(`There is no service "${id}". Use list_services for the ids`);
   const [name, instance = ''] = String(id).split('/');

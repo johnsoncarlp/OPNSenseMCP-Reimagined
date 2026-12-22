@@ -20,7 +20,7 @@ export class DnsblAllowlistResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async listPolicies(): Promise<any[]> {
-    const res: any = await this.client.post('/unbound/settings/search_dnsbl', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/unbound/settings/search_dnsbl', { current: 1, rowCount: -1 });
     return (res?.rows ?? []).map((r: any) => ({
       uuid: r.uuid, description: r.description ?? '', enabled: r.enabled === '1',
       type: r['%type'] ?? r.type, sourceNets: r.source_nets ?? '',

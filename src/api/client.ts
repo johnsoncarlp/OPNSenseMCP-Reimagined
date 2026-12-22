@@ -4,6 +4,7 @@
 
 // Consolidated OPNsense API Client with enhanced error handling and full functionality
 import axios, { AxiosInstance, AxiosError } from 'axios';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import https from 'https';
 import fs from 'fs';
 import { APICall } from '../macro/types.js';
@@ -106,6 +107,22 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
 function privilegeFor(path: string): { name: string; why: string } | undefined {
   return LEFT_OUT_OF_READ_ONLY.find(p => path.startsWith(p.prefix));
 }
+
+/**
+ * The POSTs that only read (#238), found in OPNsense's source for 25.1, 25.7,
+ * 26.1 and 26.7. Every other read goes out as GET. Log files
+ * (diagnostics/log/<module>/<name>) are the fifth; isPostRead() matches them
+ * by shape, because the module and log name vary.
+ */
+export const POST_READS: ReadonlyArray<{ route: string; why: string }> = [
+  { route: 'diagnostics/firewall/querystates', why: 'FirewallController::queryStatesAction lists states; it answers only a POST (isPost) and kills nothing.' },
+  { route: 'firewall/aliasutil/findreferences', why: 'AliasUtilController::findReferencesAction looks up which aliases hold an address; it reads the address from POST only.' },
+  { route: 'ipsec/sessions/searchphase2', why: 'SessionsController::searchPhase2Action lists the child SAs of the tunnel whose id it reads from POST only.' },
+  { route: 'unbound/diagnostics/testblocklist', why: 'DiagnosticsController::testBlocklistAction asks Unbound whether a domain is blocked; it answers only a POST and saves nothing.' },
+];
+
+/** The tool a request is made for, when that tool only reads (#238). Set by the tool registry. */
+export const readOnlyTool = new AsyncLocalStorage<{ tool: string }>();
 
 export class OPNSenseAPIError extends Error {
   constructor(
@@ -365,33 +382,22 @@ export class OPNSenseAPIClient {
   }
 
   /**
-   * Whether a POST is a read in disguise. OPNsense serves its list/search
-   * endpoints as POST (the bootgrid body carries paging, sort and the search
-   * phrase), e.g. `firewall/filter/searchRule`, `kea/leases4/search`,
-   * `diagnostics/firewall/query_states`. These change nothing on the router,
-   * so the safety modes must not block or simulate them — otherwise every
-   * list tool is broken under OPNSENSE_READ_ONLY, the mode meant for
-   * looking around safely.
-   *
-   * Matched on the action segment (`module/controller/action[/params]`),
-   * camelCase or snake_case. Deliberately narrow: only `search*` and `query*`.
+   * Whether a POST only reads (#238). OPNsense's privileges cover a page for
+   * GET and POST alike, so this server decides by verb: a read sends GET.
+   * These five actions read but answer only a POST; each was checked in
+   * OPNsense's source for every supported release, and none of them changes
+   * anything (the reason is with each entry in POST_READS). Nothing else
+   * counts: searches go out as GET through search().
    */
-  static isReadOnlyPost(path: string): boolean {
+  static isPostRead(path: string): boolean {
     const segments = path.split('?')[0].replace(/^\/+/, '').replace(/^api\//, '').split('/');
-    const action = segments[2];
-    if (!action) return false;
-    // Ping, traceroute and the port probe keep their settings in memory (<mount>:memory:)
-    // and change nothing on the firewall, so they stay usable read-only.
-    // Packet captures likewise: settings in memory, the capture file in /tmp,
-    // nothing in the firewall configuration.
-    if (segments[0] === 'diagnostics' && ['ping', 'traceroute', 'portprobe', 'packet_capture', 'packetCapture'].includes(segments[1])) return true;
-    // A log file: diagnostics/log/<module>/<name>. One segment more (/clear) empties it.
-    if (segments[0] === 'diagnostics' && segments[1] === 'log') return segments.length === 4 && segments[3] !== '';
-    // Reads that happen to be POSTs, and the update-catalogue refresh (no config change).
-    const route = segments.slice(0, 3).map(x => x.replace(/_/g, '').toLowerCase()).join('/');
-    if (['firewall/aliasutil/list', 'firewall/aliasutil/findreferences', 'interfaces/overview/interfacesinfo',
-      'core/firmware/check', 'unbound/diagnostics/testblocklist'].includes(route)) return true;
-    return /^(search|query)([A-Z_]|$)/.test(action);
+    const norm = (x: string | undefined) => (x ?? '').replace(/_/g, '').toLowerCase();
+    // diagnostics/log/<module>/<name>: returns the lines; one segment more (/clear) empties the log.
+    if (norm(segments[0]) === 'diagnostics' && norm(segments[1]) === 'log') {
+      return segments.length === 4 && /^[a-z0-9_-]+$/i.test(segments[2]) && /^[a-z0-9_-]+$/i.test(segments[3]);
+    }
+    const route = segments.slice(0, 3).map(norm).join('/');
+    return POST_READS.some(r => r.route === route) && segments.length <= 3;
   }
 
   /**
@@ -528,11 +534,50 @@ export class OPNSenseAPIClient {
   }
 
   /**
+   * A tool that only reads may send GET and the POSTs in POST_READS, nothing
+   * else, whatever the mode or role (#238). A refusal here is a bug in the
+   * tool, so it says so; no request is sent.
+   */
+  private assertToolMaySend(method: 'POST' | 'PUT' | 'DELETE', path: string): void {
+    const scope = readOnlyTool.getStore();
+    if (!scope || (method === 'POST' && OPNSenseAPIClient.isPostRead(path))) return;
+    const message = `${scope.tool} only reads, so it may not send ${method} ${path}. No request was sent. This is a bug in the tool: please report it.`;
+    logger.error('[API Verb Gate] ' + message);
+    this.recordCall(method, path, undefined, undefined, undefined, 0, { code: 'READ_TOOL_WRITE', message });
+    throw new OPNSenseAPIError(message, 403);
+  }
+
+  /**
+   * An OPNsense search, sent as GET (#238): paging and the search phrase go in
+   * the query string. Searches built on searchRecordsetBase (leases, ARP, DNS
+   * queries, sessions...) read their parameters from POST only, so over GET
+   * they return every row (up to 9999); the rows are then filtered here the
+   * way OPNsense filters them: every word of the phrase must appear in some
+   * field. Sorting is POST-only in OPNsense, so a search here is unsorted.
+   */
+  async search<T = any>(path: string, params: Record<string, string | number | boolean | undefined> = {}): Promise<T> {
+    const { searchPhrase, ...rest } = params;
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries({ current: 1, rowCount: -1, ...rest, ...(searchPhrase ? { searchPhrase } : {}) })) {
+      if (v !== undefined && v !== '') query.set(k, String(v));
+    }
+    const res: any = await this.get(`${path}?${query.toString()}`);
+    const words = String(searchPhrase ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length || !Array.isArray(res?.rows)) return res;
+    const rows = res.rows.filter((row: unknown) => {
+      const text = JSON.stringify(row).toLowerCase();
+      return words.every(w => text.includes(w));
+    });
+    return { ...res, rows, rowCount: rows.length, total: rows.length } as T;
+  }
+
+  /**
    * POST request - WITH Content-Type header
    */
   async post<T = any>(path: string, data: any = {}): Promise<T> {
     OPNSenseAPIClient.assertSafePath(path);
-    const guarded = OPNSenseAPIClient.isReadOnlyPost(path)
+    this.assertToolMaySend('POST', path);
+    const guarded = OPNSenseAPIClient.isPostRead(path)
       ? undefined
       : this.guardMutation('POST', path, data);
     if (guarded) return guarded as unknown as T;
@@ -582,6 +627,7 @@ export class OPNSenseAPIClient {
    * PUT request - WITH Content-Type header
    */
   async put<T = any>(path: string, data: any = {}): Promise<T> {
+    this.assertToolMaySend('PUT', path);
     OPNSenseAPIClient.assertSafePath(path);
     const guarded = this.guardMutation('PUT', path, data);
     if (guarded) return guarded as unknown as T;
@@ -621,6 +667,7 @@ export class OPNSenseAPIClient {
    * DELETE request
    */
   async delete<T = any>(path: string): Promise<T> {
+    this.assertToolMaySend('DELETE', path);
     OPNSenseAPIClient.assertSafePath(path);
     const guarded = this.guardMutation('DELETE', path);
     if (guarded) return guarded as unknown as T;
@@ -664,12 +711,11 @@ export class OPNSenseAPIClient {
     const searchParams = {
       current: params.current || 1,
       rowCount: params.rowCount || 100,
-      sort: params.sort || {},
       searchPhrase: params.searchPhrase || ''
     };
 
     // Use the working endpoint
-    return this.post('/interfaces/vlan_settings/searchItem', searchParams);
+    return this.search('/interfaces/vlan_settings/searchItem', searchParams);
   }
 
   /**
@@ -716,10 +762,9 @@ export class OPNSenseAPIClient {
     const searchParams = {
       current: params.current || 1,
       rowCount: params.rowCount || 1000,
-      sort: params.sort || {},
       searchPhrase: params.searchPhrase || ''
     };
-    return this.post('/firewall/filter/searchRule', searchParams);
+    return this.search('/firewall/filter/searchRule', searchParams);
   }
 
   // ===== BACKUP METHODS =====

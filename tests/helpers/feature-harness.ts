@@ -37,13 +37,17 @@ export function fakeApiClient(opts: HarnessOptions = {}): { client: OPNSenseAPIC
   });
   (client as any).axios.defaults.adapter = async (config: any) => {
     const method = String(config.method).toUpperCase();
-    const path = String(config.url);
-    const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+    const url = String(config.url);
+    // A search is a GET with its parameters in the query string (#238): it is
+    // matched and recorded by its path, with the parameters as its body.
+    const [path, query] = url.split('?');
+    const body = query !== undefined ? Object.fromEntries(new URLSearchParams(query))
+      : typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
     requests.push({ method, path, body });
-    if (opts.allowed && !opts.allowed.test(path)) {
+    if (opts.allowed && !opts.allowed.test(url)) {
       return { status: 403, statusText: 'Forbidden', headers: {}, config, data: { status: 403, message: 'Forbidden' } };
     }
-    const reply = opts.api?.[`${method} ${path}`];
+    const reply = opts.api?.[`${method} ${url}`] ?? opts.api?.[`${method} ${path}`];
     const found = reply !== undefined;
     return {
       status: found ? 200 : 404, statusText: found ? 'OK' : 'Not Found', headers: {}, config,

@@ -7,7 +7,7 @@ import interfaces from '../../../src/features/interfaces.js';
 import { featureHarness } from '../../helpers/feature-harness.js';
 
 const config = async (overview: object, device: object = {}) => JSON.parse(await featureHarness(interfaces, { api: {
-  'POST /interfaces/assignment/search_item': { rows: [{ identifier: 'wan', descr: 'Uplink', if: '' }] },
+  'GET /interfaces/assignment/search_item': { rows: [{ identifier: 'wan', descr: 'Uplink', if: '' }] },
   'GET /interfaces/assignment/get_item/wan': { interface: { identifier: 'wan', descr: 'Uplink', if: device, enable: '1' } },
   'GET /interfaces/overview/interfacesInfo': overview,
 } }).text('interface_get_config', { interfaceName: 'wan' }));

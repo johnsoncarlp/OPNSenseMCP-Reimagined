@@ -25,12 +25,13 @@ export default defineFeature({
     },
     {
       name: 'check_firmware_updates',
-      description: "Refresh the update catalogue (runs in the background, about a minute); then read get_firmware_status or get_firmware_update_progress",
+      description: "Refresh the update catalogue (runs in the background on the firewall, about a minute; operator role); then read get_firmware_status or get_firmware_update_progress",
       inputSchema: {
         "type": "object",
         "properties": {}
       },
-      writes: 'none',
+      writes: 'local',
+      level: 'operate',
       requires: { minVersion: '21.1.3' },
       json: ({ res }) => res.firmware.check(),
     },

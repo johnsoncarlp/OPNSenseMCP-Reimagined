@@ -97,19 +97,19 @@ describe('OPNSenseAPIClient dry-run mode', () => {
     });
   });
 
-  it('sends search*/query* POSTs for real, since they only read', async () => {
+  it('sends searches (GET) and the POST reads for real, since they only read', async () => {
     const client = new OPNSenseAPIClient(baseConfig({ dryRun: true }));
-    mockAxiosInstance.post.mockResolvedValue(okResponse({ rows: [{ uuid: 'r1' }], total: 1 }));
+    mockAxiosInstance.get.mockResolvedValue(okResponse({ rows: [{ uuid: 'r1' }], total: 1 }));
+    mockAxiosInstance.post.mockResolvedValue(okResponse({ rows: [] }));
 
-    // searchFirewallRules() is a POST to firewall/filter/searchRule: a read.
+    // searchFirewallRules() is a GET of firewall/filter/searchRule (#238).
     const rules = await client.searchFirewallRules();
-    expect(mockAxiosInstance.post).toHaveBeenCalledTimes(1);
+    expect(mockAxiosInstance.get).toHaveBeenCalledTimes(1);
     expect((rules as any).dryRun).toBeUndefined();
     expect((rules as any).rows).toHaveLength(1);
 
-    // A real GET always goes through untouched.
-    await client.get('/core/firmware/info');
-    expect(mockAxiosInstance.get).toHaveBeenCalledTimes(1);
+    await client.post('/diagnostics/firewall/query_states', {});
+    expect(mockAxiosInstance.post).toHaveBeenCalledTimes(1);
   });
 
   it('feeds a dryRun-flagged entry to the recorder instead of a silent no-op', async () => {
@@ -153,12 +153,13 @@ describe('OPNSenseAPIClient read-only mode', () => {
     expect(data).toBeDefined();
   });
 
-  it('still sends search*/query* POSTs, which only read', async () => {
+  it('still sends the POST reads, and refuses a search sent as POST (#238)', async () => {
     const client = new OPNSenseAPIClient(baseConfig({ readOnly: true }));
-    await client.post('/firewall/filter/searchRule', { current: 1 });
     await client.post('/diagnostics/firewall/query_states', {});
-    await client.post('/kea/leases4/search', {});
-    expect(mockAxiosInstance.post).toHaveBeenCalledTimes(3);
+    await client.post('/diagnostics/log/core/system', {});
+    await expect(client.post('/firewall/filter/searchRule', { current: 1 })).rejects.toThrow(OPNSenseAPIError);
+    await expect(client.post('/diagnostics/ping/start/x', {})).rejects.toThrow(OPNSenseAPIError);
+    expect(mockAxiosInstance.post).toHaveBeenCalledTimes(2);
   });
 
   it('takes precedence over dryRun when both are set', async () => {
@@ -173,44 +174,41 @@ describe('OPNSenseAPIClient read-only mode', () => {
   });
 });
 
-describe('OPNSenseAPIClient.isReadOnlyPost', () => {
+describe('OPNSenseAPIClient.isPostRead (#238)', () => {
   it.each([
-    '/firewall/filter/searchRule',
-    '/firewall/alias/search_item',
     '/diagnostics/firewall/query_states',
-    '/diagnostics/interface/searchArp',
-    '/kea/leases4/search',
-    'api/kea/dhcpv4/searchReservation',
-    '/unbound/settings/searchHostOverride?x=1',
-    '/diagnostics/ping/set',
-    '/diagnostics/ping/start/0b1c',
-    '/diagnostics/traceroute/set',
-    '/diagnostics/packet_capture/start/0b1c',
-    '/firewall/alias_util/list/blink',
+    '/diagnostics/firewall/queryStates',
+    'api/firewall/alias_util/find_references',
     '/firewall/aliasUtil/findReferences',
-    '/interfaces/overview/interfaces_info',
-    '/core/firmware/check',
+    '/ipsec/sessions/search_phase2',
+    '/unbound/diagnostics/test_blocklist',
+    '/diagnostics/log/core/system',
+    '/diagnostics/log/wireguard/wireguard',
   ])('treats %s as a read', (path) => {
-    expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(true);
+    expect(OPNSenseAPIClient.isPostRead(path)).toBe(true);
   });
 
   it.each([
-    '/firewall/filter/addRule',
+    // Searches are reads, but go out as GET: as a POST they are refused.
+    '/firewall/filter/searchRule',
+    '/kea/leases4/search',
+    '/interfaces/overview/interfaces_info',
+    '/firewall/alias_util/list/blink',
+    // Jobs on the firewall: operator tools.
+    '/diagnostics/ping/set',
+    '/diagnostics/ping/start/0b1c',
+    '/diagnostics/packet_capture/start/0b1c',
+    '/core/firmware/check',
+    // Changes.
     '/firewall/filter/apply',
-    '/firewall/filter/setRule/searchRule',
     '/diagnostics/firewall/kill_states',
+    '/diagnostics/firewall/query_states/x',
     '/firewall/alias_util/add/blink',
-    '/firewall/alias_util/flush/blink',
-    '/core/firmware/update',
-    '/core/firmware/upgrade',
-    '/interfaces/overview/reload_interface/wan',
-    '/routing/settings/set_gateway/x',
-    '/core/snapshots/add',
+    '/diagnostics/log/core/system/clear',
+    '/diagnostics/log/core/',
     '/core/service/restart',
-    '/kea/service/reconfigure',
-    '/searchy',
-    '/firewall/filter/searching',
-  ])('treats %s as a write', (path) => {
-    expect(OPNSenseAPIClient.isReadOnlyPost(path)).toBe(false);
+  ])('does not treat %s as a POST read', (path) => {
+    expect(OPNSenseAPIClient.isPostRead(path)).toBe(false);
   });
 });
+

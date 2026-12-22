@@ -98,7 +98,7 @@ export class PacketCaptureResource {
   }
 
   async list(): Promise<any[]> {
-    const res: any = await this.client.post('/diagnostics/packet_capture/search_jobs', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/diagnostics/packet_capture/search_jobs', { current: 1, rowCount: -1 });
     return (res?.rows ?? []).map((r: any) => ({
       id: r.id, status: r.status, interface: r.interface, host: r.host || '', port: r.port || '',
       protocol: r.protocol, count: r.count, description: r.description || '', started: r.started ?? r.date ?? undefined,

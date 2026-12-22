@@ -29,7 +29,7 @@ function client(overrides: Record<string, any> = {}) {
   });
   const get = jest.fn(async () => ({ filter: { general: { snat_mode: {
     automatic: { selected: 0 }, hybrid: { selected: 0 }, advanced: { selected: 1 }, disabled: { selected: 0 } } } } }));
-  return { post, get };
+  return { post, get, search: post };
 }
 
 describe('NatApiResource', () => {

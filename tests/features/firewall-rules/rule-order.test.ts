@@ -19,6 +19,7 @@ describe('RuleOrderResource', () => {
     { uuid: 'other-iface', sort_order: '400000.0000002', sequence: '2', enabled: '1', '%interface': 'LAN', description: 'lan' },
   ];
   const client = {
+    get search() { return this.post; },
     post: jest.fn(async () => ({ rows })),
     get: jest.fn(async () => ({ stats: { 'iface-pass': { packets: 0, states: 0 }, 'group-block': { packets: 12, states: 1 } } })),
   };
@@ -47,7 +48,7 @@ describe('RuleOrderResource on 25.1.5 - 26.1.0', () => {
           'wan-rule': { interface: { wan: { value: 'WAN', selected: 1 }, lan: { value: 'LAN', selected: 0 } } },
         } } } }
       : { stats: {} });
-    const { rules } = await new RuleOrderResource({ post, get } as any).list();
+    const { rules } = await new RuleOrderResource({ post, get, search: post } as any).list();
     expect(rules.map(r => r.uuid)).toEqual(['float', 'wan-rule']);
     expect(post.mock.calls.filter(([, b]: any) => b.interface === 'wan')).toHaveLength(1);
   });

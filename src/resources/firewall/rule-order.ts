@@ -72,7 +72,7 @@ export class RuleOrderResource {
     }
     const out = [...rows];
     for (const iface of missing) {
-      const res: any = await this.client.post('/firewall/filter/search_rule', { current: 1, rowCount: -1, interface: iface });
+      const res: any = await this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1, interface: iface });
       for (const r of res?.rows ?? []) if (!have.has(key(r))) { have.add(key(r)); out.push(r); }
     }
     return out;
@@ -82,7 +82,7 @@ export class RuleOrderResource {
     rules: OrderedRule[]; note: string;
   }> {
     const [rulesRes, statsRes]: any[] = await Promise.all([
-      this.client.post('/firewall/filter/search_rule', { current: 1, rowCount: -1 }),
+      this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1 }),
       this.client.get('/firewall/filter_util/rule_stats').catch(() => ({ stats: {} })),
     ]);
     const stats = statsRes?.stats ?? {};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
 
+import { readOnlyTool } from '../api/client.js';
 import { ErrorCode, McpError, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { GateTables } from '../utils/opnsense-version.js';
 import { checkArgs } from '../utils/validate-args.js';
@@ -98,13 +99,15 @@ export function registerFeatures(features: readonly Feature[]): RegisteredTool[]
       }
       const level = levelOf(tool);
       out.push({
-        feature, writes, level, key: level === 'read' && !tool.needsWriteKey ? 'read' : 'write', requires,
+        feature, writes, level, key: level === 'read' ? 'read' : 'write', requires,
         definition: { name, description, inputSchema },
         handler: async (ctx, args) => {
           // Before connecting: a refused call sends nothing to the firewall.
           const { args: checked, warning } = checkedCall(tool, args);
           if (tool.connect !== false) await ctx.ensureInitialized();
-          const result = await run(tool, { res: ctx.resourcesOf(feature), args: checked, ctx });
+          // A tool that only reads may send only reads, whatever the mode (#238).
+          const call = () => run(tool, { res: ctx.resourcesOf(feature), args: checked, ctx });
+          const result = writes === 'none' ? await readOnlyTool.run({ tool: name }, call) : await call();
           return warning ? { ...result, content: [...result.content, { type: 'text', text: warning }] } : result;
         },
       });

@@ -59,7 +59,7 @@ export class DhcpLeaseResource {
    * that is not installed answers 404 and is skipped.
    */
   async listLeases(): Promise<DhcpLease[]> {
-    const page = { current: 1, rowCount: -1, sort: {}, searchPhrase: '' };
+    const page = { current: 1, rowCount: -1, searchPhrase: '' };
     const sources: [string, string][] = [
       ['isc', '/dhcpv4/leases/search_lease'],
       ['kea', '/kea/leases4/search'],
@@ -67,7 +67,7 @@ export class DhcpLeaseResource {
     ];
     const results = await Promise.all(sources.map(async ([source, path]) => {
       try {
-        const res: any = await this.client.post(path, page);
+        const res: any = await this.client.search(path, page);
         const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
         return rows.map(r => source === 'isc' ? { ...this.normalizeLease(r), type: 'isc' } : {
           address: String(r.address ?? ''),

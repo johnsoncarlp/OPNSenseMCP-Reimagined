@@ -8,7 +8,7 @@ import { featureHarness, type HarnessOptions } from '../../helpers/feature-harne
 import { fakeRules, id } from '../../helpers/fake-rules.js';
 
 const harness = (opts: HarnessOptions = {}) => featureHarness(rules, { ...opts, api: {
-  'POST /firewall/category/search_item': { rows: [
+  'GET /firewall/category/search_item': { rows: [
     { uuid: id(1), name: 'web', auto: '0', color: '2e7d32' }, { uuid: id(2), name: 'temporary', auto: '1', color: '' },
   ] },
   'POST /firewall/category/add_item': (b: any) => b.category.name === 'web'
@@ -35,7 +35,7 @@ describe('firewall categories', () => {
   });
 
   it('reports an answer without a list instead of "no categories"', async () => {
-    const fw = harness({ api: { 'POST /firewall/category/search_item': {} } });
+    const fw = harness({ api: { 'GET /firewall/category/search_item': {} } });
     expect((await fw.text('list_firewall_categories'))).toMatch(/did not return a list/);
   });
 

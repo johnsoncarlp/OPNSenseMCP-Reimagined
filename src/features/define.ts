@@ -24,9 +24,11 @@ import type { ToolContext } from './context.js';
  *   that always writes is `firewall`.
  * - `local`: changes only this server's own state (connection settings,
  *   backups, macros, plans and other files on this machine) or starts
- *   temporary diagnostic jobs on the firewall (packet captures). Not hidden
- *   in read-only mode.
- * - `none`: reads only.
+ *   temporary jobs on the firewall (ping, traceroute, the port probe, packet
+ *   captures, the update check). Not hidden in read-only mode, where the
+ *   client refuses the job's POST.
+ * - `none`: reads only. Its requests may only be GET and the POST reads in
+ *   POST_READS (src/api/client.ts); the client refuses anything else (#238).
  */
 export type ToolWrites = 'firewall' | 'ssh' | 'local' | 'none';
 
@@ -91,12 +93,6 @@ interface ToolDeclaration {
    * A tool that writes `local` or `ssh` must say.
    */
   level?: ToolLevel;
-  /**
-   * With separate read and write keys (#185), `read` tools use the read key
-   * and all others the write key. True: only looks, but OPNsense saves its
-   * settings first, which a key with "Deny config write" may not do.
-   */
-  needsWriteKey?: true;
   requires?: ToolRequires;
 }
 

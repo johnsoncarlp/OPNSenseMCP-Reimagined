@@ -259,7 +259,7 @@ export class InterfaceConfigResource {
 
   /** All assigned interfaces. */
   async listAssignments(): Promise<InterfaceAssignment[]> {
-    const res: any = await this.client.post('/interfaces/assignment/search_item', { current: 1, rowCount: -1 });
+    const res: any = await this.client.search('/interfaces/assignment/search_item', { current: 1, rowCount: -1 });
     return (res?.rows ?? []).map((r: any) => InterfaceConfigResource.flattenAssignment({ ...r, if: r.if }));
   }
 

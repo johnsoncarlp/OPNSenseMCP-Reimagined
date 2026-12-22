@@ -21,7 +21,7 @@ export class HostwatchResource {
   constructor(private client: OPNSenseAPIClient) {}
 
   async list(f: { search?: string; interface?: string; mac?: string; limit?: number } = {}): Promise<{ total: number; hosts: DiscoveredHost[]; note?: string }> {
-    const r: any = await this.client.post('/hostdiscovery/service/search', { current: 1, rowCount: -1, searchPhrase: f.search ?? '' });
+    const r: any = await this.client.search('/hostdiscovery/service/search', { current: 1, rowCount: -1, searchPhrase: f.search ?? '' });
     const rows = (r?.rows ?? []) as any[];
     const want = f.interface?.toLowerCase();
     // 25.7 answers with device names and without times.
