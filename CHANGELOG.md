@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-22
+
+Bug and security fixes only.
+
+**Before you update:** nothing breaks. A security fix changes what `create-api-user.mjs` gives a read-only user (see Security); users it made before keep their privileges until you run it again with `--update` and the same options. After that, a read-only user is refused many tools, most on releases before 26.7.10, because it no longer gets privileges that also operate the firewall; use the `operator` role for those.
+
+### Security
+- A "read-only" API user from `create-api-user.mjs` (`--read-only` or `--role viewer`, the user documented for `OPNSENSE_READ_API_KEY`) was not read-only (GHSA-96g5-fph4-vmmr). "Deny config write" stops only saves that go through OPNsense's model code, so the key could still, depending on the release: save alias contents and the Unbound blocklist, roll back the stored firewall and NAT rules or apply pending ones, apply pending interface assignments, update and reboot the firewall, activate snapshots, stop services (Unbound, Dnsmasq, Kea, WireGuard, HAProxy and any other through Status: Services), reconfigure interfaces and gateways, end VPN sessions, drop firewall states, delete leases, clear logs and statistics, run captures, and read WireGuard, certificate and ACME keys, the Monit and HAProxy passwords, the passwords of URL table aliases and the Kea DDNS secret. Such a user now reads values and settings and operates nothing: every privilege it gets was checked against OPNsense's source, and the script reads the firewall's version for the ones OPNsense fixed in a later release (rules and NAT on 26.1.11 and later 26.1 releases, logs from 26.7.10). A read-only user therefore loses many tools, most on older releases; docs/PERMISSIONS.md lists them per release, and a refused tool names the privilege it lacks. Starting and stopping services is for the `operator` role. "Diagnostics: Configuration History" comes only with `--config-history`, also with `--features`. **Existing users keep their privileges**: run `create-api-user.mjs --update` with the same options, or set the group's privileges by hand from docs/PERMISSIONS.md.
+
+### Fixed
+- `move_firewall_rule` moves a rule before one that shares its sequence with a later rule: the rules tied with the target now go after it. The new order is checked before anything is saved, and if a move fails halfway, the old sequences are saved back, so no half-done order waits for the next apply, also when a request fails with an error. Rules sharing a number no longer pass each other while the new numbers are saved (#225).
+- `list_backups` names the missing privilege, "Diagnostics: Configuration History", when the API user lacks it, instead of a bare 403. `create-api-user.mjs --role` gives it only to `admin` or with `--config-history`; docs/ROLES.md now says which tools need it (#226).
+- `alias_table_add` and `alias_table_remove` send an address in the form pf lists it (lower case, IPv6 shortened, a network without host bits) and compare it as a number. `2001:DB8:0:0::1` was refused by OPNsense, and `192.0.2.5/24` was added but reported as missing. The answer shows `given` when the form changed (#227).
+- `diff_backups` refuses to compare a revision with itself, which reported "no changes" (#228).
+- `control_service` refuses to stop `syslog-ng`, which keeps the logs, and `openssh`, which carries the SSH fallback. Restarting them is still allowed (#229).
+- `create-api-user.mjs` can bring a user it made up to date after an update of the server: `--update` sets the privileges of the user's group to what the same `--role` or `--features` need now, and shows what it added and removed; with `--dry-run` it only reads. The user and its API keys stay; `--new-key` adds one. Before, the script refused an existing user, and the only way was to change the group by hand (#231).
+- `create-api-user.mjs` checks that the user it creates or updates is a member of no other group. OPNsense gives a new user the uid of a deleted one, and a group can still list that uid, so the new user could have gotten that group's privileges, such as those of `admins`. It then removes what it created, or changes nothing, and names the group.
+- `test_connection` reports success for an API key without "System: Firmware", with the version read the way version gating does. It reported `success: false` and "Forbidden", although the key worked; a limited key leaves that privilege out on purpose, because it also allows updates and reboots (#232).
+- With two keys, a read refused for the read key says so, also when the message names the missing privilege, and that it is not retried with the other key. It was a bare "Forbidden", for example `get_firmware_status` with a read user without "System: Firmware" (#234).
+- docs/PERMISSIONS.md lists the exact privileges of each role for each OPNsense release, for creating the user by hand without the script; the README points to it.
+- Each release now carries `create-api-user.mjs` as a file of its own, and the package includes it, so the script always matches the server's version. README: how to download and run it, including `--update` after an update; the feature list now includes 1.4.0's roles, rule placement, categories, alias tables, `control_service` and `diff_backups`.
+- IaC firewall rules: `category` was sent as a field OPNsense does not have, so it was dropped. Category names or UUIDs are now looked up when deploying and sent as `categories`; an unknown name is refused before anything is sent. Without `category`, an update keeps the categories the rule has (#224).
+
 ## [1.4.0] - 2026-12-21
 
 Safer firewall changes: roles that limit what a server may do, separate keys for reading and changing, and the tools that change things carefully.

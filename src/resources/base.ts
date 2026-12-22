@@ -81,6 +81,13 @@ export abstract class IaCResource {
    * Abstract methods that must be implemented by concrete resources
    */
   abstract toAPIPayload(): any;
+  /**
+   * The payload to send, after looking up on the firewall what OPNsense stores
+   * by UUID (#224). By default the same as toAPIPayload().
+   */
+  async resolvedPayload(_client: { get(path: string): Promise<any> }): Promise<any> {
+    return this.toAPIPayload();
+  }
   abstract fromAPIResponse(response: any): void;
   abstract getRequiredPermissions(): string[];
 }

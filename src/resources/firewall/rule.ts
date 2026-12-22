@@ -6,7 +6,7 @@
 import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
 import { customInterfaceNames, mapProtocol } from '../../utils/interface-mapper.js';
 import { logger } from '../../utils/logger.js';
-import { isRightBefore, planMove, type PlacedRule } from './rule-move.js';
+import { isRightBefore, planMove, withChanges, type PlacedRule } from './rule-move.js';
 import { tierOf, type RuleTier } from './rule-order.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +15,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 type Options = Record<string, { value?: unknown; selected?: unknown }>;
 
 /** The identifier of the choice that `name` means, by identifier or description. */
-function choose(kind: string, name: string, options: Options): string {
+export function choose(kind: string, name: string, options: Options): string {
   if (Object.hasOwn(options, name)) return name;
   const same = (a: unknown) => String(a ?? '').trim().toLowerCase() === name.toLowerCase();
   const hits = Object.keys(options).filter(k => same(k) || same(options[k]?.value));
@@ -543,19 +543,52 @@ export class FirewallRuleResource {
 
     const changes = planMove(rules, uuid, before);
     if (!changes.length) return { sequence: rule.sequence, moved: false, renumbered: 0 };
+    // Checked before anything is saved, so a wrong plan never leaves a pending order behind (#225).
+    if (!isRightBefore(withChanges(rules, changes), uuid, before)) {
+      throw new Error('Could not work out sequence numbers that put the rule right before the other one. Nothing was changed. Check list_firewall_rule_order.');
+    }
+    const saved: typeof changes = [];
     for (const c of changes) {
-      const res: any = await this.client.post(`/firewall/filter/setRule/${c.uuid}`, { rule: { sequence: String(c.sequence) } });
-      if (!isDryRunResponse(res) && res?.result !== 'saved') {
-        throw new Error(`OPNsense refused sequence ${c.sequence} for rule ${c.uuid}: ${JSON.stringify(res?.validations ?? res)}. The new order was not applied.`);
+      let res: any;
+      try {
+        res = await this.client.post(`/firewall/filter/setRule/${c.uuid}`, { rule: { sequence: String(c.sequence) } });
+      } catch (error: any) {
+        // A timeout or HTTP error halfway must not leave a pending order behind either.
+        // The failed save may still have reached OPNsense (a timeout), so it is put back too.
+        const undone = await this.restoreSequences(rules, [...saved, c], c.uuid);
+        throw new Error(`Saving sequence ${c.sequence} for rule ${c.uuid} failed: ${error?.message ?? error}. The new order was not applied${undone}.`);
       }
+      if (!isDryRunResponse(res) && res?.result !== 'saved') {
+        const undone = await this.restoreSequences(rules, saved);
+        throw new Error(`OPNsense refused sequence ${c.sequence} for rule ${c.uuid}: ${JSON.stringify(res?.validations ?? res)}. The new order was not applied${undone}.`);
+      }
+      saved.push(c);
     }
     const result = { sequence: changes[changes.length - 1].sequence, moved: true, renumbered: changes.length - 1 };
     if (this.client.isDryRun?.()) return result;
     if (!isRightBefore(await this.placedRules(), uuid, before)) {
-      throw new Error('The new sequence was saved, but the rule is not where it should be; something else may have changed the rules. It was not applied. Check list_firewall_rule_order.');
+      const undone = await this.restoreSequences(rules, saved);
+      throw new Error(`The rule is not where it should be after saving; something else may have changed the rules. The new order was not applied${undone}. Check list_firewall_rule_order.`);
     }
     await this.applyChanges();
     return result;
+  }
+
+  /**
+   * Put back the sequences saved so far, newest first, so that no pending order is left
+   * for the next apply (#225). Returns a note for the error message.
+   */
+  private async restoreSequences(before: PlacedRule[], saved: Array<{ uuid: string }>, unsure?: string): Promise<string> {
+    const failed: string[] = [];
+    for (const c of [...saved].reverse()) {
+      const old = before.find(r => r.uuid === c.uuid)!.sequence;
+      const res: any = await this.client.post(`/firewall/filter/setRule/${c.uuid}`, { rule: { sequence: String(old) } }).catch(() => null);
+      if (res?.result !== 'saved') failed.push(`${c.uuid} (was ${old}${c.uuid === unsure ? ', if the failed save reached OPNsense' : ''})`);
+    }
+    if (!saved.length) return '';
+    return failed.length
+      ? `, and these rules could not be given their old sequence back: ${failed.join(', ')}. Set them before the next apply`
+      : ', and the old sequences were saved back';
   }
 
   /** Every stored rule as CSV, as OPNsense's own export writes it (26.1 and later). */

@@ -41,8 +41,26 @@ describe('alias table tools', () => {
     expect(h.requests.some(c => c.path.includes('alias_util/add'))).toBe(false);
   });
 
-  it.each(['pc.example.net', '192.0.2.0/33', '2001:db8::/129', '192.0.2.1/24/1', ''])('refuses %p as an address', async address => {
+  it.each(['pc.example.net', '192.0.2.0/33', '2001:db8::/129', '192.0.2.1/24/1', '', 'fe80::1%em0'])('refuses %p as an address', async address => {
     expect(await fw().text('alias_table_add', { alias: 'blocked', address })).toMatch(/Not an address|required/);
+  });
+
+  it.each([
+    ['2001:DB8:0:0::1', '2001:db8::1', ['2001:db8::1']],
+    ['2001:db8:0:0:0:0:0:1/128', '2001:db8::1', ['2001:db8::1']],
+    ['192.0.2.5/24', '192.0.2.0/24', ['192.0.2.0/24']],
+    ['192.0.2.7/32', '192.0.2.7', ['192.0.2.7']],
+    ['::ffff:192.0.2.7', '::ffff:c000:207', ['::ffff:192.0.2.7']],
+  ])('sends %p as pf lists it and finds it there (#227)', async (given, sent, table) => {
+    const h = fw('external', table);
+    const r = JSON.parse(await h.text('alias_table_add', { alias: 'blocked', address: given }));
+    expect(r).toMatchObject({ address: sent, entries: 1 });
+    if (given !== sent) expect(r.given).toBe(given);
+    expect(h.requests.find(c => c.path === '/firewall/alias_util/add/blocked')?.body).toEqual({ address: sent });
+  });
+
+  it('finds a removed address still there in another form (#227)', async () => {
+    expect(await fw('external', ['2001:db8::1']).text('alias_table_remove', { alias: 'blocked', address: '2001:DB8::0:1' })).toMatch(/still in blocked/);
   });
 
   it('accepts IPv6 and networks', async () => {

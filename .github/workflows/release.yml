@@ -47,6 +47,9 @@ jobs:
     - name: Pack the package
       run: npm pack
 
+    - name: Check the package carries the API user script
+      run: tar tzf opnsense-mcp-reimagined-*.tgz | grep -qx 'package/scripts/create-api-user.mjs'
+
     - name: Smoke test the packed package under Node
       run: |
         mkdir /tmp/smoke && cd /tmp/smoke
@@ -57,4 +60,7 @@ jobs:
       uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
       with:
         generate_release_notes: true
-        files: opnsense-mcp-reimagined-*.tgz
+        # The API user script of the same version, so nobody uses one that does not match the server.
+        files: |
+          opnsense-mcp-reimagined-*.tgz
+          scripts/create-api-user.mjs

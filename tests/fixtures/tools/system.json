@@ -141,7 +141,7 @@
     },
     {
       "name": "control_service",
-      "description": "Start, stop or restart a service, for example one an update left running on its old version. Waits until list_services shows the new state. The web interface and configd are refused: they carry the API. Stopping a locked service is refused too.",
+      "description": "Start, stop or restart a service, for example one an update left running on its old version. Waits until list_services shows the new state. The web interface and configd are refused: they carry the API. Stopping a locked service, syslog-ng (the logs) or openssh (the SSH fallback) is refused too; restarting them is allowed.",
       "inputSchema": {
         "type": "object",
         "properties": {

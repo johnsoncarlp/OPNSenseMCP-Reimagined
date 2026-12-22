@@ -180,7 +180,7 @@ export default defineFeature({
         type: 'object',
         properties: {
           alias: { type: 'string', description: 'Name of an alias of type external' },
-          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24' },
+          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24. Sent in the form pf lists it: lower case, IPv6 shortened, a network without host bits (192.0.2.5/24 becomes 192.0.2.0/24)' },
         },
         required: ['alias', 'address'],
       },
@@ -196,7 +196,7 @@ export default defineFeature({
         type: 'object',
         properties: {
           alias: { type: 'string', description: 'Name of an alias of type external' },
-          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24' },
+          address: { type: 'string', description: 'IPv4 or IPv6 address, or a network such as 192.0.2.0/24. Sent in the form pf lists it: lower case, IPv6 shortened, a network without host bits (192.0.2.5/24 becomes 192.0.2.0/24)' },
         },
         required: ['alias', 'address'],
       },

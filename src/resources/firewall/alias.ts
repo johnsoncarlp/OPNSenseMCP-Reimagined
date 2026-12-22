@@ -34,6 +34,52 @@ export interface AliasUpdate {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+
+/** An address or network: its version, value with host bits cleared, and prefix length. */
+export interface Cidr { v: 4 | 6; n: bigint; bits: number }
+
+/**
+ * Parses "192.0.2.5", "192.0.2.5/24" or "2001:DB8:0:0::1/64" (#227). Host bits are
+ * cleared, as pf does. Returns null for anything else.
+ */
+export function parseCidr(text: string): Cidr | null {
+  const [ip = '', bits, extra] = text.trim().split('/');
+  const v = isIP(ip);
+  // A zone (fe80::1%em0) passes isIP, but pf tables take none and the URL parser throws on it.
+  if (!v || ip.includes('%') || extra !== undefined || (bits !== undefined && !/^\d{1,3}$/.test(bits))) return null;
+  const max = v === 6 ? 128 : 32;
+  const len = bits === undefined ? max : Number(bits);
+  if (len > max) return null;
+  let n = 0n;
+  if (v === 4) {
+    for (const o of ip.split('.')) n = (n << 8n) + BigInt(Number(o));
+  } else {
+    // The URL parser writes IPv6 in its shortest form, without a dotted IPv4 part.
+    const host = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
+    const [head, tail] = host.includes('::') ? host.split('::') : [host, undefined];
+    const left = head ? head.split(':') : [];
+    const right = tail ? tail.split(':') : [];
+    const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
+    for (const g of groups) n = (n << 16n) + BigInt(parseInt(g, 16));
+  }
+  const hostBits = BigInt(max - len);
+  return { v: v as 4 | 6, n: (n >> hostBits) << hostBits, bits: len };
+}
+
+/** pf's form: the address alone for a single host, else address/prefix. */
+export function formatCidr(c: Cidr): string {
+  let ip: string;
+  if (c.v === 4) {
+    ip = [24n, 16n, 8n, 0n].map(s => String((c.n >> s) & 255n)).join('.');
+  } else {
+    const groups = Array.from({ length: 8 }, (_, i) => ((c.n >> BigInt(112 - 16 * i)) & 0xffffn).toString(16));
+    ip = new URL(`http://[${groups.join(':')}]/`).hostname.slice(1, -1);
+  }
+  return c.bits === (c.v === 6 ? 128 : 32) ? ip : `${ip}/${c.bits}`;
+}
+
+const sameCidr = (a: Cidr | null, b: Cidr) => !!a && a.v === b.v && a.n === b.n && a.bits === b.bits;
+
 export class FirewallAliasResource {
   constructor(private client: OPNSenseAPIClient) {}
 
@@ -153,25 +199,24 @@ export class FirewallAliasResource {
       throw new Error(`"${name}" is a ${alias.type} alias. Only external aliases are changed in the live table alone; ` +
         `for this one OPNsense would also save the change, so use update_firewall_alias.`);
     }
+    // pf lists an address in its own form: lower case, IPv6 shortened, a network without
+    // its host bits. So the address is sent in that form and compared as a number (#227).
+    let wanted: Cidr | undefined;
+    const given = address;
     if (action !== 'flush') {
-      const [ip, bits, extra] = String(address ?? '').trim().split('/');
-      const v = isIP(ip ?? '');
-      const max = v === 6 ? 128 : 32;
-      if (!v || extra !== undefined || (bits !== undefined && !(/^\d+$/.test(bits) && Number(bits) <= max))) {
-        throw new Error(`Not an address or network: ${address}`);
-      }
-      address = String(address).trim();
+      wanted = parseCidr(String(address ?? '')) ?? undefined;
+      if (!wanted) throw new Error(`Not an address or network: ${address}`);
+      address = formatCidr(wanted);
     }
     const res: any = await this.client.post(`/firewall/alias_util/${action}/${name}`, action === 'flush' ? {} : { address });
     if (isDryRunResponse(res)) return { alias: name, action, address, entries: 0, dryRun: true };
     if (res?.status !== 'done') throw new Error(`OPNsense did not ${action === 'flush' ? 'empty the table' : action + ' the address'}: ${JSON.stringify(res)}`);
     const { entries, total } = await this.liveContents(name, 100000);
-    const strip = (a: string) => a.replace(/\/(32|128)$/, '');
-    const present = address === undefined ? undefined : entries.some(e => strip(e) === strip(address!));
+    const present = wanted === undefined ? undefined : entries.some(e => sameCidr(parseCidr(e), wanted!));
     if (action === 'add' && !present) throw new Error(`OPNsense answered "done", but ${address} is not in ${name}`);
     if (action === 'delete' && present) throw new Error(`OPNsense answered "done", but ${address} is still in ${name}`);
     if (action === 'flush' && total) throw new Error(`OPNsense answered "done", but ${name} still holds ${total} entries`);
-    return { alias: name, action, ...(address ? { address } : {}), entries: total };
+    return { alias: name, action, ...(address ? { address } : {}), ...(address && given !== address ? { given } : {}), entries: total };
   }
 
   private async resolveUuid(nameOrUuid: string): Promise<string | null> {

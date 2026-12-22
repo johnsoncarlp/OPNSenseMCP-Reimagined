@@ -6,6 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { BackupManager, redactConfigDiff, defaultBackupDir } from '../../../src/resources/backup/manager.js';
+import { OPNSenseAPIError } from '../../../src/api/client.js';
 
 const HISTORY = {
   items: [
@@ -55,6 +56,15 @@ describe('BackupManager', () => {
   it('lists the firewall config history', async () => {
     const revs = await new BackupManager(fakeClient() as any, dir).listRevisions();
     expect(revs[0]).toEqual({ id: 'config-1796493216.16.xml', time: '2026-12-08T10:00:00-07:00', description: '/api/firewall/alias/set_item made changes', username: 'root', size: 98304 });
+  });
+
+  it('names the missing privilege when the history is refused (#226)', async () => {
+    const client = { get: async () => { throw new OPNSenseAPIError('Forbidden', 403); } };
+    const m = new BackupManager(client as any, dir);
+    await expect(m.listRevisions()).rejects.toThrow(/"Diagnostics: Configuration History".*--config-history/);
+    await expect(m.diffRevisions()).rejects.toThrow(/Configuration History/);
+    const other = { get: async () => { throw new OPNSenseAPIError('Server error', 500); } };
+    await expect(new BackupManager(other as any, dir).listRevisions()).rejects.toThrow(/^Server error$/);
   });
 
   it('saves a real local copy with owner-only permissions and lists it', async () => {
@@ -220,6 +230,12 @@ describe('diffRevisions (#33)', () => {
   it('takes the revisions in either order, and by time only', async () => {
     const d = await new BackupManager(diffClient() as any, dir).diffRevisions({ from: NEW, to: '1796400000.01', limit: 2 });
     expect([d.from.id, d.to.id, d.lines.length, d.truncated]).toEqual([OLD, NEW, 2, true]);
+  });
+
+  it('refuses to compare a revision with itself, in either spelling (#228)', async () => {
+    const c = diffClient();
+    await expect(new BackupManager(c as any, dir).diffRevisions({ from: NEW, to: '1796493216.16' })).rejects.toThrow(/both config-1796493216.16.xml.*two different/);
+    expect(c.get.mock.calls.map(x => x[0])).toEqual(['/core/backup/backups/this']);
   });
 
   it('names the revisions there are when one is unknown', async () => {

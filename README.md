@@ -58,10 +58,18 @@ license requires.
 - Hides HAProxy / ACME tools when those plugins are not installed
 - Every gate is the first release whose source has the endpoint (see `scripts/api-audit`)
 
+### 🛡️ Roles and keys
+- Roles (`viewer`, `operator`, `firewall-admin`, `dns-admin`, `admin`, or your own) limit which tools a client may use, per area and level
+- A second, read-only API key for every tool that only looks, so the write key is used only for changes
+- A script that creates, and after an update brings up to date, an OPNsense user with only the privileges a role needs (see [How a call is checked](#how-a-call-is-checked))
+
 ### 🔥 Firewall Management
 - Create, read, update and delete firewall rules, including negated source/destination ("not local networks")
+- Put a rule at a sequence or right before another one; floating rules and rules on several interfaces
+- Rule categories: list, create, delete, and set them on rules by name; export the rules as CSV (26.1+)
 - Rules in the order OPNsense evaluates them, with tier (automatic, floating, group, interface) and hit counters, and a list of enabled rules nothing has matched
 - Firewall aliases (create, update, add/remove single entries), what each holds right now, and which aliases contain an address
+- Block or allow an address right now through an external alias's live table, without changing the configuration
 - Interface groups and their members
 - Firewall log with filters, live pf states (exact filters, counts per gateway or host), and clearing states for one host or rule
 
@@ -84,7 +92,7 @@ license requires.
 - ZFS boot-environment snapshots before risky changes
 
 ### 🩺 Status and diagnostics
-- System status and alerts, CPU, memory and traffic history, busiest processes, and every service with its state
+- System status and alerts, CPU, memory and traffic history, busiest processes, and every service with its state; start, stop or restart a service
 - OPNsense's log files, with filters on words, severity and age
 - Error and drop counters and live bandwidth per interface, and the hosts using the most of it
 - Ping, traceroute, a TCP port test and packet capture from the firewall, over the API (decoded packets, or a .pcap for Wireshark)
@@ -111,7 +119,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 - DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test
 - HAProxy load balancer (plugin) and ACME certificates (plugin)
 - Monit services, tests and alerts
-- Configuration backups, plus the firewall's own config history and revert
+- Configuration backups, plus the firewall's own config history, what changed between two revisions (secrets blanked), and revert
 - Infrastructure as Code: plan, apply and destroy a set of VLANs and rules
 - Macros: record a sequence of tool calls, replay it, or turn it into a new tool
 
@@ -184,7 +192,7 @@ Business Edition 25.4, 25.10, 26.4, 26.10 behave like the community release each
 ### Prerequisites
 - Node.js 22 or 24 to run the server (Bun 1.1.39+ to develop on it)
 - OPNsense 25.1 or newer, or Business Edition 25.4 or newer (see [Supported OPNsense releases](#supported-opnsense-releases)). Tools a release cannot serve are hidden
-- API credentials for OPNsense
+- API credentials for OPNsense: best a user with only the privileges the server needs, made with [`create-api-user.mjs`](#create-a-limited-api-user)
 - SSH access (optional: the `ssh_*` tools, and NAT changes before 26.1 / the NAT mode before 26.1.11)
 
 ### Quick Start
@@ -196,7 +204,7 @@ A patch (1.3.**1**) only fixes bugs, a minor release (1.**4**.0) adds tools, and
 major release (**2**.0.0) can break your setup: see [Versions](ROADMAP.md#versions).
 
 ```bash
-npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz
+npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.1/opnsense-mcp-reimagined-1.4.1.tgz
 ```
 
 Add it to Claude Code (read-only to start with; see Safety Modes below):
@@ -206,7 +214,7 @@ claude mcp add opnsense \
   -e OPNSENSE_HOST=https://your-opnsense-host \
   -e OPNSENSE_API_KEY=your-api-key -e OPNSENSE_API_SECRET=your-api-secret \
   -e OPNSENSE_CA_PATH=/path/to/opnsense-ca.pem -e OPNSENSE_READ_ONLY=true \
-  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz
+  -- npx -y https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.1/opnsense-mcp-reimagined-1.4.1.tgz
 ```
 
 `OPNSENSE_CA_PATH` is the certificate the firewall's web GUI certificate is
@@ -215,6 +223,43 @@ certificate itself, if it is self-signed). The host name in `OPNSENSE_HOST`
 must be one the certificate names. See [CONFIGURATION.md](CONFIGURATION.md#tls).
 
 For Claude Desktop, see [Usage with Claude Desktop](#usage-with-claude-desktop).
+
+#### Create a limited API user
+
+[`create-api-user.mjs`](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.1/create-api-user.mjs) creates an OPNsense
+user, a group with only the privileges the chosen features or [role](docs/ROLES.md)
+need, and an API key, which it prints once. It is one file that needs only
+Node.js. Each release carries its own copy: download the one of the release you
+run, because a newer server can need other privileges. Run it yourself, with an
+administrator's API key that you remove afterwards:
+
+```bash
+curl -fsSLO https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.1/create-api-user.mjs
+export OPNSENSE_HOST=https://your-opnsense-host
+read -rsp 'Admin API key: ' OPNSENSE_ADMIN_KEY; echo
+read -rsp 'Admin API secret: ' OPNSENSE_ADMIN_SECRET; echo
+export OPNSENSE_ADMIN_KEY OPNSENSE_ADMIN_SECRET
+
+node create-api-user.mjs --name mcp --role viewer --dry-run    # the privileges; contacts nothing
+node create-api-user.mjs --name mcp --role viewer              # prints the key and OPNSENSE_ROLE
+```
+
+**After updating the server**, a new release can need privileges an older user
+lacks; the changelog says so. Download the script of the new release, from the
+same place with the new version in the link, and run it again with the same options plus `--update`. It sets the user's privileges
+to what they need now, shows what it added and removed, and keeps the user
+and its keys:
+
+```bash
+node create-api-user.mjs --name mcp --role viewer --update --dry-run   # what would change
+node create-api-user.mjs --name mcp --role viewer --update
+```
+
+**Without the script:** [docs/PERMISSIONS.md](docs/PERMISSIONS.md#privileges-per-role)
+lists the exact privileges of each role for each OPNsense release, so you can
+create the group and user by hand in System > Access, or check what the script
+did. Use the list of the release you run. It also lists the privileges per
+feature and what each one allows.
 
 #### From source
 
@@ -300,12 +345,14 @@ OPNsense user with only the privileges its role needs. Both are then enforced,
 here and on the firewall:
 
 ```bash
-node scripts/create-api-user.mjs --name dns-team --role dns-admin
+node create-api-user.mjs --name dns-team --role dns-admin
 ```
 
-The script prints the API key and the matching `OPNSENSE_ROLE`. A second,
-read-only key (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call
-that only looks. See [docs/ROLES.md](docs/ROLES.md) for the roles and
+The script prints the API key and the matching `OPNSENSE_ROLE`. A second key
+for reads (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call that
+only looks. "Deny config write" does not make that key harmless: some of its
+privileges still allow actions, such as restarting services or rebooting, which
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) lists. See [docs/ROLES.md](docs/ROLES.md) for the roles and
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the privileges.
 
 ## Usage with Claude Desktop
@@ -317,7 +364,7 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "opnsense": {
       "command": "npx",
-      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.0/opnsense-mcp-reimagined-1.4.0.tgz"],
+      "args": ["-y", "https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/releases/download/v1.4.1/opnsense-mcp-reimagined-1.4.1.tgz"],
       "env": {
         "OPNSENSE_HOST": "https://your-opnsense:port",
         "OPNSENSE_API_KEY": "your-key",

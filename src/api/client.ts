@@ -53,6 +53,60 @@ export function redactPayload(data: unknown): unknown {
     [k, SECRET_KEY.test(k) && (v === null || typeof v !== 'object') ? '[redacted]' : redactPayload(v)]));
 }
 
+/**
+ * Privileges that a read-only user from create-api-user.mjs leaves out, because
+ * they allow more than reading. A 403 on these paths names the privilege.
+ */
+const RO = 'A read-only user from create-api-user.mjs leaves it out, because it also allows ';
+const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }> = [
+  ...['/firewall/alias_util/'].map(prefix => ({ prefix, name: 'Diagnostics: PF Table IP addresses',
+    why: `${RO}saving alias contents before OPNsense 26.7.1, despite "Deny config write"; from 26.7.1 on it keeps it.` })),
+  ...['/wireguard/general/', '/wireguard/server/', '/wireguard/client/'].map(prefix => ({ prefix, name: 'VPN: WireGuard: Configuration',
+    why: `${RO}reading the WireGuard private keys.` })),
+  { prefix: '/trust/cert/', name: 'System: Trust: Certificates', why: `${RO}reading certificate private keys.` },
+  { prefix: '/acmeclient/', name: 'Services: ACME Client', why: `${RO}reading ACME account keys and DNS provider credentials.` },
+  { prefix: '/core/backup/', name: 'Diagnostics: Configuration History',
+    why: 'It also allows downloading the whole configuration with its secrets, so create-api-user.mjs adds it only with --config-history.' },
+  { prefix: '/core/firmware/', name: 'System: Firmware', why: `${RO}updating and rebooting the firewall, despite "Deny config write".` },
+  { prefix: '/core/snapshots/', name: 'System: Snapshots', why: `${RO}creating and activating boot environments, despite "Deny config write".` },
+  { prefix: '/core/service/', name: 'Status: Services', why: `${RO}stopping any service, despite "Deny config write". Starting and stopping services is for the operator role.` },
+  { prefix: '/openvpn/service/', name: 'Status: OpenVPN', why: `${RO}ending sessions and stopping OpenVPN, despite "Deny config write".` },
+  { prefix: '/ipsec/sessions/', name: 'Status: IPsec', why: `${RO}connecting and disconnecting tunnels, despite "Deny config write".` },
+  ...['/diagnostics/firewall/query_states', '/diagnostics/firewall/kill_states', '/diagnostics/firewall/del_state', '/diagnostics/firewall/flush_states', '/diagnostics/firewall/flush_sources']
+    .map(prefix => ({ prefix, name: 'Diagnostics: Show States', why: `${RO}dropping firewall states, despite "Deny config write".` })),
+  { prefix: '/dhcpv4/leases/', name: 'Services: ISC DHCPv4: Leases', why: `${RO}deleting leases, despite "Deny config write".` },
+  { prefix: '/monit/', name: 'Services: Monit', why: `${RO}reading the mail server and Monit passwords.` },
+  ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
+    .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11 and applying pending rule changes on 26.7, despite "Deny config write"; it keeps it on 26.1.11 and later 26.1 releases.` })),
+  { prefix: '/kea/', name: 'Services: DHCP: Kea(v4)', why: `${RO}stopping Kea, despite "Deny config write", and from OPNsense 26.1.5 on reading the DDNS key secret.` },
+  { prefix: '/unbound/', name: 'Services: Unbound', why: `${RO}stopping Unbound, despite "Deny config write" (and before 26.7.1 saving the blocklist). "Status: DNS Overview" is left out too: it resets the statistics.` },
+  { prefix: '/dnsmasq/', name: 'Services: Dnsmasq DNS/DHCP: Settings', why: `${RO}stopping Dnsmasq, despite "Deny config write".` },
+  { prefix: '/hostdiscovery/', name: 'Interfaces: Hostwatch', why: `${RO}stopping host discovery, despite "Deny config write".` },
+  { prefix: '/wireguard/service/', name: 'VPN: WireGuard: Status', why: `${RO}stopping WireGuard, despite "Deny config write".` },
+  { prefix: '/haproxy/', name: 'Services: HAProxy', why: `${RO}stopping HAProxy, despite "Deny config write", and reading its user passwords.` },
+  { prefix: '/interfaces/overview/', name: 'Status: Interfaces', why: `${RO}reconfiguring an interface, despite "Deny config write".` },
+  { prefix: '/interfaces/vlan_settings/', name: 'Interfaces: VLAN', why: `${RO}applying the VLAN settings again, despite "Deny config write".` },
+  { prefix: '/firewall/group/', name: 'Firewall: Groups', why: `${RO}applying the interface groups again, despite "Deny config write".` },
+  { prefix: '/routing/settings/', name: 'System: Gateways', why: `${RO}applying the gateway settings again, despite "Deny config write".` },
+  { prefix: '/routing/group_settings/', name: 'System: Gateway Groups', why: `${RO}applying the gateway groups again, despite "Deny config write".` },
+  { prefix: '/diagnostics/systemhealth/', name: 'Diagnostics: System Health', why: `${RO}deleting the recorded history, despite "Deny config write".` },
+  { prefix: '/diagnostics/ping/', name: 'Diagnostics: Ping', why: `${RO}running ping jobs from the firewall.` },
+  { prefix: '/diagnostics/traceroute/', name: 'Diagnostics: Traceroute', why: `${RO}running traceroute from the firewall.` },
+  { prefix: '/diagnostics/portprobe/', name: 'Diagnostics: Test Port', why: `${RO}opening test connections from the firewall.` },
+  { prefix: '/diagnostics/packet_capture/', name: 'Diagnostics: Packet Capture', why: `${RO}capturing traffic, contents included.` },
+  { prefix: '/diagnostics/log/', name: 'Diagnostics: Logs (the one for this log)', why: `${RO}clearing the log before OPNsense 26.7.10, despite "Deny config write"; from 26.7.10 on it keeps it.` },
+  ...['/firewall/alias/get', '/firewall/alias/search_item', '/firewall/alias/searchItem', '/firewall/alias/list_categories', '/firewall/alias/list_countries',
+    '/firewall/alias/list_network_aliases', '/firewall/alias/list_user_groups', '/firewall/alias/export'].map(prefix => ({ prefix, name: 'Firewall: Aliases',
+    why: `${RO}reading the user names and passwords of URL table aliases and the GeoIP download key.` })),
+  { prefix: '/interfaces/assignment/', name: 'Interfaces: Assign network ports', why: `${RO}applying pending interface assignments before OPNsense 26.7.5, despite "Deny config write"; from 26.7.5 on it keeps it.` },
+  { prefix: '/routes/gateway/status', name: 'System: Gateways', why: `${RO}applying the gateway settings again, despite "Deny config write".` },
+  { prefix: '/core/system/status', name: 'System: Status', why: `${RO}dismissing alerts before OPNsense 26.7.9, despite "Deny config write"; from 26.7.9 on it keeps it.` },
+];
+
+function privilegeFor(path: string): { name: string; why: string } | undefined {
+  return LEFT_OUT_OF_READ_ONLY.find(p => path.startsWith(p.prefix));
+}
+
 export class OPNSenseAPIError extends Error {
   constructor(
     message: string,
@@ -100,6 +154,8 @@ export class OPNSenseAPIClient {
     clientCertPassphrase?: string;
     /** PEM file with the CA (or the self-signed certificate) the firewall's web GUI certificate chains to. */
     caPath?: string;
+    /** Named in a refusal, for the second key: OPNSENSE_READ_API_KEY (#234). */
+    keyName?: string;
     /**
      * When true, POST/PUT/DELETE requests are not sent to the router.
      * Instead the intended request is logged and a synthetic success
@@ -214,7 +270,14 @@ export class OPNSenseAPIClient {
    * does not follow redirects (they would resend the API credentials), so say
    * where the firewall pointed and what to configure instead.
    */
-  private errorMessageFor(response: { status: number; statusText?: string; headers?: any; data?: any }): string {
+  private errorMessageFor(response: { status: number; statusText?: string; headers?: any; data?: any }, path = ''): string {
+    if (response.status === 403) {
+      const needed = privilegeFor(path);
+      if (needed) {
+        const key = this.config.keyName ? ` (refused for the read key, ${this.config.keyName}; reads are never retried with the other key)` : '';
+        return `Forbidden: the API user lacks the privilege "${needed.name}". ${needed.why}${key}`;
+      }
+    }
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers?.location ?? response.headers?.Location;
       const target = typeof location === 'string' && location ? ` to ${location}` : '';
@@ -222,7 +285,11 @@ export class OPNSenseAPIClient {
         'because that would resend the API key and secret. Set the host to the URL the firewall redirects to ' +
         '(usually https:// instead of http://, or the web GUI port).';
     }
-    return this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    const message = this.extractErrorMessage(response.data) || `API error: ${response.status} ${response.statusText}`;
+    // With two keys, say which one was refused: a refused read is never retried with the other (#234).
+    return response.status === 403 && this.config.keyName
+      ? `${message} (refused for the read key, ${this.config.keyName}: its OPNsense user lacks the privilege for this call, and reads are never retried with the other key)`
+      : message;
   }
 
   private extractErrorMessage(data: any): string | null {
@@ -452,7 +519,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('GET', path, undefined, undefined, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -503,7 +570,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('POST', path, undefined, data, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -542,7 +609,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('PUT', path, undefined, data, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -580,7 +647,7 @@ export class OPNSenseAPIClient {
       return response.data;
     }
 
-    const errorMessage = this.errorMessageFor(response);
+    const errorMessage = this.errorMessageFor(response, path);
     this.recordCall('DELETE', path, undefined, undefined, response, duration, {
       code: 'API_ERROR',
       message: errorMessage
@@ -671,8 +738,8 @@ export class OPNSenseAPIClient {
     if (response.status < 200 || response.status >= 300) {
       let body: any = data.toString('utf8');
       try { body = JSON.parse(body); } catch { /* not JSON: keep the text */ }
-      if (response.status >= 300 && response.status < 400) {
-        throw new OPNSenseAPIError(this.errorMessageFor(response), response.status, body);
+      if ((response.status >= 300 && response.status < 400) || response.status === 403) {
+        throw new OPNSenseAPIError(this.errorMessageFor({ ...response, data: body }, path), response.status, body);
       }
       const detail = (typeof body === 'object' && body !== null ? this.extractErrorMessage(body) : String(body).slice(0, 200)) || response.statusText;
       throw new OPNSenseAPIError(`GET ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}`, response.status, body);

@@ -83,6 +83,30 @@ describe('ExecutionEngine', () => {
     expect(client.post).not.toHaveBeenCalled();
   });
 
+  it('sends a rule\'s categories as UUIDs in `categories`, looked up by name (#224)', async () => {
+    const CAT = '7c1b6c8e-1d2f-4a3b-9c8d-0e1f2a3b4c5d';
+    const client = mockClient(okAnswer);
+    client.get = jest.fn(async () => ({ rule: { categories: { [CAT]: { value: 'DNS', selected: 0 } } } }));
+    const withCategory = new FirewallRuleResource('allow-dns', 'Allow DNS', { ...rule().getProperties(), category: 'dns' } as any);
+    const result = await new ExecutionEngine(client).execute(plan([{ type: 'create', resource: withCategory }]) as any);
+
+    expect(result.success).toBe(true);
+    const sent = client.post.mock.calls[0][1].rule;
+    expect(sent.categories).toBe(CAT);
+    expect(sent).not.toHaveProperty('category');
+  });
+
+  it('refuses an unknown category before sending anything, and keeps categories when none are given (#224)', async () => {
+    const client = mockClient(okAnswer);
+    client.get = jest.fn(async () => ({ rule: { categories: [] } }));
+    const withCategory = new FirewallRuleResource('allow-dns', 'Allow DNS', { ...rule().getProperties(), category: 'dns' } as any);
+    const result = await new ExecutionEngine(client).execute(plan([{ type: 'create', resource: withCategory }]) as any);
+    expect(result.failedChanges?.[0].error).toMatch(/There is no category "dns"/);
+    expect(client.post).not.toHaveBeenCalled();
+
+    expect(rule().toAPIPayload().rule).not.toHaveProperty('categories');
+  });
+
   it('fails a create that OPNsense refuses', async () => {
     const client = mockClient(() => ({ result: 'failed', validations: { 'vlan.tag': 'in use' } }));
     const result = await new ExecutionEngine(client).execute(plan([{ type: 'create', resource: vlan() }]) as any);

@@ -14,7 +14,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { OPNSenseAPIClient, OPNSenseAPIError } from '../../api/client.js';
 
 /** Config tags whose values are secrets: password hashes, keys, shared secrets, credentials. */
 const SECRET_TAG = /pass|pw$|pwd|secret|key|token|priv|prv|psk|seed|otp|community|trapstring|hash|bcrypt|hmac|cred|^tls$/i;
@@ -146,7 +146,17 @@ export class BackupManager {
 
   /** Firewall config history, newest first. */
   async listRevisions(): Promise<FirewallConfigRevision[]> {
-    const res = await this.client.get<any>('/core/backup/backups/this');
+    let res: any;
+    try {
+      res = await this.client.get<any>('/core/backup/backups/this');
+    } catch (error) {
+      // A user from create-api-user.mjs --role has it only for admin or with --config-history (#226).
+      if (error instanceof OPNSenseAPIError && error.statusCode === 403) {
+        throw new OPNSenseAPIError('The API user lacks the privilege "Diagnostics: Configuration History", which the config history needs. '
+          + 'It also allows downloading the whole configuration, so create-api-user.mjs --role gives it only to admin, or with --config-history.', 403);
+      }
+      throw error;
+    }
     const items = Array.isArray(res?.items) ? res.items : [];
     return items.map((i: any) => ({
       id: i.id,
@@ -174,6 +184,8 @@ export class BackupManager {
     const to = opts.to ? find(opts.to) : revisions[0];
     const from = opts.from ? find(opts.from) : revisions[revisions.indexOf(to) + 1];
     if (!from) throw new Error(`${to.id} is the oldest revision: give from`);
+    // OPNsense fills only one side when both are the same, so the diff would read "no changes" (#228).
+    if (from === to) throw new Error(`from and to are both ${to.id}: give two different revisions`);
     // OPNsense lists the newest first. Not by id: config-1797907102.4342 is older than
     // config-1797907103.131, but has more digits.
     const [older, newer] = revisions.indexOf(from) >= revisions.indexOf(to) ? [from, to] : [to, from];

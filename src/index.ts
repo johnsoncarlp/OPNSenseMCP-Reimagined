@@ -260,7 +260,7 @@ class OPNSenseMCPServer implements ToolContext {
     const { OPNSENSE_READ_API_KEY: apiKey, OPNSENSE_READ_API_SECRET: apiSecret } = process.env;
     if (!apiKey && !apiSecret) return undefined;
     if (!apiKey || !apiSecret) throw new Error('OPNSENSE_READ_API_KEY and OPNSENSE_READ_API_SECRET go together, and only one is set');
-    const client = new OPNSenseAPIClient({ ...config, apiKey, apiSecret });
+    const client = new OPNSenseAPIClient({ ...config, apiKey, apiSecret, keyName: 'OPNSENSE_READ_API_KEY' });
     const test = await client.testConnection();
     if (!test.success && !isProbeDeniedByPrivilege(test)) throw new Error(`The read key (OPNSENSE_READ_API_KEY) does not work: ${test.error}`);
     logger.info('Reads use the read key (OPNSENSE_READ_API_KEY), changes the other one');
