@@ -30,6 +30,11 @@ describe('a refused privilege', () => {
     ['get', '/trust/cert/search', /"System: Trust: Certificates".*private keys/],
     ['get', '/acmeclient/settings/get', /"Services: ACME Client"/],
     ['get', '/core/backup/backups/this', /"Diagnostics: Configuration History".*--config-history/],
+    ['get', '/core/firmware/status', /"System: Firmware".*rebooting/],
+    ['post', '/firewall/filter/search_rule', /"Firewall: Rules".*26\.1\.11/],
+    ['post', '/diagnostics/firewall/query_states', /"Diagnostics: Show States"/],
+    ['post', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*26\.1\.5/],
+    ['get', '/monit/settings/get', /"Services: Monit".*passwords/],
   ])('%s %s names it', async (method, path, message) => {
     (method === 'get' ? get : post).mockResolvedValueOnce(forbidden);
     const c = client();
@@ -38,6 +43,6 @@ describe('a refused privilege', () => {
 
   it('leaves other refusals as OPNsense words them', async () => {
     get.mockResolvedValueOnce(forbidden);
-    await expect(client().get('/core/firmware/info')).rejects.toThrow(/^Forbidden$/);
+    await expect(client().get('/unbound/settings/get')).rejects.toThrow(/^Forbidden$/);
   });
 });

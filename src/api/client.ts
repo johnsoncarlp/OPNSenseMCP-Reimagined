@@ -57,17 +57,29 @@ export function redactPayload(data: unknown): unknown {
  * Privileges that a read-only user from create-api-user.mjs leaves out, because
  * they allow more than reading. A 403 on these paths names the privilege.
  */
+const RO = 'A read-only user from create-api-user.mjs leaves it out, because it also allows ';
 const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }> = [
-  { prefix: '/firewall/alias_util/', name: 'Diagnostics: PF Table IP addresses',
-    why: 'Before OPNsense 26.7 it also lets the key save alias contents despite "Deny config write", so a read-only user has it only from 26.7 on.' },
-  { prefix: '/wireguard/', name: 'VPN: WireGuard: Configuration',
-    why: 'It also lets the key read the WireGuard private keys, so a read-only user gets "VPN: WireGuard: Status" instead (25.7 and later), which shows the handshakes only.' },
-  { prefix: '/trust/', name: 'System: Trust: Certificates',
-    why: 'It also lets the key read certificate private keys, so a read-only user does not get it.' },
-  { prefix: '/acmeclient/', name: 'Services: ACME Client',
-    why: 'It also lets the key read ACME account keys and DNS provider credentials, so a read-only user does not get it.' },
+  ...['/firewall/alias_util/'].map(prefix => ({ prefix, name: 'Diagnostics: PF Table IP addresses',
+    why: `${RO}saving alias contents before OPNsense 26.7, despite "Deny config write"; from 26.7 on it keeps it.` })),
+  ...['/wireguard/general/', '/wireguard/server/', '/wireguard/client/'].map(prefix => ({ prefix, name: 'VPN: WireGuard: Configuration',
+    why: `${RO}reading the WireGuard private keys. "VPN: WireGuard: Status" (25.7 and later) shows the tunnels without them.` })),
+  { prefix: '/trust/cert/', name: 'System: Trust: Certificates', why: `${RO}reading certificate private keys.` },
+  { prefix: '/acmeclient/', name: 'Services: ACME Client', why: `${RO}reading ACME account keys and DNS provider credentials.` },
   { prefix: '/core/backup/', name: 'Diagnostics: Configuration History',
-    why: 'It also lets the key download the whole configuration with its secrets; create-api-user.mjs adds it with --config-history.' },
+    why: 'It also allows downloading the whole configuration with its secrets, so create-api-user.mjs adds it only with --config-history.' },
+  { prefix: '/core/firmware/', name: 'System: Firmware', why: `${RO}updating and rebooting the firewall, despite "Deny config write".` },
+  { prefix: '/core/snapshots/', name: 'System: Snapshots', why: `${RO}creating and activating boot environments, despite "Deny config write".` },
+  { prefix: '/core/service/', name: 'Status: Services', why: `${RO}stopping any service, despite "Deny config write".` },
+  { prefix: '/openvpn/service/', name: 'Status: OpenVPN', why: `${RO}ending sessions and stopping OpenVPN, despite "Deny config write".` },
+  { prefix: '/ipsec/sessions/', name: 'Status: IPsec', why: `${RO}connecting and disconnecting tunnels, despite "Deny config write".` },
+  ...['/diagnostics/firewall/query_states', '/diagnostics/firewall/kill_states', '/diagnostics/firewall/del_state', '/diagnostics/firewall/flush_states', '/diagnostics/firewall/flush_sources']
+    .map(prefix => ({ prefix, name: 'Diagnostics: Show States', why: `${RO}dropping firewall states, despite "Deny config write".` })),
+  { prefix: '/dhcpv4/leases/', name: 'Services: ISC DHCPv4: Leases', why: `${RO}deleting leases, despite "Deny config write".` },
+  { prefix: '/monit/', name: 'Services: Monit', why: `${RO}reading the mail server and Monit passwords.` },
+  ...[['/firewall/filter/', 'Firewall: Rules'], ['/firewall/source_nat/', 'Firewall: NAT: Source NAT'], ['/firewall/one_to_one/', 'Firewall: NAT: 1:1'], ['/firewall/npt/', 'Firewall: NAT: NPTv6'], ['/firewall/d_nat/', 'Firewall: NAT: Destination NAT']]
+    .map(([prefix, name]) => ({ prefix, name, why: `${RO}rolling back the stored rules before OPNsense 26.1.11, despite "Deny config write"; from 26.1.11 on it keeps it.` })),
+  ...['/kea/dhcpv4/', '/kea/leases4/'].map(prefix => ({ prefix, name: 'Services: DHCP: Kea(v4)',
+    why: `${RO}reading the DDNS key secret from OPNsense 26.1.5 on.` })),
 ];
 
 function privilegeFor(path: string): { name: string; why: string } | undefined {

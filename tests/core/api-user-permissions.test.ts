@@ -80,13 +80,33 @@ describe('a user for a role', () => {
 });
 
 describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
-  const risky = ['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager', 'page-services-acmeclient', CONFIG_HISTORY];
+  const risky = ['page-diagnostics-tables', 'page-wireguard-config', 'page-system-certmanager', 'page-services-acmeclient', CONFIG_HISTORY,
+    'page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-system-firmware-manualupdate',
+    'page-snapshots', 'page-status-services', 'page-status-openvpn', 'page-status-ipsec', 'page-diagnostics-showstates', 'page-status-dhcpleases',
+    'page-services-monit', 'page-dhcp-kea-v4'];
 
   it('gets nothing that writes despite Deny config write or reads secrets, as viewer and with --read-only', () => {
     for (const ids of [privilegesForRoles(['viewer']).privileges, privilegesFor(Object.keys(FEATURES), { readOnly: true })]) {
       for (const id of risky) expect(ids).not.toContain(id);
       expect(ids).toContain(READ_ONLY);
       expect(ids).toContain('page-wireguard-diagnostics');
+    }
+  });
+
+  it('keeps rules and NAT from 26.1.11 on, and leaves Kea out from 26.1.5 on, where its DDNS secret appeared', () => {
+    const on = (v?: string) => privilegesForRoles(['viewer'], { version: v }).privileges;
+    for (const id of ['page-filter-api', 'page-filter-snat-api', 'page-firewall-nat-1-1-edit', 'page-firewall-nat-npt', 'page-firewall-nat-portforward-edit']) {
+      expect(on('OPNsense 26.1.11-amd64')).toContain(id);
+      expect(on('OPNsense 26.7.11p3-amd64')).toContain(id);
+      expect(on('OPNsense 26.1.10-amd64')).not.toContain(id);
+      expect(on('OPNsense 25.7.11_9-amd64')).not.toContain(id);
+    }
+    expect(on('OPNsense 25.7.11_9-amd64')).toContain('page-dhcp-kea-v4');
+    expect(on('OPNsense 26.1.4-amd64')).toContain('page-dhcp-kea-v4');
+    expect(on('OPNsense 26.1.5-amd64')).not.toContain('page-dhcp-kea-v4');
+    expect(on(undefined)).not.toContain('page-dhcp-kea-v4');
+    for (const v of [undefined, 'OPNsense 26.7.11p3-amd64']) {
+      for (const id of ['page-system-firmware-manualupdate', 'page-snapshots', 'page-status-services', 'page-services-monit', 'page-diagnostics-showstates']) expect(on(v)).not.toContain(id);
     }
   });
 
@@ -114,7 +134,8 @@ describe('a read-only user (GHSA-96g5-fph4-vmmr)', () => {
   it('says in a dry run what it left out and why', () => {
     const r = cli('--role', 'viewer');
     expect(r.stderr).toMatch(/Left out for a read-only user: VPN: WireGuard: Configuration.*private keys/);
-    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept on 26.7 and later/);
+    expect(r.stderr).toMatch(/Left out for a read-only user: Diagnostics: PF Table IP addresses.*kept from 26.7 on/);
+    expect(r.stderr).toMatch(/Left out for a read-only user: Services: DHCP: Kea\(v4\).*left out from 26.1.5 on/);
   });
 });
 
@@ -208,7 +229,7 @@ function fakeExisting({ has = [] as string[], members = ['2000'], offered = Obje
 }
 
 describe('updateApiUser (#231)', () => {
-  const now = privilegesFor(['dns', 'firewall-rules'], { readOnly: true });
+  const now = privilegesFor(['dns', 'firewall-rules'], { readOnly: true, version: '26.7.11' });
   const before = [...privilegesFor(['dns'], { readOnly: true }), 'page-diagnostics-configurationhistory'];
 
   it('sets the group to what the features need now, reports the difference, and keeps the user and keys', async () => {

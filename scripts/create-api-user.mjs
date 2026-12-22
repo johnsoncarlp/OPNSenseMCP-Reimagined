@@ -87,7 +87,7 @@ export const NO_PRIVILEGES = {
 export const PRIVILEGES = {
   'page-system-login-logout': { name: 'Lobby: Dashboard' },
   [READ_ONLY]: { name: 'System: Deny config write' },
-  'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter' },
+  'page-filter-api': { name: 'Firewall: Rules', older: '26.1: Firewall: Rules [new]; 25.x: Firewall: Automation: Filter', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
   'page-firewall-rules': { name: 'Firewall: Rules [legacy]', older: 'before 26.7: Firewall: Rules' },
   'page-firewall-categories': { name: 'Firewall: Categories' },
   'page-firewall-aliases': { name: 'Firewall: Aliases' },
@@ -109,14 +109,14 @@ export const PRIVILEGES = {
   'page-status-systemlogs-ipsecvpn': { name: 'Status: System logs: IPsec VPN', gives: 'clearing the log' },
   'page-status-systemlogs-ppp': { name: 'Status: System logs: PPP', gives: 'clearing the log' },
   'page-status-systemlogs-portalauth': { name: 'Status: System logs: Captive portal', gives: 'clearing the log' },
-  'page-filter-snat-api': { name: 'Firewall: NAT: Source NAT', older: '25.x: Firewall: Automation: Source NAT' },
-  'page-firewall-nat-portforward-edit': { name: 'Firewall: NAT: Destination NAT', older: '25.x: Firewall: NAT: Port Forward: Edit' },
-  'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1' },
-  'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6' },
+  'page-filter-snat-api': { name: 'Firewall: NAT: Source NAT', older: '25.x: Firewall: Automation: Source NAT', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
+  'page-firewall-nat-portforward-edit': { name: 'Firewall: NAT: Destination NAT', older: '25.x: Firewall: NAT: Port Forward: Edit', gives: 'rolling back the stored rules from 26.1 to 26.1.10, even with "Deny config write"' },
+  'page-firewall-nat-1-1-edit': { name: 'Firewall: NAT: 1:1', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
+  'page-firewall-nat-npt': { name: 'Firewall: NAT: NPTv6', gives: 'rolling back the stored rules before 26.1.11, even with "Deny config write"' },
   'page-diagnostics-configurationhistory': { name: 'Diagnostics: Configuration History', gives: 'downloading the whole configuration, with its password hashes and keys, and reverting to an older one' },
-  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)' },
+  'page-dhcp-kea-v4': { name: 'Services: DHCP: Kea(v4)', gives: 'reading the DDNS key secret (from 26.1.5 on) and restarting Kea' },
   'page-services-dnsforwarder': { name: 'Services: Dnsmasq DNS/DHCP: Settings' },
-  'page-status-dhcpleases': { name: 'Services: ISC DHCPv4: Leases', older: '25.x: Status: DHCP leases' },
+  'page-status-dhcpleases': { name: 'Services: ISC DHCPv4: Leases', older: '25.x: Status: DHCP leases', gives: 'deleting DHCP leases, even with "Deny config write"' },
   'page-services-unbound': { name: 'Services: Unbound', older: '25.x: Services: Unbound (MVC)' },
   'page-system-gateways': { name: 'System: Gateways' },
   'page-system-gatewaygroups': { name: 'System: Gateway Groups' },
@@ -145,7 +145,7 @@ export const PRIVILEGES = {
   'page-status-openvpn': { name: 'Status: OpenVPN', gives: 'disconnecting users and restarting OpenVPN, even with "Deny config write"' },
   'page-status-ipsec': { name: 'Status: IPsec', gives: 'connecting and disconnecting tunnels, even with "Deny config write"' },
   'page-snapshots': { name: 'System: Snapshots', gives: 'creating, activating and deleting snapshots, even with "Deny config write"' },
-  'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page', gives: 'running any program as root, through Monit checks (before 26.1.11)' },
+  'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page', gives: 'reading the mail server and Monit web interface passwords, and before 26.1.11 running any program as root through Monit checks' },
   'page-services-haproxy': { name: 'Services: HAProxy' },
   'page-system-certmanager': { name: 'System: Trust: Certificates', older: 'before 26.7: System: Certificate Manager', gives: 'reading certificate private keys' },
   'page-services-acmeclient': { name: 'Services: ACME Client', gives: 'reading ACME account keys and DNS provider credentials' },
@@ -160,18 +160,50 @@ export const CONFIG_HISTORY = 'page-diagnostics-configurationhistory';
  * which OPNsense checks "Deny config write" for it, so it is kept there.
  */
 export const NOT_READ_ONLY = {
-  'page-diagnostics-tables': { from: '26.7' },
+  // Saves or changes something without checking "Deny config write"
+  'page-diagnostics-tables': { keepFrom: '26.7' },
+  'page-filter-api': { keepFrom: '26.1.11' },
+  'page-filter-snat-api': { keepFrom: '26.1.11' },
+  'page-firewall-nat-1-1-edit': { keepFrom: '26.1.11' },
+  'page-firewall-nat-npt': { keepFrom: '26.1.11' },
+  'page-firewall-nat-portforward-edit': { keepFrom: '26.1.11' },  // no API before 26.1
+  'page-system-firmware-manualupdate': {},
+  'page-snapshots': {},
+  'page-status-services': {},
+  'page-status-openvpn': {},
+  'page-status-ipsec': {},
+  'page-diagnostics-showstates': {},
+  'page-status-dhcpleases': {},
+  // Reads secrets
   'page-wireguard-config': {},
   'page-system-certmanager': {},
   'page-services-acmeclient': {},
+  'page-services-monit': {},
+  'page-dhcp-kea-v4': { dropFrom: '26.1.5' },
   [CONFIG_HISTORY]: {},
 };
 
-/** Whether `version` ("26.7.11", "OPNsense 26.7.11p3-amd64") is `from` or later. */
+/**
+ * Whether `version` ("26.7.11", "OPNsense 26.7.11p3-amd64") is `from` ("26.1.11") or
+ * later. An unknown version is not: a read-only user then leaves the privilege out.
+ */
 function atLeast(version, from) {
-  const v = String(version ?? '').match(/(\d+)\.(\d+)/);
-  const f = from.split('.').map(Number);
-  return !!v && (Number(v[1]) > f[0] || (Number(v[1]) === f[0] && Number(v[2]) >= f[1]));
+  const v = String(version ?? '').match(/(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!v) return false;
+  const have = [Number(v[1]), Number(v[2]), Number(v[3] ?? 0)];
+  const want = [...from.split('.').map(Number), 0, 0].slice(0, 3);
+  for (let i = 0; i < 3; i++) if (have[i] !== want[i]) return have[i] > want[i];
+  return true;
+}
+
+/** Whether a read-only user on `version` may have `id`. */
+function safeForReadOnly(id, version) {
+  const rule = NOT_READ_ONLY[id];
+  if (!rule) return true;
+  if (rule.keepFrom) return atLeast(version, rule.keepFrom);
+  // A version-dependent risk with an unknown version: the safe side is to leave it out.
+  if (rule.dropFrom) return version !== undefined && /\d+\.\d+/.test(String(version)) && !atLeast(version, rule.dropFrom);
+  return false;
 }
 
 /**
@@ -203,8 +235,7 @@ export function privilegesForRoles(names, { configHistory = false, version } = {
 function readOnlyPrivileges(ids, { configHistory = false, version } = {}) {
   const kept = ids.filter(id => {
     if (id === CONFIG_HISTORY) return configHistory;
-    const rule = NOT_READ_ONLY[id];
-    return !rule || (rule.from !== undefined && atLeast(version, rule.from));
+    return safeForReadOnly(id, version);
   });
   return [...new Set([...kept, READ_ONLY])];
 }
@@ -445,7 +476,11 @@ async function main(argv) {
     for (const p of privileges) if (PRIVILEGES[p]?.gives) console.error(`Careful: "${PRIVILEGES[p].name}" also allows ${PRIVILEGES[p].gives}.`);
     if (readOnly) {
       const out = Object.keys(NOT_READ_ONLY).filter(id => id !== CONFIG_HISTORY && !privileges.includes(id) && privilegesFor(features.length ? features : Object.keys(FEATURES), { write: false }).includes(id));
-      for (const id of out) console.error(`Left out for a read-only user: ${label(id)}, which allows ${PRIVILEGES[id].gives}${NOT_READ_ONLY[id].from ? ` (kept on ${NOT_READ_ONLY[id].from} and later${version ? '' : '; the version is read when the script contacts the firewall'})` : ''}.`);
+      for (const id of out) {
+        const r = NOT_READ_ONLY[id];
+        const when = r.keepFrom ? ` (kept from ${r.keepFrom} on` : r.dropFrom ? ` (left out from ${r.dropFrom} on` : '';
+        console.error(`Left out for a read-only user: ${label(id)}, which allows ${PRIVILEGES[id].gives}${when ? `${when}${version ? '' : '; the version is read when the script contacts the firewall'})` : ''}.`);
+      }
     }
     if (!privileges.includes(CONFIG_HISTORY)) console.error(`Left out: ${label(CONFIG_HISTORY)}. Without it the NAT tools cannot read everything before 26.1, and list_backups and diff_backups cannot read the config history. Add it with --config-history.`);
   };

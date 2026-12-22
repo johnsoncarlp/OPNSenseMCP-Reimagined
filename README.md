@@ -255,8 +255,11 @@ node create-api-user.mjs --name mcp --role viewer --update --dry-run   # what wo
 node create-api-user.mjs --name mcp --role viewer --update
 ```
 
-[docs/PERMISSIONS.md](docs/PERMISSIONS.md) lists the privileges per feature and
-what each one allows.
+**Without the script:** [docs/PERMISSIONS.md](docs/PERMISSIONS.md#privileges-per-role)
+lists the exact privileges of each role for each OPNsense release, so you can
+create the group and user by hand in System > Access, or check what the script
+did. Use the list of the release you run. It also lists the privileges per
+feature and what each one allows.
 
 #### From source
 
