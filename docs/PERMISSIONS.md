@@ -446,22 +446,43 @@ granted for GET only to close this; until then, the steps below limit it.
   | System: Firmware, System: Snapshots | update, reboot, activate boot environments | never |
   | Diagnostics: Configuration History | downloads the whole configuration with its secrets | only with `--config-history` |
 
-- **Kept, with what OPNsense still lets the key do.** These read what a viewer
-  needs, and their unchecked actions operate things without changing the
-  configuration. This server never sends them for a viewer; a holder of the
-  key can. The script's dry run prints each as "Careful: … also allows …".
+- **What a viewer keeps, what this server sends with it, and what the key
+  itself still allows.** The server's tools send only GET, plus the six POST
+  reads marked *POST*. Each of those changes nothing on 25.1, 25.7, 26.1 and
+  26.7 (checked in OPNsense's source) and is matched by its exact path, so a
+  neighbouring action such as `kill_states` or `.../clear` is refused before it
+  is sent. The last two columns are OPNsense's gap: a holder of the key can do
+  that outside this server, because a privilege covers GET and POST alike and
+  "Deny config write" only stops saves.
 
-  | Privilege | OPNsense also allows, despite "Deny config write" |
-  |---|---|
-  | Firewall: Rules, Firewall: NAT: … (26.7) | applying rule changes someone saved but did not apply |
-  | Status: Services | starting, stopping and restarting any service |
-  | Services: Dnsmasq DNS/DHCP: Settings, Interfaces: Hostwatch, VPN: WireGuard: Status, Services: Unbound (from 26.7.1), Services: DHCP: Kea(v4) (before 26.1.5) | stopping that service |
-  | Status: OpenVPN, Status: IPsec | ending sessions, connecting and disconnecting tunnels |
-  | Status: Interfaces, Interfaces: VLAN, Firewall: Groups, System: Gateways, System: Gateway Groups, Interfaces: Assign network ports (before 26.7.5) | reconfiguring interfaces, applying saved settings again |
-  | Diagnostics: Show States, Services: ISC DHCPv4: Leases | dropping states, deleting leases |
-  | Status: DNS Overview, Diagnostics: System Health | resetting statistics, deleting recorded history |
-  | Log privileges (before 26.7.10), System: Status (before 26.7.9) | clearing a log, dismissing alerts |
-  | Diagnostics: Ping, Traceroute, Test Port | running tests from the firewall |
+  | Privilege | Tools (what the server sends) | The key also allows | Releases |
+  |---|---|---|---|
+  | Firewall: Rules; Firewall: NAT: Source NAT, Destination NAT, 1:1, NPTv6 | `list_firewall_rules`, `find_firewall_rules`, `list_firewall_rule_order`, `nat_list_*` (GET) | applying rule changes someone saved but did not apply | kept from 26.1.11; the gap exists on 26.7 only (26.1.11+ checks it; before 26.1.11 rolling back saves the configuration, so a viewer does not get it) |
+  | Diagnostics: PF Table IP addresses | `get_alias_contents` (GET), `find_aliases_for_ip` (*POST* `firewall/alias_util/find_references`) | flushing a table's live contents | kept from 26.7.1 (before, adding and removing entries saves the configuration) |
+  | Diagnostics: Show States | `get_firewall_log` (GET), `list_firewall_states` (*POST* `diagnostics/firewall/query_states`) | dropping states | all releases |
+  | Log privileges (Diagnostics: Logs: …, Status: System logs: …, VPN: WireGuard: Log) | `read_log` (*POST* `diagnostics/log/<module>/<name>`) | clearing that log | gap before 26.7.10; checked from 26.7.10 |
+  | System: Status | `get_system_status` (GET) | dismissing alerts | gap before 26.7.9; checked from 26.7.9 |
+  | Status: Services | `list_services`, `get_system_health` (GET) | starting, stopping and restarting any service | all releases |
+  | Diagnostics: System Health | `get_system_health` (GET) | deleting the recorded history | all releases |
+  | Services: Unbound | `get_dns_stats`, `list_dns_blocklist` (GET), `test_dns_blocklist` (*POST* `unbound/diagnostics/test_blocklist`) | stopping Unbound | kept from 26.7.1 (before, saving the blocklist is unchecked) |
+  | Status: DNS Overview | `search_dns_queries` (*POST* `unbound/overview/search_queries`) | resetting the DNS statistics | all releases |
+  | Services: DHCP: Kea(v4) | `list_kea_leases`, `list_kea_subnets`, `list_kea_reservations` (GET) | stopping Kea | kept before 26.1.5 only (from 26.1.5 it shows the DDNS secret) |
+  | Services: Dnsmasq DNS/DHCP: Settings | `list_dhcp_leases` (GET) | stopping Dnsmasq | all releases |
+  | Services: ISC DHCPv4: Leases | `list_dhcp_leases` (GET) | deleting leases | all releases (ISC DHCP is a plugin from 26.1) |
+  | Interfaces: Hostwatch | `list_discovered_hosts`, `find_device_by_*` (GET) | stopping host discovery | all releases |
+  | Status: OpenVPN | `list_openvpn_sessions` (GET) | disconnecting users, restarting OpenVPN | all releases |
+  | Status: IPsec | `list_ipsec_sessions` (GET, phase 2 *POST* `ipsec/sessions/search_phase2`) | connecting and disconnecting tunnels | all releases |
+  | VPN: WireGuard: Status | `get_wireguard_status` (GET) | stopping WireGuard | 25.7 on; on 25.1 the status is part of "VPN: WireGuard", which shows the private keys, so a 25.1 viewer has no WireGuard status (not supported there) |
+  | Status: Interfaces | `get_interfaces`, `interface_list_overview`, `get_interface_statistics` (GET) | reconfiguring an interface | all releases |
+  | Interfaces: Assign network ports | `interface_get_config` (GET) | applying pending interface assignments | API from 26.7; gap 26.7 to 26.7.4, checked from 26.7.5 |
+  | Interfaces: VLAN; Firewall: Groups | `list_vlans`, `list_interface_groups` (GET) | applying the saved settings again | all releases |
+  | System: Gateways; System: Gateway Groups | `list_gateways`, `get_gateway_status`, `list_gateway_groups` (GET) | applying the saved settings again | all releases |
+  | Diagnostics: Ping, Traceroute, Test Port | none for a viewer (`ping_host` and the like are `operator` tools) | running tests from the firewall | all releases |
+
+  What these show can be private (connections, DNS lookups per client, log
+  lines), as any read can; secret fields are scrubbed from every answer. Most
+  of the POST reads, like many GET reads, make OPNsense run a backend command,
+  so on a busy firewall they answer slowly.
 
   "Privileges per role" above lists what a viewer gets on each release. A
   user can also save its own dashboard layout ("Lobby: Dashboard"), which
@@ -477,6 +498,9 @@ granted for GET only to close this; until then, the steps below limit it.
 
 ## Limits
 
+- On 25.1 a read-only user has no WireGuard status: there it is part of "VPN:
+  WireGuard", which shows the private keys. `get_wireguard_status` says so.
+  Not supported for a viewer on 25.1, which leaves the support window with 27.1.
 - These need "All pages", which makes the user an administrator: `delete_route`
   on every release, and changing Monit from 26.1.11 on.
 - On 25.1 "Lobby: Dashboard" does not include the version. Without "System:
