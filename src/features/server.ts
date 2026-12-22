@@ -20,6 +20,23 @@ function accessStatus(ctx: ToolContext): { role: string; mode: string } {
   };
 }
 
+/**
+ * Whether the key works. A 403 on core/firmware/info means it authenticated but
+ * lacks "System: Firmware", which a least-privilege key leaves out on purpose
+ * (#232): that is a success, with the version read the way version gating does.
+ */
+async function connectionStatus(client: OPNSenseAPIClient): Promise<Record<string, unknown>> {
+  const status = await client.testConnection();
+  if (!isProbeDeniedByPrivilege(status)) return status;
+  const version = await client.detectVersion().catch(() => null);
+  return {
+    success: true,
+    ...(version ? { version } : {}),
+    note: 'The key cannot read firmware information: core/firmware/info needs "System: Firmware", which also allows updates and reboots, so a limited key is better without it.'
+      + (version ? '' : ' The version could not be read either ("Lobby: Dashboard" allows it), so every tool is listed.'),
+  };
+}
+
 /** With two keys: whether each one works. Never the keys themselves. */
 async function keyStatus({ clients }: ToolContext): Promise<{ keys?: Record<string, string> }> {
   if (!clients) return {};
@@ -122,7 +139,7 @@ export default defineFeature({
       },
       writes: 'none',
       handler: async ({ ctx }) => {
-        const status = await ctx.client!.testConnection();
+        const status = await connectionStatus(ctx.client!);
         const keys = await keyStatus(ctx);
         return {
           content: [{
@@ -138,7 +155,7 @@ export default defineFeature({
       uri: 'opnsense://status',
       name: 'Connection Status',
       description: 'OPNsense connection status',
-      read: async ({ ctx }) => ({ ...await ctx.client!.testConnection(), ...accessStatus(ctx) }),
+      read: async ({ ctx }) => ({ ...await connectionStatus(ctx.client!), ...accessStatus(ctx) }),
     },
   ],
 });

@@ -93,6 +93,16 @@ describe('which key a tool uses', () => {
     });
   }, 30000);
 
+  it('reports success for a key without "System: Firmware", with the version read another way (#232)', async () => {
+    refuse = /^read \/api\/core\/firmware/;
+    await withServer(two, async call => {
+      const r = JSON.parse(await call('test_connection'));
+      expect(r).toMatchObject({ success: true, keys: { read: 'works', write: 'works' } });
+      expect(r.note).toMatch(/System: Firmware/);
+      expect(r).not.toHaveProperty('statusCode');
+    });
+  }, 30000);
+
   it('uses the one key for everything when there is one', async () => {
     await withServer({}, async call => {
       expect(await keysOf(call, 'list_firewall_aliases')).toEqual(['write']);
