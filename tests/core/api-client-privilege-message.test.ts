@@ -33,6 +33,7 @@ describe('a refused privilege', () => {
     ['get', '/core/firmware/status', /"System: Firmware".*rebooting/],
     ['post', '/firewall/filter/search_rule', /"Firewall: Rules".*26\.1\.11.*26\.7/],
     ['get', '/firewall/alias/export', /"Firewall: Aliases".*passwords/],
+    ['post', '/firewall/alias/searchItem', /"Firewall: Aliases"/],
     ['get', '/interfaces/assignment/search_item', /"Interfaces: Assign network ports".*26\.7\.5/],
     ['get', '/routes/gateway/status', /"System: Gateways"/],
     ['post', '/diagnostics/firewall/query_states', /"Diagnostics: Show States"/],
@@ -52,6 +53,11 @@ describe('a refused privilege', () => {
     get.mockResolvedValueOnce(forbidden);
     const c = new OPNSenseAPIClient({ host: 'https://192.0.2.1', apiKey: 'key', apiSecret: 'secret', keyName: 'OPNSENSE_READ_API_KEY' });
     await expect(c.get('/core/firmware/status')).rejects.toThrow(/"System: Firmware".*refused for the read key, OPNSENSE_READ_API_KEY/);
+  });
+
+  it('names the privilege for a refused download too (the NAT fallback reads the config backup)', async () => {
+    get.mockResolvedValueOnce({ status: 403, statusText: 'Forbidden', headers: {}, data: Buffer.from('{"status":403,"message":"Forbidden"}') });
+    await expect(client().getBinary('/core/backup/download/this')).rejects.toThrow(/"Diagnostics: Configuration History".*--config-history/);
   });
 
   it('leaves other refusals as OPNsense words them', async () => {

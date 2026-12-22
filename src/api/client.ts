@@ -95,7 +95,7 @@ const LEFT_OUT_OF_READ_ONLY: Array<{ prefix: string; name: string; why: string }
   { prefix: '/diagnostics/portprobe/', name: 'Diagnostics: Test Port', why: `${RO}opening test connections from the firewall.` },
   { prefix: '/diagnostics/packet_capture/', name: 'Diagnostics: Packet Capture', why: `${RO}capturing traffic, contents included.` },
   { prefix: '/diagnostics/log/', name: 'Diagnostics: Logs (the one for this log)', why: `${RO}clearing the log before OPNsense 26.7.10, despite "Deny config write"; from 26.7.10 on it keeps it.` },
-  ...['/firewall/alias/get', '/firewall/alias/search_item', '/firewall/alias/list_categories', '/firewall/alias/list_countries',
+  ...['/firewall/alias/get', '/firewall/alias/search_item', '/firewall/alias/searchItem', '/firewall/alias/list_categories', '/firewall/alias/list_countries',
     '/firewall/alias/list_network_aliases', '/firewall/alias/list_user_groups', '/firewall/alias/export'].map(prefix => ({ prefix, name: 'Firewall: Aliases',
     why: `${RO}reading the user names and passwords of URL table aliases and the GeoIP download key.` })),
   { prefix: '/interfaces/assignment/', name: 'Interfaces: Assign network ports', why: `${RO}applying pending interface assignments before OPNsense 26.7.5, despite "Deny config write"; from 26.7.5 on it keeps it.` },
@@ -738,8 +738,8 @@ export class OPNSenseAPIClient {
     if (response.status < 200 || response.status >= 300) {
       let body: any = data.toString('utf8');
       try { body = JSON.parse(body); } catch { /* not JSON: keep the text */ }
-      if (response.status >= 300 && response.status < 400) {
-        throw new OPNSenseAPIError(this.errorMessageFor(response, path), response.status, body);
+      if ((response.status >= 300 && response.status < 400) || response.status === 403) {
+        throw new OPNSenseAPIError(this.errorMessageFor({ ...response, data: body }, path), response.status, body);
       }
       const detail = (typeof body === 'object' && body !== null ? this.extractErrorMessage(body) : String(body).slice(0, 200)) || response.statusText;
       throw new OPNSenseAPIError(`GET ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}`, response.status, body);
