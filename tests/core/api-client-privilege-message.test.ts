@@ -31,16 +31,13 @@ describe('a refused privilege', () => {
     ['get', '/acmeclient/settings/get', /"Services: ACME Client"/],
     ['get', '/core/backup/backups/this', /"Diagnostics: Configuration History".*--config-history/],
     ['get', '/core/firmware/status', /"System: Firmware".*rebooting/],
-    ['post', '/firewall/filter/search_rule', /"Firewall: Rules".*26\.1\.11.*26\.7/],
+    ['get', '/firewall/filter/search_rule', /"Firewall: Rules".*rolling back.*26\.1\.11/],
     ['get', '/firewall/alias/export', /"Firewall: Aliases".*passwords/],
-    ['post', '/firewall/alias/searchItem', /"Firewall: Aliases"/],
-    ['get', '/interfaces/assignment/search_item', /"Interfaces: Assign network ports".*26\.7\.5/],
-    ['get', '/routes/gateway/status', /"System: Gateways"/],
-    ['post', '/diagnostics/firewall/query_states', /"Diagnostics: Show States"/],
-    ['post', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*stopping Kea/],
-    ['get', '/unbound/settings/get', /"Services: Unbound".*stopping Unbound/],
-    ['post', '/diagnostics/ping/set', /"Diagnostics: Ping"/],
-    ['get', '/diagnostics/log/core/system/search', /"Diagnostics: Logs.*26\.7\.10/],
+    ['get', '/firewall/alias/searchItem', /"Firewall: Aliases"/],
+    ['get', '/kea/leases4/search', /"Services: DHCP: Kea\(v4\)".*DDNS key secret.*26\.1\.5/],
+    ['get', '/unbound/settings/get', /"Services: Unbound".*blocklist.*26\.7\.1/],
+    ['get', '/haproxy/settings/get', /"Services: HAProxy".*passwords/],
+    ['get', '/diagnostics/packet_capture/search_jobs', /"Diagnostics: Packet Capture".*contents/],
     ['get', '/firewall/alias_util/list/x', /"Diagnostics: PF Table IP addresses".*26\.7\.1,/],
     ['get', '/monit/settings/get', /"Services: Monit".*passwords/],
   ])('%s %s names it', async (method, path, message) => {
@@ -63,6 +60,11 @@ describe('a refused privilege', () => {
   it('leaves other refusals as OPNsense words them', async () => {
     get.mockResolvedValueOnce(forbidden);
     await expect(client().get('/firewall/category/search_item')).rejects.toThrow(/^Forbidden$/);
+    // Kept for a read-only user since #238: a refusal is OPNsense's own.
+    for (const path of ['/diagnostics/log/core/system', '/interfaces/assignment/search_item', '/core/service/search', '/routes/gateway/status']) {
+      get.mockResolvedValueOnce(forbidden);
+      await expect(client().get(path)).rejects.toThrow(/^Forbidden$/);
+    }
     get.mockResolvedValueOnce(forbidden);
     await expect(client().get('/firewall/alias/reconfigure')).rejects.toThrow(/^Forbidden$/);
   });

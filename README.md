@@ -350,9 +350,13 @@ node create-api-user.mjs --name dns-team --role dns-admin
 
 The script prints the API key and the matching `OPNSENSE_ROLE`. A second key
 for reads (`OPNSENSE_READ_API_KEY`) keeps the write key out of every call that
-only looks. "Deny config write" does not make that key harmless: some of its
-privileges still allow actions, such as restarting services or rebooting, which
-[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) lists. See [docs/ROLES.md](docs/ROLES.md) for the roles and
+only looks. OPNsense has no "view only" privilege: a privilege covers a page
+for reading and changing alike, and "Deny config write" only stops saves. So
+the read key can still operate some things, such as stopping a service, if
+someone uses it directly. The server's read tools send only reads and its
+answers carry no secrets;
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md#read-only-users) lists what the key
+itself can still do. See [docs/ROLES.md](docs/ROLES.md) for the roles and
 [docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the privileges.
 
 ## Usage with Claude Desktop

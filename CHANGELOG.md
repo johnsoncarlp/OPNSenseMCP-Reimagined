@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Bug and security fixes only.
+
+**Before you update:** a read-only user from `create-api-user.mjs` 1.4.1 lost too much: firewall rules and NAT on 26.7, logs, services, gateways and more. Run the script of this release with `--update` and the same options to get them back. `ping_host`, `traceroute_host`, `port_probe` and `check_firmware_updates` now need the `operator` role (or a role with `operate` in their area): they run jobs on the firewall. Read-only mode refuses them.
+
+### Fixed
+
+- **Read tools send only reads** (#238). OPNsense's privileges don't tell reading from changing: a privilege covers a page for GET and POST alike, and "Deny config write" only stops saves. The server now does: a tool that only reads may send GET and five POSTs that OPNsense answers only as POST and that only read (firewall states, alias references, IPsec phase 2, the DNS blocklist test, log files). Each was checked in OPNsense's source for every supported release; anything else is refused before it is sent, whatever the mode or role. Searches go out as GET. Read-only mode and the `viewer` role no longer let through every POST named `search*` or `query*`, nor ping, traceroute, the port probe, packet captures or the update check.
+- **A viewer is usable again** (#238). `--read-only` and `--role viewer` keep the privileges whose unchecked actions only operate things: services, sessions, states, interfaces, gateways, logs, health, and firewall rules and NAT from 26.1.11 on (including 26.7). They still leave out what, on the firewall's release, saves configuration despite "Deny config write", shows a secret, or updates the firewall. The dry run says what each kept privilege still lets the key do, and docs/PERMISSIONS.md explains the gap in OPNsense's privilege model and lists them per release.
+
+### Security
+
+- **No secrets in answers** (#238). Some read privileges return secrets on a plain GET (WireGuard private keys and PSKs, certificate keys, alias, Monit and HAProxy passwords, the Kea DDNS secret). The values of secret fields are now replaced in every tool answer and every recorded macro, whatever the role.
+
 ## [1.4.1] - 2026-12-22
 
 Bug and security fixes only.
