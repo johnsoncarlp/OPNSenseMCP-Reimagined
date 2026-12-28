@@ -455,7 +455,7 @@ describe('AcmeClientResource', () => {
       });
       const resource = new AcmeClientResource(client);
       await expect(resource.updateCertificate('c0000000-0000-0000-0000-000000000001', { description: 'test' }))
-        .rejects.toThrow(/reconfigure failed/);
+        .rejects.toThrow(/did not apply/);
     });
 
     it('throws when reconfigure returns failed result', async () => {
@@ -464,7 +464,7 @@ describe('AcmeClientResource', () => {
       });
       const resource = new AcmeClientResource(client);
       await expect(resource.addAction({ name: 'Test', type: 'configd_restart_gui' }))
-        .rejects.toThrow(/reconfigure failed/);
+        .rejects.toThrow(/did not apply/);
     });
   });
 });

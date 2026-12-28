@@ -110,6 +110,7 @@ function pre261(xml: string, extra: Record<string, any> = {}) {
       if (path.startsWith('/firewall/d_nat/')) throw new OPNSenseAPIError('Endpoint not found', 404);
       if (path === '/firewall/source_nat/search_rule') return { rows: [{ uuid: '11111111-2222-4333-8444-555555555555', interface: 'wan', description: 'api rule', enabled: '1' }] };
       if (path.includes('/del_rule/')) return { result: 'deleted' };
+      if (path.endsWith('/apply')) return { status: 'OK\n\n' };
       return extra[path] ?? {};
     },
     async get(path: string) {
@@ -192,6 +193,7 @@ function snatMode(mode: string) {
         return { rows: [{ uuid: 'automatic_wan', is_automatic: true, interface: 'wan', description: 'Auto created rule', enabled: '1' }] };
       }
       if (path.includes('/del_rule/')) return { result: 'deleted' };
+      if (path.endsWith('/apply')) return { status: 'OK\n\n' };
       return {};
     },
     async get(path: string) {

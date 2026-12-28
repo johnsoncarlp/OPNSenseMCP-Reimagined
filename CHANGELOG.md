@@ -37,7 +37,7 @@ Two things to redo: block domains of two parts, such as `example.com`, once more
 - `create_firewall_preset allow-web` creates a rule each for ports 80 and 443, for the given `source`; it always failed (#259).
 - IaC firewall rules work without `sequence` and with lower-case protocols, and `enabled: false` on a VLAN is refused, because OPNsense cannot disable one (#260).
 - `nat_create_port_forward` with a port range uses its first port inside when there is no `local_port` (#261). `nat_create_outbound_rule` no longer says that an empty target means no NAT.
-- The Monit, Kea, VLAN and Unbound tools say so when a change is saved but OPNsense failed to apply it (#262).
+- The Monit, Kea, VLAN, Unbound, alias, NAT, gateway, ACME and HAProxy tools say so when a change is saved but OPNsense failed to apply it (#262).
 - `find_arp_by_ip` matches subnets of any size (#263).
 - `stop_packet_capture` and `delete_packet_capture` report an unknown job, and `net 192.0.2.0/24` works as a host filter (#264).
 - `acme_add_action` refuses types whose settings it cannot give, and `acme_update_certificate` an update without fields (#265).

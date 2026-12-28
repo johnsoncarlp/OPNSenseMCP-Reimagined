@@ -11,6 +11,7 @@
 // NATResource uses this when the firewall has the endpoint and falls back to
 // SSH + config.xml only when it does not.
 import { OPNSenseAPIClient, OPNSenseAPIError } from '../../api/client.js';
+import { assertApplied } from '../apply.js';
 
 export type NatFamily = 'source_nat' | 'd_nat' | 'one_to_one' | 'npt';
 export type ApiNatMode = 'automatic' | 'hybrid' | 'advanced' | 'disabled';
@@ -218,11 +219,7 @@ export class NatApiResource {
 
   /** Load the staged NAT/filter configuration (a filter reload). */
   async apply(family: NatFamily = 'source_nat'): Promise<void> {
-    const res: any = await this.client.post(`/firewall/${family}/apply`, {});
-    if (res?.dryRun) return;
-    if (typeof res?.status === 'string' && /error|fail/i.test(res.status)) {
-      throw new Error(`Applying NAT changes failed: ${res.status}`);
-    }
+    assertApplied(await this.client.post(`/firewall/${family}/apply`, {}), 'The NAT change');
   }
 
   private async add(family: NatFamily, body: any): Promise<{ uuid: string | null; dryRun: boolean }> {

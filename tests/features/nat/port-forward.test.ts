@@ -42,3 +42,12 @@ it('nat_delete_outbound_rule deletes the rule with the uuid, whatever the descri
   await t.call('nat_delete_outbound_rule', { uuid: A, description: 'b' });
   expect(t.requests.filter(r => r.path.includes('/del_rule/')).map(r => r.path)).toEqual([`/firewall/source_nat/del_rule/${A}`]);
 });
+
+it('nat_apply_changes applies, and says when that fails or when there is nothing to apply', async () => {
+  const t = setup();
+  await t.call('nat_apply_changes');
+  expect(t.requests.filter(r => r.method === 'POST').map(r => r.path)).toEqual(expect.arrayContaining(['/firewall/source_nat/apply']));
+  const failing = featureHarness(nat, { api: { 'GET /firewall/source_nat/search_rule': { rows: [] }, 'POST /firewall/source_nat/apply': { status: 'failed' } } });
+  expect(await failing.text('nat_apply_changes')).toMatch(/did not apply/);
+  expect(await featureHarness(nat).text('nat_apply_changes')).toMatch(/Nothing to apply/);
+});

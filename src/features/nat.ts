@@ -377,11 +377,11 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       writes: 'firewall',
       handler: async ({ res, ctx }) => {
         try {
-          await res.nat.applyNATChanges();
+          const { message } = await res.nat.applyNATChanges();
           return {
             content: [{
               type: 'text',
-              text: ctx.writeDone('NAT configuration changes applied')
+              text: ctx.writeDone(message)
             }]
           };
         } catch (error: any) {

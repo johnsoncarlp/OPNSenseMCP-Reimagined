@@ -424,14 +424,14 @@ export class NATResource {
   /**
    * Apply NAT configuration changes
    */
-  async applyNATChanges(): Promise<any> {
+  async applyNATChanges(): Promise<{ message: string }> {
     if (await this.api.has('source_nat')) {
       await this.api.apply('source_nat');
-      return { success: true, message: 'NAT and filter configuration reloaded' };
+      return { message: 'NAT configuration changes applied' };
     }
     // Before source_nat (24.1) there is no NAT apply endpoint; the SSH helper
     // applies each change itself.
-    return { success: true, message: 'Nothing to apply: changes made over SSH are applied when made' };
+    return { message: 'Nothing to apply: changes made over SSH are applied when made' };
   }
 
 }

@@ -6,6 +6,7 @@
 //   gateway groups (routing/group_settings) 26.7+
 //   routing table (diagnostics/interface)  get_routes 19.7+, del_route 20.1+
 import { OPNSenseAPIClient, OPNSenseAPIError } from '../../api/client.js';
+import { assertApplied } from '../apply.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bool = (v: unknown) => ['1', 'true', 'yes'].includes(String(v).toLowerCase());
@@ -110,7 +111,7 @@ export class GatewayResource {
     const res: any = await this.client.post(`/routing/settings/set_gateway/${encodeURIComponent(gw.uuid)}`, { gateway_item: payload });
     if (res?.dryRun) return { dryRun: true, uuid: gw.uuid, detail: item };
     if (res?.result !== 'saved') throw new Error(`OPNsense refused the change: ${JSON.stringify(res?.validations ?? res)}`);
-    await this.client.post('/routing/settings/reconfigure', {});
+    assertApplied(await this.client.post('/routing/settings/reconfigure', {}), 'The gateway change');
     return { dryRun: false, uuid: gw.uuid, detail: item };
   }
 
@@ -155,7 +156,7 @@ export class GatewayResource {
     const res: any = await this.client.post(path, body);
     if (res?.dryRun) return { dryRun: true, detail: body };
     if (res?.result !== ok) throw new Error(`OPNsense refused the change: ${JSON.stringify(res?.validations ?? res)}`);
-    await this.client.post('/routing/group_settings/reconfigure', {});
+    assertApplied(await this.client.post('/routing/group_settings/reconfigure', {}), 'The gateway group change');
     return { dryRun: false, uuid: res?.uuid, detail: body };
   }
 

@@ -607,7 +607,7 @@ export class HAProxyResource {
         throw new Error('Failed to delete backend');
       }
       
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to delete HAProxy backend: ${error}`);
@@ -719,7 +719,7 @@ export class HAProxyResource {
         throw new Error('Failed to delete server');
       }
       
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to delete HAProxy server: ${error}`);
@@ -793,7 +793,7 @@ export class HAProxyResource {
         throw new Error('Failed to delete frontend');
       }
       
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to delete HAProxy frontend: ${error}`);
@@ -923,7 +923,7 @@ export class HAProxyResource {
         );
       }
 
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       if (error instanceof HAProxyError) {
@@ -1066,7 +1066,7 @@ export class HAProxyResource {
         );
       }
 
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       if (error instanceof HAProxyError) {

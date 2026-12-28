@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
+import { assertApplied } from '../../apply.js';
 
 /**
  * OPNsense ACME Client API response shapes.
@@ -61,10 +62,6 @@ interface AcmeActionEntry {
   type: Record<string, AcmeSelectOption>;
 }
 
-interface AcmeReconfigureResponse {
-  status?: string;
-  result?: string;
-}
 
 interface AcmeMutationResponse {
   result?: string;
@@ -230,10 +227,7 @@ export class AcmeClientResource {
   }
 
   private async applyChanges(): Promise<void> {
-    const response = await this.client.applyAcmeChanges() as AcmeReconfigureResponse;
-    if (response?.status === 'error' || response?.result === 'failed') {
-      throw new Error('ACME reconfigure failed: ' + JSON.stringify(response));
-    }
+    assertApplied(await this.client.applyAcmeChanges(), 'The ACME change');
   }
 
   // --- Read operations ---

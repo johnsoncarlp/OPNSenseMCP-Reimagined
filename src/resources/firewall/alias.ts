@@ -4,6 +4,7 @@
 // Firewall aliases (Firewall: Aliases) via the MVC alias API.
 import { isIP } from 'node:net';
 import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
+import { assertApplied } from '../apply.js';
 
 export interface FirewallAlias {
   uuid: string;
@@ -162,7 +163,7 @@ export class FirewallAliasResource {
 
   /** Load the saved aliases into pf (Firewall: Aliases "Apply"). */
   async apply(): Promise<void> {
-    await this.client.post('/firewall/alias/reconfigure', {});
+    assertApplied(await this.client.post('/firewall/alias/reconfigure', {}), 'The alias change');
   }
 
   /**

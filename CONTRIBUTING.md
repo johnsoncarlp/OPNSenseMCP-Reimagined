@@ -146,6 +146,12 @@ are an error), `npm run lint` (ESLint) and `npm run docs:tools -- --check`, whic
 `npm run audit:api -- --check` if you call a new endpoint (it clones about
 1 GB of OPNsense source, so CI does not run it).
 
+A test that ends without an assertion fails. `tests/core/model-check.test.ts` runs
+every write tool against OPNsense's own models, on every supported release: a new
+write tool needs a case there, or a reason why it stores nothing in a model. The
+models are in `tests/fixtures/opnsense-models.json`; `scripts/extract-opnsense-models.py`
+makes that file from OPNsense's source when the supported releases change.
+
 ## Reporting bugs and requesting features
 
 Use the issue forms: **Bug report** or **Feature request**. Include the
