@@ -8,6 +8,8 @@
 export default {
   testEnvironment: 'node',
   testMatch: ['<rootDir>/tests/**/*.test.ts'],
+  // A test without an assertion fails.
+  setupFilesAfterEnv: ['<rootDir>/tests/helpers/must-assert.mjs'],
   extensionsToTreatAsEsm: ['.ts'],
   // Sources import siblings as './x.js'; resolve those to the .ts files.
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
