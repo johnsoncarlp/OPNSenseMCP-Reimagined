@@ -77,8 +77,7 @@ export interface FirewallStatesResult {
 }
 
 const MAX_LOG_LINES = 5000;
-// Every page makes OPNsense read the whole state table again, so few and large.
-const STATE_PAGE = 10_000;
+const STATE_FIRST = 10_000;
 const STATE_SCAN_MAX = 50_000;
 
 export class FirewallLogResource {
@@ -101,28 +100,29 @@ export class FirewallLogResource {
   }
 
   /**
-   * The live pf state table. The filters run here, over every page: OPNsense
+   * The live pf state table. The filters run here: OPNsense
    * only searches by text, and before 26.1.3 a search without an address finds
-   * nothing and one for an IPv6 address loses its colons. Paging stops early once `limit` states
-   * match, unless they are being counted.
+   * nothing and one for an IPv6 address loses its colons. The first rows are enough once `limit`
+   * states match, unless they are being counted.
    */
   async queryStates(q: FirewallStatesQuery = {}): Promise<FirewallStatesResult> {
     const limit = Math.min(Math.max(Math.trunc(q.limit || 50), 1), 1000);
     const matches = FirewallLogResource.stateFilter(q);
     // A single IPv4 address narrows the search on the firewall, on every release.
     const searchPhrase = [q.src, q.dst, q.host].filter(a => a && isIP(a) === 4).join(' ');
-    const matched: any[] = [];
-    let scanned = 0, total = 0;
-    for (let page = 1; scanned < STATE_SCAN_MAX; page++) {
+    // Every request makes OPNsense list the state table anew, and states come and
+    // go between two of them. So never page: when the first rows are not enough,
+    // read again from the start in one larger request, and use only that answer.
+    const read = async (rowCount: number) => {
       const res = await this.client.post<any>('/diagnostics/firewall/query_states', {
-        current: page, rowCount: STATE_PAGE, searchPhrase, ...(q.ruleId ? { ruleid: q.ruleId } : {}),
+        current: 1, rowCount, searchPhrase, ...(q.ruleId ? { ruleid: q.ruleId } : {}),
       });
       const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
-      total = Number(res?.total ?? 0);
-      scanned += rows.length;
-      for (const r of rows) if (matches(r)) matched.push(r);
-      if (rows.length < STATE_PAGE || scanned >= total || (!q.countBy && matched.length > limit)) break;
-    }
+      return { scanned: rows.length, total: Number(res?.total ?? 0), matched: rows.filter(matches) };
+    };
+    let result = await read(STATE_FIRST);
+    if (result.scanned < result.total && (q.countBy || result.matched.length <= limit)) result = await read(STATE_SCAN_MAX);
+    const { scanned, total, matched } = result;
     const partial = scanned < total;
     if (q.countBy) {
       const counts = new Map<string, number>();

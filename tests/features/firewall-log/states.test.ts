@@ -66,9 +66,12 @@ describe('list_firewall_states', () => {
     expect(r).toMatchObject({ scanned: 10_000, returned: 50, truncated: true });
   });
 
-  it('counts over every page, also past the limit', async () => {
+  it('counts a table past the first rows from one answer, never from pages (#221)', async () => {
     const many = [...Array.from({ length: 12_000 }, () => table[0]), ...Array.from({ length: 3 }, () => table[1])];
-    expect(await run({ count_by: 'route_to' }, many)).toEqual({ scanned: 12_003, matched: 12_003, truncated: false, counts: { none: 12_000, '203.0.113.1': 3 } });
+    const fw = fake(many);
+    expect(JSON.parse(await fw.text('list_firewall_states', { count_by: 'route_to' })))
+      .toEqual({ scanned: 12_003, matched: 12_003, truncated: false, counts: { none: 12_000, '203.0.113.1': 3 } });
+    expect(fw.requests.map(r => [r.body.current, r.body.rowCount])).toEqual([[1, 10_000], [1, 50_000]]);
   });
 
   it('marks a count as partial when the table is larger than it scans', async () => {
