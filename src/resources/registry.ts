@@ -72,7 +72,13 @@ export class ResourceRegistry {
     if (!definition) {
       throw new Error(`Unknown resource type: ${type}`);
     }
-    return definition.factory(id, name, properties);
+    // The schema holds the defaults, such as `enabled: true` for a rule, and
+    // refuses values that would reach OPNsense as something else.
+    const parsed = definition.schema.safeParse(properties);
+    if (!parsed.success) {
+      throw new Error(`${type} "${id}": ${parsed.error.issues.map(i => `${i.path.join('.') || 'properties'}: ${i.message}`).join('; ')}`);
+    }
+    return definition.factory(id, name, parsed.data);
   }
 
   /**
