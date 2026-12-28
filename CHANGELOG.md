@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Before you update:** existing setups keep working. The HAProxy tools now check the certificate of a server you add with `ssl` on, as OPNsense itself does by default. For a self-signed certificate, pass `sslVerify: false`, or its CA in `sslCA`. Existing servers keep their setting.
+
 ### Security
 
-- **HAProxy frontends without the TLS that was asked for** (GHSA-c6qv-3xq3-qh32). `haproxy_frontend_create` and `haproxy_frontend_update` with `ssl: true` reported success, but the frontend had no TLS: the switch and the certificates were sent under names OPNsense does not have. **Check the frontends you made with these tools.** `verify: "required"` on the servers of `haproxy_backend_create` was dropped, which left their certificate check off; it now works.
+- **HAProxy frontends and servers without the TLS protection expected** (GHSA-c6qv-3xq3-qh32). `haproxy_frontend_create` and `haproxy_frontend_update` with `ssl: true` reported success, but the frontend had no TLS: the switch and the certificates were sent under names OPNsense does not have. `haproxy_server_add` and `haproxy_backend_create` switched the certificate check of a new server off unless it was asked for, and `verify: "required"` was dropped; the check is now on unless `sslVerify: false` is given. **Check the frontends and servers you made with these tools.**
 
 ### Fixed
 

@@ -658,7 +658,7 @@ export class HAProxyResource {
     try {
       requireUuid(backendUuid);
       const uuid = await this.addLinked('server',
-        { ssl: '0', sslVerify: '0', weight: '1', mode: 'active', enabled: '1', ...this.serverFields(server) },
+        { ssl: '0', sslVerify: '1', weight: '1', mode: 'active', enabled: '1', ...this.serverFields(server) },
         'backend', backendUuid, 'linkedServers');
       if (apply && uuid !== DRY_RUN_UUID) await this.apply();
       return { uuid };

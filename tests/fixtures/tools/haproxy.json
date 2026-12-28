@@ -103,7 +103,8 @@
                 },
                 "sslVerify": {
                   "type": "boolean",
-                  "description": "Verify the server certificate when ssl is on (default: false)"
+                  "description": "Verify the server certificate when ssl is on (default: true). Set to false for a self-signed certificate, or give its CA in sslCA",
+                  "default": true
                 },
                 "sslSNI": {
                   "type": "string",
@@ -969,7 +970,8 @@
           },
           "sslVerify": {
             "type": "boolean",
-            "description": "Verify the server certificate when ssl is on (default: false)"
+            "description": "Verify the server certificate when ssl is on (default: true). Set to false for a self-signed certificate, or give its CA in sslCA",
+            "default": true
           },
           "sslSNI": {
             "type": "string",
