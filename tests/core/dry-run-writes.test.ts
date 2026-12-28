@@ -32,6 +32,7 @@ const ok = (data: unknown) => ({ status: 200, statusText: 'OK', data, headers: {
 // GET answers, by path.
 function getAnswer(url: string): unknown {
   if (url.includes('/unbound/settings/getDnsbl/')) return { blocklist: { enabled: '1', type: { atf: { value: 'Abuse.ch', selected: 1 }, ag: { value: 'AdGuard', selected: 1 } } } };
+  if (url.includes('/haproxy/settings/getBackend/')) return { backend: { name: 'web', linkedServers: {} } };
   if (url.includes('/unbound/settings/get')) return { unbound: { dnsbl: { blocklist: {} } } };
   return { rows: [] };
 }

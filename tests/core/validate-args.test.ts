@@ -145,9 +145,9 @@ describe("every tool's schema", () => {
 
   // The test above sees only top-level arguments; these lists hold objects.
   it.each([
-    ['haproxy_backend_create', 'servers', { name: 's', address: '192.0.2.1', port: 80 }],
-    ['haproxy_frontend_create', 'acls', { name: 'a', expression: 'ssl_sni_end', value: '.example.net' }],
-  ])('declares every field %s reads from its %s', async (tool, list, item) => {
+    ['haproxy_backend_create', 'servers', { name: 's', address: '192.0.2.1', port: 80 }, 'enabled'],
+    ['haproxy_frontend_create', 'acls', { name: 'a', expression: 'ssl_sni_end', value: '.example.net' }, 'negate'],
+  ])('declares every field %s reads from its %s', async (tool, list, item, optional) => {
     const read = new Set<string>();
     const recorded = new Proxy(item, {
       get(target, key) {
@@ -155,15 +155,15 @@ describe("every tool's schema", () => {
         return Reflect.get(target, key);
       },
     });
-    const answer = { uuid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', result: 'saved', status: 'ok', rows: [] };
+    const answer = { uuid: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', result: 'saved', status: 'ok', rows: [], backend: { name: 'x', linkedServers: {} } };
     const client = { get: async () => answer, post: async () => answer, isDryRun: () => false };
     const haproxy = new HAProxyResource(client as any);
     const common = { name: 'x', mode: 'tcp', description: '' };
     // Reads after the item was sent do not matter here.
     await (list === 'servers'
       ? haproxy.createBackend({ ...common, balance: 'roundrobin', servers: [recorded] } as any)
-      : haproxy.createFrontend({ ...common, bind: '192.0.2.1:443', backend: 'b', acls: [recorded] } as any)).catch(() => undefined);
-    expect([...read]).toEqual(expect.arrayContaining([...Object.keys(item), 'enabled']));
+      : haproxy.createFrontend({ ...common, bind: '192.0.2.1:443', backend: answer.uuid, acls: [recorded] } as any)).catch(() => undefined);
+    expect([...read]).toEqual(expect.arrayContaining([...Object.keys(item), optional]));
     const declared = (tools.find(t => t.name === tool)!.inputSchema.properties as any)[list].items.properties;
     expect([...read].filter(k => !(k in declared) && k !== 'uuid')).toEqual([]);
   });

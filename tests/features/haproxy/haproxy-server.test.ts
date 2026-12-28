@@ -3,10 +3,9 @@
 
 import { describe, it, expect, jest } from '@jest/globals';
 import { HAProxyResource } from '../../../src/resources/services/haproxy/index.js';
+import { haproxyFirewall } from '../../helpers/haproxy-firewall.js';
 
 const UUID = '0b6c1a52-1f0e-4c38-9a1d-6f1e2d3c4b5a';
-// Fields of servers.server in os-haproxy's HAProxy.xml that the tools write.
-const MODEL = ['enabled', 'name', 'address', 'port', 'mode', 'ssl', 'sslSNI', 'sslVerify', 'sslCA', 'maxConnections', 'weight', 'checkInterval'];
 
 function setup(opts: { mode?: string; missing?: boolean; answers?: Record<string, unknown>; status?: string } = {}) {
   const mode = opts.mode ?? 'active';
@@ -18,7 +17,6 @@ function setup(opts: { mode?: string; missing?: boolean; answers?: Record<string
   const post = jest.fn(async (path: string, _body?: any): Promise<any> => {
     for (const [key, answer] of Object.entries(opts.answers ?? {})) if (path.includes(key)) return answer;
     if (path.includes('/setServer/')) return { result: 'saved' };
-    if (path.includes('/addServer')) return { uuid: UUID };
     if (path.endsWith('/reconfigure')) return { status: 'ok' };
     return { response: 'OK' };
   });
@@ -80,15 +78,18 @@ describe('updateServer', () => {
   });
 });
 
-it('addServerToBackend sends every setting under a model name (#246)', async () => {
-  const t = setup();
-  await t.ha.addServerToBackend(UUID, {
+it('addServerToBackend saves every setting under a model name (#246)', async () => {
+  const fw = haproxyFirewall();
+  const backend = fw.add('backend', { name: 'web' });
+  const { uuid } = await new HAProxyResource(fw.client).addServerToBackend(backend, {
     name: 'srv', address: '192.0.2.10', port: 443, ssl: true, sslVerify: true, sslSNI: 'backend.example.net', sslCA: 'ca',
     weight: 5, backup: true, enabled: true, checkEnabled: true, checkInterval: 2000, maxConnections: 10,
   });
-  const { backend: _backend, ...fields } = t.sent('addServer');
-  expect(Object.keys(fields).sort()).toEqual([...MODEL].sort());
-  expect(fields).toMatchObject({ sslSNI: 'backend.example.net', maxConnections: '10', mode: 'backup', sslVerify: '1' });
+  expect(fw.unknown).toEqual([]);
+  expect(fw.data(uuid)).toEqual({
+    name: 'srv', address: '192.0.2.10', port: '443', ssl: '1', sslVerify: '1', sslSNI: 'backend.example.net', sslCA: 'ca',
+    weight: '5', mode: 'backup', enabled: '1', checkInterval: '2000', maxConnections: '10',
+  });
 });
 
 describe('controlService (#248)', () => {

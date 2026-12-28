@@ -126,14 +126,16 @@ export default defineFeature({
             name: args.name as string,
             mode: args.mode as 'http' | 'tcp',
             balance: args.balance as any,
-            servers: args.servers as any[] || [],
+            // `verify` is the older spelling of sslVerify.
+            servers: (args.servers as any[] || []).map(({ verify, ...server }) =>
+              (verify === undefined || server.sslVerify !== undefined ? server : { ...server, sslVerify: verify === 'required' })),
             description: args.description as string
           });
 
           return {
             content: [{
               type: 'text',
-              text: `Successfully created HAProxy backend ${args.name} with UUID: ${result.uuid}`
+              text: `Successfully created HAProxy backend ${args.name} with UUID: ${result.uuid}${checkNote({ checkEnabled: (args.servers as any[] | undefined)?.find(x => x.checkEnabled !== undefined)?.checkEnabled })}`
             }]
           };
         } catch (error: any) {
@@ -221,7 +223,7 @@ export default defineFeature({
             description: 'Certificate UUIDs or names'
           },
           mode: { type: 'string', enum: ['http', 'tcp'], description: 'Frontend mode' },
-          backend: { type: 'string', description: 'Default backend name' },
+          backend: { type: 'string', description: 'Default backend name or UUID' },
           acls: {
             type: 'array',
             description: 'Access control lists',
@@ -232,7 +234,7 @@ export default defineFeature({
                 expression: { type: 'string', description: 'Expression type, as in haproxy_acl_create' },
                 value: { type: 'string', description: 'Value to match' },
                 negate: { type: 'boolean' },
-                enabled: { type: 'boolean' }
+                enabled: { type: 'boolean', description: 'Not saved: OPNsense cannot disable an ACL' }
               },
               required: ['name', 'expression', 'value']
             }
@@ -428,7 +430,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_acl_create',
-      description: 'Create an ACL for HAProxy frontend. Supports all OPNsense HAProxy ACL expression types including SNI matching for TCP/SSL passthrough.',
+      description: 'Create an ACL (a condition), including SNI matching for TCP/SSL passthrough. It takes effect through actions that name it (haproxy_action_create, aclNames). For a condition not listed, use custom_acl with the full HAProxy condition as value.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -502,7 +504,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_action_create',
-      description: 'Create an action for HAProxy frontend. Supports all OPNsense HAProxy action types including tcp-request for SNI routing.',
+      description: 'Create an action (such as use_backend) and add it to the end of the list of a frontend. ACLs and backends can be given by name.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -527,7 +529,7 @@ export default defineFeature({
             description: 'Action type. Use tcp-request_inspect-delay for SNI inspection setup.'
           },
           backend: { type: 'string', description: 'Backend name or UUID (required for use_backend)' },
-          condition: { type: 'string', description: 'ACL condition string (e.g., "if acl_name")' },
+          condition: { type: 'string', description: 'ACL condition string (e.g., "if acl_a and acl_b", "unless acl_a or acl_b"); aclNames wins over it' },
           aclNames: {
             type: 'array',
             items: { type: 'string' },
@@ -539,7 +541,7 @@ export default defineFeature({
             description: 'Condition operator',
             default: 'if'
           },
-          value: { type: 'string', description: 'Action-specific value (e.g., delay in ms for tcp-request_inspect-delay)' }
+          value: { type: 'string', description: 'As HAProxy writes it: "5s" for tcp-request_inspect-delay, "X-Name content" for add/set header, "scheme https code 301" for redirect, "txn.name expression" for set-var, a server name for use-server' }
         },
         required: ['frontend', 'type']
       },
@@ -646,7 +648,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_backend_update',
-      description: 'Update an existing HAProxy backend configuration',
+      description: 'Update an existing HAProxy backend; only what is given changes',
       inputSchema: {
         type: 'object',
         properties: {
@@ -728,7 +730,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_frontend_update',
-      description: 'Update an existing HAProxy frontend configuration',
+      description: 'Update an existing HAProxy frontend; only what is given changes',
       inputSchema: {
         type: 'object',
         properties: {
@@ -745,7 +747,7 @@ export default defineFeature({
           backend: { type: 'string', description: 'Default backend name or UUID' },
           description: { type: 'string' },
           enabled: { type: 'boolean', description: 'Enable/disable frontend' },
-          tcpInspectDelay: { type: 'number', description: 'TCP inspect delay in ms (for SNI routing)' }
+          tcpInspectDelay: { type: 'number', description: 'Refused: OPNsense keeps this in an action, see haproxy_action_create type tcp-request_inspect-delay' }
         },
         required: ['uuid']
       },
@@ -978,7 +980,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_acl_update',
-      description: 'Update an existing HAProxy ACL',
+      description: 'Update an existing HAProxy ACL; only what is given changes. A new expression needs its value too',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1000,7 +1002,7 @@ export default defineFeature({
           },
           value: { type: 'string', description: 'Value to match against' },
           negate: { type: 'boolean', description: 'Negate the ACL condition' },
-          enabled: { type: 'boolean', description: 'Enable/disable ACL' }
+          enabled: { type: 'boolean', description: 'Not saved: OPNsense cannot disable an ACL; it takes effect only through actions that name it' }
         },
         required: ['uuid']
       },
@@ -1026,7 +1028,7 @@ export default defineFeature({
           return {
             content: [{
               type: 'text',
-              text: `Successfully updated HAProxy ACL ${args.uuid}`
+              text: `Successfully updated HAProxy ACL ${args.uuid}${args.enabled === undefined ? '' : '. enabled was not saved: OPNsense cannot disable an ACL'}`
             }]
           };
         } catch (error: any) {
@@ -1070,7 +1072,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_action_update',
-      description: 'Update an existing HAProxy action',
+      description: 'Update an existing HAProxy action; only what is given changes. A new value needs the type too',
       inputSchema: {
         type: 'object',
         properties: {
