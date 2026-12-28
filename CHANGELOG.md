@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **HAProxy frontends without the TLS that was asked for** (GHSA-c6qv-3xq3-qh32). `haproxy_frontend_create` and `haproxy_frontend_update` with `ssl: true` reported success, but the frontend had no TLS: the switch and the certificates were sent under names OPNsense does not have. **Check the frontends you made with these tools.** `verify: "required"` on the servers of `haproxy_backend_create` was dropped, which left their certificate check off; it now works.
+
 ### Fixed
 
 - **`haproxy_server_update` changes only the fields it is given** (#247). It failed with a TypeError without `port`, and otherwise reset what was left out: a call without `ssl` or `sslVerify` turned TLS to the backend, or the check of its certificate, off. **If you used this tool, check those settings on the servers it changed.** An unknown UUID is refused (OPNsense would create a new server), a validation error is shown, and a change that is saved but not applied is reported as an error.
 - **HAProxy server fields that were not saved** (#246): `sslSNI`, `maxConnections` and `backup` were sent under names OPNsense does not have, which it ignores while answering "saved". This also affected `haproxy_server_add` and `haproxy_backend_create`. `checkEnabled` has no counterpart in OPNsense, where health checks are switched on per backend; the server tools now say that it was not saved.
 - **`haproxy_service_control`** (#248): `reload` called an endpoint that does not exist; it now applies the saved configuration with a graceful reload. `start`, `stop` and `restart` reported "failed" when they had worked, and `start` on a running HAProxy reports success.
 
-- **HAProxy backends** (#253): `haproxy_backend_update` changes only what it is given; it reset the description, enabled a disabled backend and switched its health check off. **If you used it, check those settings.** `haproxy_server_add` and `haproxy_backend_create` now link the servers to the backend; before, they were created but never used. `haproxy_server_delete` takes the server out of its backends first. `verify` on the servers of `haproxy_backend_create` was dropped and now works.
+- **HAProxy backends** (#253): `haproxy_backend_update` changes only what it is given; it reset the description, enabled a disabled backend and switched its health check off. **If you used it, check those settings.** `haproxy_server_add` and `haproxy_backend_create` now link the servers to the backend; before, they were created but never used. `haproxy_server_delete` takes the server out of its backends first.
 - **HAProxy ACLs and actions** (#254) are saved the way the plugin stores them, in both of its layouts (os-haproxy 4 on 25.1 and 25.7, 5 on 26.7). Most ACLs were saved without their value or refused, and actions were never linked to their frontend, so they did nothing. ACLs and backends can be given by name; what OPNsense cannot store is refused with the alternative.
 - **HAProxy tools report a failed apply** instead of success, and refuse to update an unknown UUID.
 - `list_firewall_states` reads tables of more than 10,000 states in one request (#221), so states that come and go in between are no longer counted twice or missed.

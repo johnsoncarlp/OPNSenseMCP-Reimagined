@@ -33,6 +33,12 @@ describe('backends (#253)', () => {
     expect(t.fw.unknown).toEqual([]);
   });
 
+  it.each([[undefined, '0'], [true, '1'], [false, '0']])('checks the certificate of a new server when asked: %s', async (sslVerify, stored) => {
+    const t = setup();
+    const { uuid } = await t.ha.addServerToBackend(t.backend, { name: 'web2', address: '192.0.2.12', port: 443, ssl: true, sslVerify });
+    expect(t.fw.data(uuid)).toMatchObject({ ssl: '1', sslVerify: stored });
+  });
+
   it('create links its servers', async () => {
     const t = setup();
     const { uuid } = await t.ha.createBackend({

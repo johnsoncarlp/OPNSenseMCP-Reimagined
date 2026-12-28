@@ -103,7 +103,7 @@
                 },
                 "sslVerify": {
                   "type": "boolean",
-                  "description": "Verify the server certificate"
+                  "description": "Verify the server certificate when ssl is on (default: false)"
                 },
                 "sslSNI": {
                   "type": "string",
@@ -969,7 +969,7 @@
           },
           "sslVerify": {
             "type": "boolean",
-            "description": "Verify SSL certificate"
+            "description": "Verify the server certificate when ssl is on (default: false)"
           },
           "sslSNI": {
             "type": "string",
