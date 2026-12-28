@@ -9,9 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Before you update:** existing setups keep working. The HAProxy tools now check the certificate of a server you add with `ssl` on, as OPNsense itself does by default. For a self-signed certificate, pass `sslVerify: false`, or its CA in `sslCA`. Existing servers keep their setting.
 
+Two things to redo: block domains of two parts, such as `example.com`, once more (they were not blocked, see Security), and plan your IaC deployments again: rules deployed without `enabled` or `quick` are off or not quick, and the new plan corrects them.
+
 ### Security
 
 - **HAProxy frontends and servers without the TLS protection expected** (GHSA-c6qv-3xq3-qh32). `haproxy_frontend_create` and `haproxy_frontend_update` with `ssl: true` reported success, but the frontend had no TLS: the switch and the certificates were sent under names OPNsense does not have. `haproxy_server_add` and `haproxy_backend_create` switched the certificate check of a new server off unless it was asked for, and `verify: "required"` was dropped; the check is now on unless `sslVerify: false` is given. **Check the frontends and servers you made with these tools.**
+- **DNS blocking that blocked nothing** (GHSA-hjwm-43q9-84fx). `block_domain`, `block_multiple_domains` and `apply_blocklist_category` saved `example.com` as `@.example.com`, so a domain of two parts still resolved. Blocking it again repairs the old entry; `unblock_domain` removes both kinds. `add_`, `remove_` and `update_dnsbl_subscription` restarted Unbound without rebuilding the blocklists, so the change took effect only at the next blocklist update.
+- **`clear_firewall_states`** (GHSA-7jjg-ph7g-vmpc) dropped nothing for networks, IPv6 addresses and most rule ids, and `192.0.2.1/32` dropped the connections of `192.0.2.132`. It now finds these states itself and drops exactly them, up to 2,000 per call; above that it drops nothing and says so.
+- **Port forwards say whether they let traffic in** (GHSA-9qxq-932m-jvgv). `nat_create_port_forward` opens the port at once up to 25.7, but not from 26.1 on, and did not say so. The defaults stay; `allow_traffic` sets it, and the answer tells which it is. `nat_delete_outbound_rule` with both `uuid` and `description` deletes the rule with the uuid; it used the description.
+- **Firewall rules missing from the lists** (GHSA-3733-h72g-c7j6). `list_firewall_rules` and `find_firewall_rules` left out the rules of the classic rules page without a word. They now add them as a note, and `list_firewall_rule_order` has them on 25.1 and 25.7 too.
+- **IaC firewall rules created disabled** (GHSA-wp6m-wgj8-pq3g). The documented defaults were never applied: a rule without `enabled` was created disabled, and one without `quick` without it. Values of a wrong type are now refused when planning.
 
 ### Fixed
 
@@ -23,6 +30,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **HAProxy ACLs and actions** (#254) are saved the way the plugin stores them, in both of its layouts (os-haproxy 4 on 25.1 and 25.7, 5 on 26.7). Most ACLs were saved without their value or refused, and actions were never linked to their frontend, so they did nothing. ACLs and backends can be given by name; what OPNsense cannot store is refused with the alternative.
 - **HAProxy tools report a failed apply** instead of success, and refuse to update an unknown UUID.
 - `list_firewall_states` reads tables of more than 10,000 states in one request (#221), so states that come and go in between are no longer counted twice or missed.
+
+- `monit_update_service`, `monit_update_test` and `monit_update_alert` work; they always failed (#255). `monit_status` lists the services, and a failed read is an error instead of "not running" (#256).
+- `update_vlan` works; it always failed. The VLAN tools take the parent `interface` and refuse a tag that several interfaces have; `create_vlan` accepts a tag that another interface has (#257).
+- `toggle_blocklist_entry` works, and only on blocked domains; `add_dnsbl_subscription` works without `target_uuid` and takes a `description` (#258).
+- `create_firewall_preset allow-web` creates a rule each for ports 80 and 443, for the given `source`; it always failed (#259).
+- IaC firewall rules work without `sequence` and with lower-case protocols, and `enabled: false` on a VLAN is refused, because OPNsense cannot disable one (#260).
+- `nat_create_port_forward` with a port range uses its first port inside when there is no `local_port` (#261). `nat_create_outbound_rule` no longer says that an empty target means no NAT.
+- The Monit, Kea, VLAN and Unbound tools say so when a change is saved but OPNsense failed to apply it (#262).
+- `find_arp_by_ip` matches subnets of any size (#263).
+- `stop_packet_capture` and `delete_packet_capture` report an unknown job, and `net 192.0.2.0/24` works as a host filter (#264).
+- `acme_add_action` refuses types whose settings it cannot give, and `acme_update_certificate` an update without fields (#265).
+- `update_gateway_group` and `get_firewall_alias` say when a uuid does not exist (#266).
 
 ## [1.4.2] - 2026-12-22
 

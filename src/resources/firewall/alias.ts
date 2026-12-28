@@ -95,7 +95,8 @@ export class FirewallAliasResource {
     const uuid = await this.resolveUuid(nameOrUuid);
     if (!uuid) return null;
     const res = await this.client.get<any>(`/firewall/alias/getItem/${uuid}`);
-    return res?.alias ? FirewallAliasResource.fromItem(uuid, res.alias) : null;
+    // For an unknown UUID OPNsense answers with the empty form.
+    return res?.alias?.name ? FirewallAliasResource.fromItem(uuid, res.alias) : null;
   }
 
   async create(input: AliasInput): Promise<{ uuid?: string; dryRun?: boolean }> {

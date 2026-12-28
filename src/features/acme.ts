@@ -161,7 +161,7 @@ export default defineFeature({
           name: { type: 'string', description: 'Action name' },
           type: {
             type: 'string',
-            description: 'Action type (e.g. configd_restart_haproxy, configd_restart_gui, configd_restart_nginx, configd_reload_caddy, configd_upload_sftp, configd_remote_ssh, configd_generic)'
+            description: 'Action type: configd_restart_haproxy, configd_restart_gui, configd_restart_nginx, configd_reload_caddy or acme_unifi. Uploads, SSH and generic commands need settings only the web interface takes'
           },
           enabled: { type: 'boolean', description: 'Enable the action (default: true)', default: true },
           description: { type: 'string', description: 'Action description' }

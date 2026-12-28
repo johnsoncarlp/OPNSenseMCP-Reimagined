@@ -79,3 +79,9 @@ describe('GatewayResource', () => {
     await expect(r.deleteRoute('203.0.113.0/24', '192.0.2.1')).rejects.toThrow(/No route to 203.0.113.0\/24/);
   });
 });
+
+it('refuses a gateway group uuid that does not exist: OPNsense would create a group (#266)', async () => {
+  const c = mock({ '/routing/group_settings/search': { rows: [{ uuid: GROUP, name: 'WAN_LB', item: 'A' }] }, '/routing/group_settings/set/': { result: 'saved' } });
+  await expect(new GatewayResource(c as any).updateGroup(GW, { trigger: 'down' } as any)).rejects.toThrow(/No gateway group/);
+  expect(c.calls.some(x => x[1].includes('/set/'))).toBe(false);
+});

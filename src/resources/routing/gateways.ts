@@ -145,8 +145,8 @@ export class GatewayResource {
   }
 
   private async groupUuid(id: string): Promise<string> {
-    if (UUID_RE.test(id)) return id;
-    const hit = (await this.listGroups()).find(g => g.name.toLowerCase() === id.toLowerCase());
+    // Also a UUID: OPNsense would create a group for one it does not know.
+    const hit = (await this.listGroups()).find(g => g.uuid === id || g.name.toLowerCase() === id.toLowerCase());
     if (!hit) throw new Error(`No gateway group "${id}".`);
     return hit.uuid;
   }

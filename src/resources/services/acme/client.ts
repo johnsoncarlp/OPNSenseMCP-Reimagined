@@ -308,7 +308,7 @@ export class AcmeClientResource {
   }): Promise<void> {
     AcmeClientResource.validateUuid(uuid);
 
-    if (Object.keys(data).length === 0) {
+    if (Object.values(data).every(v => v === undefined)) {
       throw new Error('No update fields provided');
     }
 
@@ -405,6 +405,11 @@ export class AcmeClientResource {
     enabled?: boolean;
     description?: string;
   }): Promise<{ uuid: string }> {
+    // The other types need a host, user or command that this tool cannot set;
+    // OPNsense saves them without, and they fail at every renewal (#265).
+    if (!/^configd_(restart|reload)_[a-z0-9_]+$|^acme_unifi$/.test(data.type)) {
+      throw new Error(`An action of type ${data.type} needs settings that this tool cannot give. Create it in Services: ACME Client: Automations.`);
+    }
     const payload: Record<string, unknown> = {
       name: data.name,
       type: data.type,

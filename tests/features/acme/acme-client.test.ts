@@ -344,12 +344,22 @@ describe('AcmeClientResource', () => {
       );
     });
 
+    it('refuses types whose settings it cannot give, and an update without fields (#265)', async () => {
+      const client = createMockClient();
+      const resource = new AcmeClientResource(client);
+      for (const type of ['configd_upload_sftp', 'configd_remote_ssh', 'configd_generic', 'acme_truenas']) {
+        await expect(resource.addAction({ name: 'x', type })).rejects.toThrow(/needs settings that this tool cannot give/);
+      }
+      expect(client.addAcmeAction).not.toHaveBeenCalled();
+      await expect(resource.updateCertificate('c0000000-0000-0000-0000-000000000001', { enabled: undefined })).rejects.toThrow(/No update fields/);
+    });
+
     it('throws when addAction fails', async () => {
       const client = createMockClient({
         addAcmeAction: jest.fn().mockResolvedValue({ result: 'failed' }),
       });
       const resource = new AcmeClientResource(client);
-      await expect(resource.addAction({ name: '', type: '' })).rejects.toThrow(/Failed to add/);
+      await expect(resource.addAction({ name: '', type: 'configd_restart_gui' })).rejects.toThrow(/Failed to add/);
     });
 
     it('deletes an action', async () => {

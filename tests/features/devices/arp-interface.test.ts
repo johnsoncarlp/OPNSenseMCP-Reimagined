@@ -56,3 +56,16 @@ describe('get_interfaces', () => {
     expect(await fw.text('get_interfaces')).toMatch(/did not return its interfaces/);
   });
 });
+
+describe('find_arp_by_ip', () => {
+  const find = (ipPattern: string) => featureHarness(devices, { api: { 'GET /diagnostics/interface/search_arp': { rows: [
+    arp('192.0.2.1', 'igc3', 'LAN'), arp('192.0.2.200', 'igc3', 'LAN'), arp('192.168.7.5', 'igc3', 'LAN')] } } }).text('find_arp_by_ip', { ipPattern });
+
+  it('matches any prefix length (#263)', async () => {
+    const small = await find('192.0.2.0/28');
+    expect(small).toMatch(/192\.0\.2\.1\b/);
+    expect(small).not.toMatch(/192\.0\.2\.200|192\.168\.7\.5/);
+    expect(await find('192.0.2.0/24')).toContain('192.0.2.200');
+    expect(await find('192.0.2.0/99')).toMatch(/must be an IP address or a CIDR/);
+  });
+});

@@ -4,6 +4,7 @@
 
 // ARP Table Management Resource
 import { OPNSenseAPIClient } from '../../api/client.js';
+import { addressMatcher } from '../../utils/address.js';
 import { logger } from '../../utils/logger.js';
 
 export interface ArpEntry {
@@ -232,23 +233,8 @@ export class ArpTableResource {
    * Filter entries by subnet
    */
   private filterBySubnet(entries: ArpEntry[], subnet: string): ArpEntry[] {
-    const [network, maskBits] = subnet.split('/');
-    const mask = parseInt(maskBits) || 24;
-    
-    // Simple subnet matching for common cases
-    if (mask === 24) {
-      const prefix = network.split('.').slice(0, 3).join('.');
-      return entries.filter(entry => entry.ip.startsWith(prefix + '.'));
-    } else if (mask === 16) {
-      const prefix = network.split('.').slice(0, 2).join('.');
-      return entries.filter(entry => entry.ip.startsWith(prefix + '.'));
-    } else if (mask === 8) {
-      const prefix = network.split('.')[0];
-      return entries.filter(entry => entry.ip.startsWith(prefix + '.'));
-    }
-    
-    // For other masks, do simple prefix matching
-    return entries.filter(entry => entry.ip.startsWith(network.split('.')[0]));
+    const inside = addressMatcher(subnet, 'ip');
+    return entries.filter(entry => inside(entry.ip));
   }
 
   /**
