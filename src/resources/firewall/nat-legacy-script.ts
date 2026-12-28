@@ -72,8 +72,8 @@ case 'add_pf':
         'source' => addr_from((string)($req['source'] ?? 'any'), (string)($req['source_port'] ?? '')),
         'destination' => addr_from((string)($req['destination'] ?? ($req['interface'] . 'ip')), (string)$req['destination_port']),
         'target' => $req['target'], 'local-port' => (string)($req['local_port'] ?? $req['destination_port']),
-        // "Pass": the redirect passes its own traffic, so no separate filter rule is created.
-        'associated-rule-id' => 'pass',
+        // 'pass': the redirect passes its own traffic; '': nothing gets through without a filter rule.
+        'associated-rule-id' => ($req['pass'] ?? true) ? 'pass' : '',
         'created' => make_config_revision_entry(), 'updated' => make_config_revision_entry(),
     ];
     if (($req['protocol'] ?? 'tcp') !== 'any') { $e['protocol'] = $req['protocol'] ?? 'tcp'; }

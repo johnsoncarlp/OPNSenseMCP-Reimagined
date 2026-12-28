@@ -146,11 +146,11 @@ describe('NATResource before 26.1', () => {
     const calls: any[] = [];
     nat.legacy.write = async (req: any) => { calls.push(req); return { ok: true, id: '#1' }; };
     await expect(nat.createPortForward({ interface: 'wan', protocol: 'tcp', destination_port: '80', target: '10.0.0.9', description: 'web' }))
-      .resolves.toEqual({ uuid: '#1', success: true });
+      .resolves.toEqual({ uuid: '#1', success: true, pass: true });
     await nat.setOutboundMode('manual');
     await nat.deletePortForward('web');
     expect(calls).toEqual([
-      expect.objectContaining({ op: 'add_pf', destination_port: '80', local_port: '80', descr: 'web' }),
+      expect.objectContaining({ op: 'add_pf', destination_port: '80', local_port: '80', descr: 'web', pass: true }),
       { op: 'set_mode', mode: 'advanced' },
       { op: 'del_pf', id: 'web' },
     ]);

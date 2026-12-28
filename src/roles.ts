@@ -40,7 +40,7 @@ const CONTROLLERS: Readonly<Record<string, { features: readonly string[]; operat
   'core/system': { features: ['system'] },
   'diagnostics/activity': { features: ['system'] },
   'diagnostics/dns': { features: ['dns'] },
-  'diagnostics/firewall': { features: ['firewall-log'], operate: ['killstates'] },
+  'diagnostics/firewall': { features: ['firewall-log'], operate: ['killstates', 'delstate'] },
   'diagnostics/interface': { features: ['devices', 'interfaces', 'routing'], operate: ['delroute'] },
   'diagnostics/log': { features: ['logs'] },
   'diagnostics/packetcapture': { features: ['packet-capture'], operate: ['set', 'start', 'stop', 'remove'] },

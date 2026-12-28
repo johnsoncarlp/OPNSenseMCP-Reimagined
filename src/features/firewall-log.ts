@@ -77,8 +77,8 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          filter: { type: 'string', description: 'Address or network whose states to drop' },
-          ruleId: { type: 'string', description: 'pf rule id (as get_firewall_log reports it) whose states to drop' }
+          filter: { type: 'string', description: 'Address or network (IPv4 or IPv6, CIDR) whose states to drop: as source or destination' },
+          ruleId: { type: 'string', description: 'Rule uuid (ruleId in get_firewall_log) whose states to drop. With filter: only states that match both' }
         }
       },
       writes: 'firewall',

@@ -5,7 +5,7 @@
   "tools": [
     {
       "name": "list_firewall_rules",
-      "description": "List all firewall rules",
+      "description": "List the firewall rules of the rules page that the API edits (Firewall: Rules [new], Automation on older releases). Says how many enabled rules of the classic rules page there are besides; list_firewall_rule_order shows both kinds.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -202,7 +202,7 @@
     },
     {
       "name": "create_firewall_preset",
-      "description": "Create a firewall rule from a preset",
+      "description": "Create a firewall rule from a preset; allow-web creates two, for ports 80 and 443",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -483,7 +483,7 @@
     },
     {
       "name": "find_firewall_rules",
-      "description": "Find firewall rules by description",
+      "description": "Find firewall rules by description, on both rules pages",
       "inputSchema": {
         "type": "object",
         "properties": {

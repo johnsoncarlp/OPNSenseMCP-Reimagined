@@ -185,10 +185,12 @@ export class NatApiResource {
   async addPortForward(rule: {
     interface: string; protocol: string; destination_port: string; target: string;
     local_port?: string; destination_net?: string; source_net?: string;
-    ipprotocol?: string; description?: string; enabled?: boolean; log?: boolean;
+    ipprotocol?: string; description?: string; enabled?: boolean; log?: boolean; pass?: boolean;
   }): Promise<{ uuid: string | null; dryRun: boolean }> {
     const body = {
       rule: {
+        // Blank is OPNsense's "Manual": nothing gets through without a firewall rule.
+        pass: rule.pass ? 'pass' : '',
         disabled: rule.enabled === false ? '1' : '0',
         interface: rule.interface,
         ipprotocol: rule.ipprotocol ?? 'inet',

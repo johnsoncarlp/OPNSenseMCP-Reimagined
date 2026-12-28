@@ -3,8 +3,9 @@
 
 // Firewall live log and pf state table (Firewall: Log Files: Live View,
 // Firewall: Diagnostics: States). Read-only.
-import { BlockList, isIP } from 'node:net';
+import { isIP } from 'node:net';
 import { OPNSenseAPIClient } from '../../api/client.js';
+import { addressMatcher } from '../../utils/address.js';
 
 /** One filter-log line, trimmed to the fields useful for "why was this blocked?". */
 export interface FirewallLogEntry {
@@ -140,6 +141,19 @@ export class FirewallLogResource {
     };
   }
 
+  /** The ids (`id/creator`) of all states on an address or network and/or of one rule. */
+  async stateIds(q: { host?: string; ruleId?: string }): Promise<{ ids: string[]; truncated: boolean }> {
+    const matches = FirewallLogResource.stateFilter({ host: q.host });
+    const rule = q.ruleId?.trim().toLowerCase();
+    const res = await this.client.post<any>('/diagnostics/firewall/query_states', {
+      current: 1, rowCount: STATE_SCAN_MAX, searchPhrase: q.host && isIP(q.host) === 4 ? q.host : '', ...(rule ? { ruleid: rule } : {}),
+    });
+    const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
+    const ids = rows.filter(r => matches(r) && (!rule || String(r.label).toLowerCase() === rule))
+      .map(r => String(r.id ?? '')).filter(id => /^[0-9a-f]+\/[0-9a-f]+$/i.test(id));
+    return { ids: [...new Set(ids)], truncated: rows.length < Number(res?.total ?? 0) };
+  }
+
   private static countKey(r: any, by: StateCountKey): string {
     switch (by) {
       case 'source': return String(r.src_addr);
@@ -231,20 +245,4 @@ export class FirewallLogResource {
     if (f.rule && !ci(e.rule).includes(ci(f.rule))) return false;
     return true;
   }
-}
-
-/** Whether an address is `want`, or inside it when `want` is a CIDR. */
-function addressMatcher(want: string, name: string): (address: unknown) => boolean {
-  const [net, bits, rest] = want.trim().split('/');
-  const version = isIP(net);
-  const max = version === 6 ? 128 : 32;
-  if (!version || rest !== undefined || (bits !== undefined && (!/^\d{1,3}$/.test(bits) || Number(bits) > max))) {
-    throw new Error(`${name} must be an IP address or a CIDR such as 192.0.2.0/24, not "${want}"`);
-  }
-  const list = new BlockList();
-  list.addSubnet(net, bits === undefined ? max : Number(bits), version === 6 ? 'ipv6' : 'ipv4');
-  return address => {
-    const a = String(address).split('%')[0];
-    return isIP(a) === version && list.check(a, version === 6 ? 'ipv6' : 'ipv4');
-  };
 }

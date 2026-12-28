@@ -205,7 +205,7 @@
           },
           "target": {
             "type": "string",
-            "description": "NAT target IP (empty for no NAT)"
+            "description": "NAT target IP or alias. Left out: the address of the interface. To not translate at all, use nonat"
           },
           "nonat": {
             "type": "string",
@@ -281,7 +281,7 @@
     },
     {
       "name": "nat_create_port_forward",
-      "description": "Create a port forward rule. API from OPNsense 26.1; before that over SSH, where a unique description is required.",
+      "description": "Create a port forward rule. Whether its traffic is let in differs by release, so give allow_traffic. API from OPNsense 26.1; before that over SSH, where a unique description is required.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -300,7 +300,7 @@
           },
           "destination_port": {
             "type": "string",
-            "description": "External port(s)"
+            "description": "External port, or range such as 8000-8010"
           },
           "target": {
             "type": "string",
@@ -308,7 +308,11 @@
           },
           "local_port": {
             "type": "string",
-            "description": "Internal port(s)"
+            "description": "Internal port; for a range its first port (default: the same as outside)"
+          },
+          "allow_traffic": {
+            "type": "boolean",
+            "description": "true: let the forwarded traffic in without a firewall rule. false: it stays blocked until a firewall rule allows it. Default: true up to OPNsense 25.7, false from 26.1"
           },
           "description": {
             "type": "string",
@@ -336,13 +340,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: nat_create_port_forward was not run: interface is required; protocol is required; destination_port is required; target is required. It takes: interface, protocol, destination_port, target, local_port, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: nat_create_port_forward was not run: interface is required; protocol is required; destination_port is required; target is required. It takes: interface, protocol, destination_port, target, local_port, allow_traffic, description, enabled."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'nat_create_port_forward' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: nat_create_port_forward was not run: interface is required; protocol is required; destination_port is required; target is required. It takes: interface, protocol, destination_port, target, local_port, description, enabled."
+          "error": "MCP error -32602: MCP error -32602: nat_create_port_forward was not run: interface is required; protocol is required; destination_port is required; target is required. It takes: interface, protocol, destination_port, target, local_port, allow_traffic, description, enabled."
         }
       }
     },

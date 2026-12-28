@@ -47,7 +47,8 @@ export function tierOf(sortOrder: string): RuleTier {
   return 'other';
 }
 
-const neg = (not: unknown, v: unknown) => `${String(not) === '1' ? '!' : ''}${v ?? ''}`;
+const rowKey = (r: any) => String(r.uuid || `${r.sort_order}|${r.description}`);
+const neg = (not: unknown, v: unknown) => `${not === true || String(not) === '1' ? '!' : ''}${v ?? ''}`;
 
 export class RuleOrderResource {
   constructor(private client: OPNSenseAPIClient) {}
@@ -58,8 +59,7 @@ export class RuleOrderResource {
    * (filter/get has them all) and fetch their interfaces one by one.
    */
   private async completeRows(rows: any[]): Promise<any[]> {
-    const key = (r: any) => String(r.uuid ?? `${r.sort_order}|${r.description}`);
-    const have = new Set(rows.map(key));
+    const have = new Set(rows.map(rowKey));
     let stored: Record<string, any>;
     try { stored = (await this.client.get('/firewall/filter/get'))?.filter?.rules?.rule ?? {}; } catch { return rows; }
     const missing = new Set<string>();
@@ -73,9 +73,34 @@ export class RuleOrderResource {
     const out = [...rows];
     for (const iface of missing) {
       const res: any = await this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1, interface: iface });
-      for (const r of res?.rows ?? []) if (!have.has(key(r))) { have.add(key(r)); out.push(r); }
+      for (const r of res?.rows ?? []) if (!have.has(rowKey(r))) { have.add(rowKey(r)); out.push(r); }
     }
     return out;
+  }
+
+  /**
+   * Enabled rules that are not in the API's rule model: those of the classic
+   * rules page and automatic ones, marked `legacy`. From 26.1 on every search
+   * has them (there are always automatic ones). Before, only `show_all` does,
+   * and only for the interface asked for.
+   */
+  private async nonModelRows(rows: any[]): Promise<any[]> {
+    if (rows.some(r => r.legacy)) return rows.filter(r => r.legacy);
+    const choices = (await this.client.get('/firewall/filter/getRule'))?.rule?.interface ?? {};
+    const found = new Map<string, any>();
+    for (const iface of ['', ...Object.keys(choices).filter(Boolean)]) {
+      const res: any = await this.client.search('/firewall/filter/search_rule', {
+        current: 1, rowCount: -1, show_all: '1', ...(iface ? { interface: iface } : {}),
+      });
+      for (const r of res?.rows ?? []) if (r.legacy) found.set(rowKey(r), r);
+    }
+    return [...found.values()];
+  }
+
+  /** The enabled rules of the classic rules page, in evaluation order. */
+  async classic(): Promise<OrderedRule[]> {
+    const res: any = await this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1 });
+    return this.ordered(await this.nonModelRows(res?.rows ?? []), {}).filter(r => r.tier !== 'automatic');
   }
 
   async list(opts: { interface?: string; unusedOnly?: boolean; includeAutomatic?: boolean } = {}): Promise<{
@@ -86,11 +111,40 @@ export class RuleOrderResource {
       this.client.get('/firewall/filter_util/rule_stats').catch(() => ({ stats: {} })),
     ]);
     const stats = statsRes?.stats ?? {};
-    const rows = await this.completeRows(rulesRes?.rows ?? []);
-    rows.sort((a, b) =>
+    const found: any[] = rulesRes?.rows ?? [];
+    let rows = await this.completeRows(found);
+    let missing = '';
+    if (!found.some(r => r.legacy)) {
+      try {
+        rows = [...rows, ...await this.nonModelRows(found)];
+      } catch (error: any) {
+        missing = ` NOT COMPLETE: the rules of the classic rules page and the automatic rules could not be read: ${error.message}`;
+      }
+    }
+    let rules = this.ordered(rows, stats);
+
+    if (!opts.includeAutomatic) rules = rules.filter(r => r.tier !== 'automatic');
+    if (opts.interface) {
+      const want = opts.interface.toLowerCase();
+      // A rule on no interface (floating) or on a group can still apply here; keep those.
+      rules = rules.filter(r => !r.interface || r.tier !== 'interface' ||
+        r.interface.toLowerCase().split(',').map(s => s.trim()).includes(want));
+    }
+    if (opts.unusedOnly) rules = rules.filter(r => r.enabled && r.packets === 0);
+
+    return {
+      rules,
+      note: 'Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence ' +
+        'number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload ' +
+        'or reboot does not prove a rule is unused.' + missing,
+    };
+  }
+
+  private ordered(input: any[], stats: Record<string, any>): OrderedRule[] {
+    const rows = [...input].sort((a, b) =>
       String(a.sort_order ?? '').localeCompare(String(b.sort_order ?? ''), 'en', { numeric: true }));
 
-    let rules: OrderedRule[] = rows.map((r: any, i: number) => {
+    return rows.map((r: any, i: number) => {
       const st = stats[r.uuid];
       return {
         position: i + 1,
@@ -110,21 +164,5 @@ export class RuleOrderResource {
         states: st ? Number(st.states ?? 0) : null,
       };
     });
-
-    if (!opts.includeAutomatic) rules = rules.filter(r => r.tier !== 'automatic');
-    if (opts.interface) {
-      const want = opts.interface.toLowerCase();
-      // A rule on no interface (floating) or on a group can still apply here; keep those.
-      rules = rules.filter(r => !r.interface || r.tier !== 'interface' ||
-        r.interface.toLowerCase().split(',').map(s => s.trim()).includes(want));
-    }
-    if (opts.unusedOnly) rules = rules.filter(r => r.enabled && r.packets === 0);
-
-    return {
-      rules,
-      note: 'Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence ' +
-        'number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload ' +
-        'or reboot does not prove a rule is unused.',
-    };
   }
 }

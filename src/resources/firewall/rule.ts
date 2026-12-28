@@ -756,24 +756,25 @@ export class FirewallRuleResource {
   /**
    * Create a common firewall rule preset
    */
-  createPreset(preset: string, params: any = {}): Partial<FirewallRule> {
+  createPreset(preset: string, params: any = {}): Partial<FirewallRule>[] {
     switch (preset) {
       case 'allow-web':
-        return {
+        // A rule takes one port, range or alias, so one rule each.
+        return [['80', 'HTTP'], ['443', 'HTTPS']].map(([port, name]) => ({
           enabled: '1',
           action: 'pass',
           quick: '1',
           direction: 'in',
           ipprotocol: 'inet',
           protocol: 'tcp',
-          source_net: 'any',
+          source_net: params.source || 'any',
           destination_net: params.destination || 'any',
-          destination_port: '80,443',
-          description: params.description || 'Allow HTTP/HTTPS traffic'
-        };
+          destination_port: port,
+          description: params.description ? `${params.description} (${name})` : `Allow ${name} traffic`
+        }));
 
       case 'allow-ssh':
-        return {
+        return [{
           enabled: '1',
           action: 'pass',
           quick: '1',
@@ -784,10 +785,10 @@ export class FirewallRuleResource {
           destination_net: params.destination || 'any',
           destination_port: '22',
           description: params.description || 'Allow SSH access'
-        };
+        }];
 
       case 'block-all':
-        return {
+        return [{
           enabled: '1',
           action: 'block',
           quick: '1',
@@ -797,7 +798,7 @@ export class FirewallRuleResource {
           source_net: 'any',
           destination_net: 'any',
           description: params.description || 'Block all traffic'
-        };
+        }];
 
       default:
         throw new Error(`Unknown preset: ${preset}`);

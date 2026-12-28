@@ -22,7 +22,7 @@ export interface OutboundNATRule {
   destination?: any;             // Destination specification object
   destination_net?: string;      // Destination network (simplified)
   destination_port?: string;     // Destination port
-  target?: string;               // NAT target (IP or alias, empty for no NAT)
+  target?: string;               // NAT target (IP or alias); empty: the interface address
   targetip?: string;             // Target IP address
   targetip_subnet?: string;      // Target subnet mask
   poolopts?: string;             // Pool options
@@ -50,6 +50,7 @@ export interface PortForwardRule {
   destination_port?: string;     // External port
   target?: string;               // Internal target IP
   local_port?: string;           // Internal port
+  pass?: boolean;                // Let the traffic in without a firewall rule; default: up to 25.7 yes, from 26.1 no
   description?: string;          // Rule description
   associated_rule?: string;      // Associated filter rule
   nosync?: string;               // Disable state sync
@@ -265,25 +266,31 @@ export class NATResource {
   }
 
   /** Create a port forward: the d_nat API from 26.1, SSH before (a description is required there). */
-  async createPortForward(rule: PortForwardRule): Promise<{ uuid: string; success: boolean }> {
+  async createPortForward(rule: PortForwardRule): Promise<{ uuid: string; success: boolean; pass: boolean }> {
+    // OPNsense takes the first port of the local range and counts up from there.
+    const RANGE = /^(\d+)[-:]\d+$/;
+    if (rule.local_port && RANGE.test(rule.local_port)) {
+      throw new Error(`local_port is the first internal port only (${RANGE.exec(rule.local_port)![1]}); the range follows from destination_port`);
+    }
+    const external = String(rule.destination_port);
+    const localPort = rule.local_port || (RANGE.exec(external)?.[1] ?? external);
     if (await this.api.has('d_nat')) {
       const res = await this.api.addPortForward({
         interface: String(rule.interface), protocol: String(rule.protocol),
-        destination_port: String(rule.destination_port), target: String(rule.target),
-        local_port: rule.local_port, destination_net: rule.destination_net, source_net: rule.source_net,
+        destination_port: external, target: String(rule.target), pass: rule.pass ?? false,
+        local_port: localPort, destination_net: rule.destination_net, source_net: rule.source_net,
         description: rule.description, enabled: rule.enabled !== '0',
       });
-      return { uuid: res.dryRun ? '(dry run: nothing created)' : String(res.uuid), success: true };
+      return { uuid: res.dryRun ? '(dry run: nothing created)' : String(res.uuid), success: true, pass: rule.pass ?? false };
     }
     const res = await this.legacy.write({
       op: 'add_pf', interface: String(rule.interface || 'wan'), protocol: String(rule.protocol || 'tcp'),
-      destination_port: String(rule.destination_port), target: String(rule.target),
-      local_port: rule.local_port || String(rule.destination_port),
+      destination_port: external, target: String(rule.target), local_port: localPort, pass: rule.pass ?? true,
       ...(rule.destination_net ? { destination: rule.destination_net } : {}),
       ...(rule.source_net ? { source: rule.source_net } : {}),
       descr: String(rule.description ?? ''), disabled: rule.enabled === '0', log: rule.log === '1',
     }, 'Creating a port forward');
-    return { uuid: res.dryRun ? '(dry run: nothing created)' : String(res.id), success: true };
+    return { uuid: res.dryRun ? '(dry run: nothing created)' : String(res.id), success: true, pass: rule.pass ?? true };
   }
 
   /** Delete a port forward by uuid (26.1+), "#<n>" (older releases) or exact, unique description. */
