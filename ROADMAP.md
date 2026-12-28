@@ -12,13 +12,19 @@ Versions follow [Semantic Versioning](https://semver.org/): `major.minor.patch`.
 | Minor | 1.**4**.0 | New tools and features around one theme | Yes. New tools may need more privileges for a limited API user; the changelog says which |
 | Major | **2**.0.0 | Changes that can break your setup | Read the changelog's upgrade notes first |
 
-Dropping a Node.js version that has reached its end of life is announced in the changelog, and can come in a minor release.
+Dropping a Node.js version that has reached its end of life is announced in the changelog, and can come in a minor release. 1.5.0 makes one other exception, a safer default for new HAProxy servers (see below); its changelog will have the upgrade note.
 
 ## Coming releases
 
+### 1.4.3: Bug fixes
+
+The HAProxy tools save what they are given: servers, backends, frontends, ACLs and actions are stored the way the plugin expects, an update changes only the given fields, and a change HAProxy does not accept is reported. Also a consistent count of large firewall state tables. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/19)
+
 ### 1.5.0: Updates and health
 
-Is it safe to update, and did it go well? Plugins and the security audit, services still running an old version, a health summary to compare before and after, and certificates about to expire. Also: the integration suite becomes something anyone can run against their own test firewalls ([#235](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/235)), every file carries its license ([#236](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/236)), and with two keys, chosen features such as aliases can be read with the change key ([#241](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/241)). [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/6)
+Is it safe to update, and did it go well? Plugins and the security audit, services still running an old version, a health summary to compare before and after, and certificates about to expire. Also: the integration suite becomes something anyone can run against their own test firewalls ([#235](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/235)), every file carries its license ([#236](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/236)), and with two keys, chosen features such as aliases can be read with the change key ([#241](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/issues/241)).
+
+**Changed default:** servers added with the HAProxy tools get their certificate checked when TLS is on, as in OPNsense itself. `sslVerify: false` turns it off, for example for a self-signed certificate. Existing servers keep their setting. [Milestone](https://github.com/johnsoncarlp/OPNSenseMCP-Reimagined/milestone/6)
 
 ### 2.0.0: Roles required, and DNS management
 
