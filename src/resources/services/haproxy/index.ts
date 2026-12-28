@@ -428,9 +428,15 @@ export class HAProxyResource {
   }
 
   async controlService(action: 'start' | 'stop' | 'restart' | 'reload'): Promise<boolean> {
+    // The plugin has no "reload" endpoint: reconfigure writes the saved
+    // configuration and reloads HAProxy without dropping connections.
+    if (action === 'reload') return this.reconfigure();
     try {
+      // start, stop and restart answer { response: "OK" }, or the error text.
       const response = await this.client.post(`/haproxy/service/${action}`);
-      return response.result === 'ok' || isDryRunResponse(response);
+      if (isDryRunResponse(response) || response?.response === 'OK') return true;
+      // Starting a service that already runs is refused; it does run, though.
+      return action === 'start' && (await this.client.get('/haproxy/service/status'))?.status === 'running';
     } catch (error) {
       throw new Error(`Failed to ${action} HAProxy service: ${error}`);
     }
@@ -439,7 +445,7 @@ export class HAProxyResource {
   async reconfigure(): Promise<boolean> {
     try {
       const response = await this.client.post('/haproxy/service/reconfigure');
-      return response.result === 'ok' || isDryRunResponse(response);
+      return response?.status === 'ok' || isDryRunResponse(response);
     } catch (error) {
       throw new Error(`Failed to reconfigure HAProxy: ${error}`);
     }
@@ -605,17 +611,38 @@ export class HAProxyResource {
     }
   }
 
+  /** Change the given fields of a server; the others keep their values. */
   async updateServer(uuid: string, updates: Partial<HAProxyServer>): Promise<boolean> {
     requireUuid(uuid);
+    if (updates.address !== undefined && !validateServerAddress(updates.address)) {
+      throw new HAProxyError(`Invalid server address: ${updates.address}. Must be a valid IPv4, IPv6, or hostname.`,
+        HAProxyErrorCode.INVALID_SERVER_ADDRESS, { address: updates.address });
+    }
+    if (updates.port !== undefined && !validatePort(updates.port)) {
+      throw new HAProxyError(`Invalid port number: ${updates.port}. Must be between 1 and 65535.`,
+        HAProxyErrorCode.INVALID_PORT_RANGE, { port: updates.port });
+    }
     try {
-      const payload = this.buildServerPayload(updates as HAProxyServer);
-      const response = await this.client.post(`/haproxy/settings/setServer/${uuid}`, payload);
-      
+      // setServer creates a server when it does not know the uuid, so look first.
+      const current = (await this.client.get(`/haproxy/settings/getServer/${uuid}`))?.server;
+      if (!current) throw new Error(`no server with uuid ${uuid}`);
+
+      const fields = this.serverFields(updates);
+      if (Object.keys(fields).length === 0) throw new Error('no field to change was given');
+      // "backup" and "disabled" share the mode field: backup: false must not
+      // enable a disabled server, and enabled: true must.
+      const mode = normalizeField(current.mode);
+      if (updates.backup === false && mode !== 'backup') delete fields.mode;
+      if (updates.enabled === true && mode === 'disabled' && !fields.mode) fields.mode = 'active';
+
+      const response = await this.client.post(`/haproxy/settings/setServer/${uuid}`, { server: fields });
       if (response.result !== 'saved' && !isDryRunResponse(response)) {
-        throw new Error('Failed to save server updates');
+        const why = response.validations ? `: ${JSON.stringify(response.validations)}` : '';
+        throw new Error(`OPNsense did not save the server${why}`);
       }
-      
-      await this.reconfigure();
+      if (!(await this.reconfigure())) {
+        throw new Error('the change is saved, but HAProxy did not apply it; check its configuration');
+      }
       return true;
     } catch (error) {
       throw new Error(`Failed to update HAProxy server: ${error}`);
@@ -1400,44 +1427,34 @@ export class HAProxyResource {
   }
 
   /**
-   * Build server payload with proper sslVerify handling
-   * FIX: sslVerify now properly converts boolean to '1'/'0' format
+   * The given server fields under the names of the os-haproxy model. OPNsense
+   * ignores a field it does not know and still answers "saved", so every key
+   * here must exist in the model. checkEnabled does not: health checks are
+   * switched on per backend.
    */
-  private buildServerPayload(server: HAProxyServer): any {
-    const payload: any = {
-      server: {
-        name: server.name,
-        address: server.address,
-        port: server.port.toString(),
-        ssl: server.ssl ? '1' : '0',
-        // FIX: Convert boolean sslVerify to OPNsense's expected '1'/'0' format
-        sslVerify: server.sslVerify ? '1' : '0',
-        weight: (server.weight || 1).toString(),
-        backup: server.backup ? '1' : '0',
-        enabled: server.enabled !== false ? '1' : '0'
-      }
+  private serverFields(server: Partial<HAProxyServer>): Record<string, string> {
+    const fields: Record<string, string> = {};
+    const flag = (value: boolean) => (value ? '1' : '0');
+    if (server.name !== undefined) fields.name = server.name;
+    if (server.address !== undefined) fields.address = server.address;
+    if (server.port !== undefined) fields.port = String(server.port);
+    if (server.ssl !== undefined) fields.ssl = flag(server.ssl);
+    if (server.sslVerify !== undefined) fields.sslVerify = flag(server.sslVerify);
+    if (server.sslSNI !== undefined) fields.sslSNI = server.sslSNI;
+    if (server.sslCA !== undefined) fields.sslCA = server.sslCA;
+    if (server.weight !== undefined) fields.weight = String(server.weight);
+    if (server.backup !== undefined) fields.mode = server.backup ? 'backup' : 'active';
+    if (server.enabled !== undefined) fields.enabled = flag(server.enabled);
+    if (server.checkInterval !== undefined) fields.checkInterval = String(server.checkInterval);
+    if (server.maxConnections !== undefined) fields.maxConnections = String(server.maxConnections);
+    return fields;
+  }
+
+  /** A complete new server: what was not given gets this tool's default. */
+  private buildServerPayload(server: HAProxyServer): { server: Record<string, string> } {
+    return {
+      server: { ssl: '0', sslVerify: '0', weight: '1', mode: 'active', enabled: '1', ...this.serverFields(server) }
     };
-
-    // Add optional SSL-related fields
-    if (server.sslSNI) {
-      payload.server.sni = server.sslSNI;
-    }
-    if (server.sslCA) {
-      payload.server.sslCA = server.sslCA;
-    }
-
-    // Add optional server settings
-    if (server.checkEnabled !== undefined) {
-      payload.server.checkEnabled = server.checkEnabled ? '1' : '0';
-    }
-    if (server.checkInterval) {
-      payload.server.checkInterval = server.checkInterval.toString();
-    }
-    if (server.maxConnections) {
-      payload.server.maxconn = server.maxConnections.toString();
-    }
-
-    return payload;
   }
 
   private buildFrontendPayload(frontend: HAProxyFrontend): any {

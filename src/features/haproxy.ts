@@ -7,6 +7,10 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { HAProxyResource } from '../resources/services/haproxy/index.js';
 import { defineFeature } from './define.js';
 
+/** Servers have no health check switch in OPNsense, so say it was not saved. */
+const checkNote = (args: Record<string, unknown>) => args.checkEnabled === undefined ? ''
+  : '. checkEnabled was not saved: OPNsense switches health checks on per backend, not per server';
+
 export default defineFeature({
   name: 'haproxy',
   title: 'HAProxy (os-haproxy plugin)',
@@ -17,7 +21,7 @@ export default defineFeature({
   tools: [
     {
       name: 'haproxy_service_control',
-      description: 'Control HAProxy service (start, stop, restart, reload)',
+      description: 'Control HAProxy service (start, stop, restart, reload). reload applies the saved configuration without dropping connections',
       inputSchema: {
         type: 'object',
         properties: {
@@ -833,7 +837,7 @@ export default defineFeature({
           weight: { type: 'number', description: 'Server weight (1-256)' },
           backup: { type: 'boolean', description: 'Mark as backup server' },
           enabled: { type: 'boolean', description: 'Enable/disable server' },
-          checkEnabled: { type: 'boolean', description: 'Enable health checks' },
+          checkEnabled: { type: 'boolean', description: 'Not saved: OPNsense switches health checks on per backend, not per server' },
           checkInterval: { type: 'number', description: 'Health check interval in ms' },
           maxConnections: { type: 'number', description: 'Maximum connections' }
         },
@@ -873,7 +877,7 @@ export default defineFeature({
           return {
             content: [{
               type: 'text',
-              text: `Successfully added server "${args.name}" to backend ${args.backend} with UUID: ${result.uuid}`
+              text: `Successfully added server "${args.name}" to backend ${args.backend} with UUID: ${result.uuid}${checkNote(args)}`
             }]
           };
         } catch (error: any) {
@@ -884,7 +888,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_server_update',
-      description: 'Update an existing HAProxy server',
+      description: 'Update an existing HAProxy server; only what is given changes',
       inputSchema: {
         type: 'object',
         properties: {
@@ -898,7 +902,7 @@ export default defineFeature({
           weight: { type: 'number', description: 'Server weight (1-256)' },
           backup: { type: 'boolean', description: 'Mark as backup server' },
           enabled: { type: 'boolean', description: 'Enable/disable server' },
-          checkEnabled: { type: 'boolean', description: 'Enable health checks' },
+          checkEnabled: { type: 'boolean', description: 'Not saved: OPNsense switches health checks on per backend, not per server' },
           maxConnections: { type: 'number', description: 'Maximum connections' }
         },
         required: ['uuid']
@@ -931,7 +935,7 @@ export default defineFeature({
           return {
             content: [{
               type: 'text',
-              text: `Successfully updated HAProxy server ${args.uuid}`
+              text: `Successfully updated HAProxy server ${args.uuid}${checkNote(args)}`
             }]
           };
         } catch (error: any) {

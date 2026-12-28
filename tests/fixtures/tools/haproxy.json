@@ -5,7 +5,7 @@
   "tools": [
     {
       "name": "haproxy_service_control",
-      "description": "Control HAProxy service (start, stop, restart, reload)",
+      "description": "Control HAProxy service (start, stop, restart, reload). reload applies the saved configuration without dropping connections",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -992,7 +992,7 @@
           },
           "checkEnabled": {
             "type": "boolean",
-            "description": "Enable health checks"
+            "description": "Not saved: OPNsense switches health checks on per backend, not per server"
           },
           "checkInterval": {
             "type": "number",
@@ -1031,7 +1031,7 @@
     },
     {
       "name": "haproxy_server_update",
-      "description": "Update an existing HAProxy server",
+      "description": "Update an existing HAProxy server; only what is given changes",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1077,7 +1077,7 @@
           },
           "checkEnabled": {
             "type": "boolean",
-            "description": "Enable health checks"
+            "description": "Not saved: OPNsense switches health checks on per backend, not per server"
           },
           "maxConnections": {
             "type": "number",

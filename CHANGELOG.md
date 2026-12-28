@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`haproxy_server_update` changes only the fields it is given** (#247). It failed with a TypeError without `port`, and otherwise reset what was left out: a call without `ssl` or `sslVerify` turned TLS to the backend, or the check of its certificate, off. **If you used this tool, check those settings on the servers it changed.** An unknown UUID is refused (OPNsense would create a new server), a validation error is shown, and a change that is saved but not applied is reported as an error.
+- **HAProxy server fields that were not saved** (#246): `sslSNI`, `maxConnections` and `backup` were sent under names OPNsense does not have, which it ignores while answering "saved". This also affected `haproxy_server_add` and `haproxy_backend_create`. `checkEnabled` has no counterpart in OPNsense, where health checks are switched on per backend; the server tools now say that it was not saved.
+- **`haproxy_service_control`** (#248): `reload` called an endpoint that does not exist; it now applies the saved configuration with a graceful reload. `start`, `stop` and `restart` reported "failed" when they had worked, and `start` on a running HAProxy reports success.
+
 ## [1.4.2] - 2026-12-22
 
 Bug and security fixes only.
