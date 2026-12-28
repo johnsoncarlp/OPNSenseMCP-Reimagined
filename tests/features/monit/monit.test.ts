@@ -112,10 +112,13 @@ function createMockClient(overrides = {}) {
   return {
     getMonitSettings: jest.fn().mockResolvedValue(createMonitSettings()),
     getMonitStatus: jest.fn().mockResolvedValue({
-      result: {
+      // As StatusController answers: Monit's XML, converted to JSON.
+      result: 'ok',
+      status: {
+        '@attributes': { id: 'x', version: '5.34' },
         service: [
-          { name: '$HOST', status: 0, type: 5, monitor: 1 },
-          { name: 'RootFs', status: 0, type: 0, monitor: 1 },
+          { '@attributes': { type: '5' }, name: '$HOST', status: '0', monitor: '1' },
+          { '@attributes': { type: '0' }, name: 'RootFs', status: '0', monitor: '0' },
         ],
       },
     }),
@@ -198,25 +201,33 @@ describe('MonitResource', () => {
       expect(status.running).toBe(true);
       expect(status.services).toHaveLength(2);
       expect(status.services[0].name).toBe('$HOST');
-      expect(status.services[0].monitored).toBe(true);
+      expect(status.services).toEqual([
+        { name: '$HOST', status: '0', type: '5', monitored: true },
+        { name: 'RootFs', status: '0', type: '0', monitored: false },
+      ]);
     });
 
-    it('handles status endpoint failure gracefully', async () => {
-      const client = createMockClient({
-        getMonitStatus: jest.fn().mockRejectedValue(new Error('timeout')),
-        getMonitServiceStatus: jest.fn().mockRejectedValue(new Error('timeout')),
-      });
-      const resource = new MonitResource(client);
-      const status = await resource.getStatus();
+    it('reports a failed read instead of "not running"', async () => {
+      const failing = { getMonitServiceStatus: jest.fn().mockRejectedValue(new Error('Forbidden')) };
+      await expect(new MonitResource(createMockClient(failing)).getStatus()).rejects.toThrow(/Forbidden/);
+    });
 
-      expect(status.running).toBe(false);
-      expect(status.services).toEqual([]);
+    it('gives the reason when Monit runs but does not answer yet', async () => {
+      const error = Object.assign(new Error('API operation failed'), { apiResponse: { result: 'failed', status: 'wait for StartDelay\n seconds' } });
+      const client = createMockClient({ getMonitStatus: jest.fn().mockRejectedValue(error) });
+      expect(await new MonitResource(client).getStatus()).toEqual({ running: true, services: [], error: 'wait for StartDelay seconds' });
+    });
+
+    it('does not ask a stopped Monit for its services', async () => {
+      const client = createMockClient({ getMonitServiceStatus: jest.fn().mockResolvedValue({ status: 'stopped' }) });
+      expect(await new MonitResource(client).getStatus()).toEqual({ running: false, services: [] });
+      expect(client.getMonitStatus).not.toHaveBeenCalled();
     });
 
     it('handles single service object (non-array)', async () => {
       const client = createMockClient({
         getMonitStatus: jest.fn().mockResolvedValue({
-          result: { service: { name: 'solo', status: 0, type: 5, monitor: 1 } },
+          result: 'ok', status: { service: { '@attributes': { type: '5' }, name: 'solo', status: '0', monitor: '1' } },
         }),
       });
       const resource = new MonitResource(client);
@@ -269,21 +280,14 @@ describe('MonitResource', () => {
       await expect(resource.addService({ name: '', type: 'custom' })).rejects.toThrow(/Failed to add Monit service/);
     });
 
-    it('updates a service with fetch-merge pattern', async () => {
+    it('updates a service with only the given fields', async () => {
       const client = createMockClient();
       const resource = new MonitResource(client);
       await resource.updateService('svc-uuid-1', { enabled: false, description: 'updated' });
 
-      // Should have fetched current state first
       expect(client.getMonitService).toHaveBeenCalledWith('svc-uuid-1');
-      // Merged payload should include original fields plus updates
-      expect(client.setMonitService).toHaveBeenCalledWith('svc-uuid-1',
-        expect.objectContaining({
-          name: '$HOST',   // preserved from fetched state
-          enabled: '0',    // overridden
-          description: 'updated',  // overridden
-        })
-      );
+      // Only the change: OPNsense keeps the rest and refuses its own form's option lists.
+      expect(client.setMonitService).toHaveBeenCalledWith('svc-uuid-1', { enabled: '0', description: 'updated' });
       expect(client.applyMonitChanges).toHaveBeenCalled();
     });
 
@@ -358,18 +362,14 @@ describe('MonitResource', () => {
       await expect(resource.addTest({ name: 'Bad', type: 'Custom', condition: '' })).rejects.toThrow(/Failed to add Monit test/);
     });
 
-    it('updates a test with fetch-merge pattern', async () => {
+    it('updates a test with only the given fields', async () => {
       const client = createMockClient();
       const resource = new MonitResource(client);
       await resource.updateTest('test-uuid-1', { condition: 'cpu usage is greater than 90%' });
 
       expect(client.getMonitTest).toHaveBeenCalledWith('test-uuid-1');
-      expect(client.setMonitTest).toHaveBeenCalledWith('test-uuid-1',
-        expect.objectContaining({
-          name: 'CPUUsage',  // preserved from fetched state
-          condition: 'cpu usage is greater than 90%',  // overridden
-        })
-      );
+      // Only the change: OPNsense keeps the rest and refuses its own form's option lists.
+      expect(client.setMonitTest).toHaveBeenCalledWith('test-uuid-1', { condition: 'cpu usage is greater than 90%' });
     });
 
     it('throws when test not found on update', async () => {
@@ -430,7 +430,7 @@ describe('MonitResource', () => {
       await expect(resource.addAlert({ recipient: '' })).rejects.toThrow(/Failed to add Monit alert/);
     });
 
-    it('updates alert with fetch-merge pattern', async () => {
+    it('updates alert with only the given fields', async () => {
       const client = createMockClient();
       const resource = new MonitResource(client);
       await resource.updateAlert('alert-uuid-1', {
@@ -439,13 +439,8 @@ describe('MonitResource', () => {
       });
 
       expect(client.getMonitAlert).toHaveBeenCalledWith('alert-uuid-1');
-      expect(client.setMonitAlert).toHaveBeenCalledWith('alert-uuid-1',
-        expect.objectContaining({
-          recipient: 'admin@example.com',  // preserved from fetched state
-          events: 'connection,timeout',     // overridden
-          enabled: '1',                     // overridden
-        })
-      );
+      // Only the change: OPNsense keeps the rest and refuses its own form's option lists.
+      expect(client.setMonitAlert).toHaveBeenCalledWith('alert-uuid-1', { events: 'connection,timeout', enabled: '1' });
     });
 
     it('throws when alert not found on update', async () => {
@@ -487,6 +482,14 @@ describe('MonitResource', () => {
   });
 
   describe('applyChanges validation', () => {
+    it('says that a change is saved but not applied', async () => {
+      const failing = (answer) => new MonitResource(createMockClient({ applyMonitChanges: jest.fn().mockResolvedValue(answer) })).deleteTest('test-uuid-1');
+      await expect(failing({ status: 'failed', status_msg: 'Service "monit" failed to reload.' })).rejects.toThrow(/saved, but OPNsense did not apply it: Service "monit" failed/);
+      await expect(failing({ template: 'OK', result: 'Control file syntax OK', status: 'Execute error' })).rejects.toThrow(/Execute error/);
+      // Up to 26.1, with Monit switched off.
+      await expect(failing({ template: 'OK', result: 'Control file syntax OK' })).resolves.toBeUndefined();
+    });
+
     it('throws when reconfigure reports config error', async () => {
       const client = createMockClient({
         applyMonitChanges: jest.fn().mockResolvedValue({

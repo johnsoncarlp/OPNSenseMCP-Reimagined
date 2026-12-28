@@ -161,7 +161,7 @@ export default defineFeature({
         properties: {
           domain: { 
             type: 'string', 
-            description: 'Domain to block (e.g., pornhub.com)' 
+            description: 'Domain to block, exactly this name: example.com does not include www.example.com' 
           },
           description: {
             type: 'string',
@@ -481,6 +481,10 @@ export default defineFeature({
           target_uuid: {
             type: 'string',
             description: 'Optional UUID of existing DNSBL entry to add the list to. If omitted, creates a new entry.'
+          },
+          description: {
+            type: 'string',
+            description: 'Description of a new entry (default: the name of the list)'
           }
         },
         required: ['list_key']
@@ -495,7 +499,8 @@ export default defineFeature({
         try {
           const result = await res.blocklist.addDnsblSubscription(
             args.list_key as string,
-            args.target_uuid as string | undefined
+            args.target_uuid as string | undefined,
+            args.description as string | undefined
           );
           return {
             content: [{

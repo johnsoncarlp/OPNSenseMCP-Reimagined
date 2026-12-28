@@ -4,6 +4,7 @@
 // Unbound DNSBL policies and their allowlists (unbound/settings/*_dnsbl,
 // 25.7.8+), and reloading the blocklists (unbound/service/dnsbl).
 import { OPNSenseAPIClient } from '../../../api/client.js';
+import { assertApplied } from '../../apply.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,7 +64,7 @@ export class DnsblAllowlistResource {
   }
 
   /** Rebuild the blocklists (downloads lists; takes ~30 s to take effect). */
-  async reload(): Promise<unknown> {
-    return this.client.post('/unbound/service/dnsbl', {});
+  async reload(): Promise<void> {
+    assertApplied(await this.client.post('/unbound/service/dnsbl', {}), 'The allowlist');
   }
 }

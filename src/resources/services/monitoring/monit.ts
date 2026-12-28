@@ -2,6 +2,7 @@
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 
 import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
+import { assertApplied } from '../../apply.js';
 
 /**
  * OPNsense Monit API response shapes.
@@ -137,6 +138,8 @@ export interface MonitLiveStatus {
     type: string;
     monitored: boolean;
   }>;
+  /** Why the services could not be read although Monit runs, in OPNsense's words. */
+  error?: string;
 }
 
 /**
@@ -215,6 +218,9 @@ export class MonitResource {
     if (response?.result && !response.result.includes('syntax OK') && response.result !== 'OK') {
       throw new Error('Monit reconfigure failed: ' + response.result);
     }
+    // Up to 26.1 there is no `status` when Monit is switched off and not running: nothing to apply.
+    if (response?.status === undefined && response?.result) return;
+    assertApplied(response, 'The Monit change');
   }
 
   // --- Read operations ---
@@ -264,29 +270,34 @@ export class MonitResource {
   }
 
   async getStatus(): Promise<MonitLiveStatus> {
-    const [statusResp, serviceResp] = await Promise.all([
-      this.client.getMonitStatus().catch(() => null),
-      this.client.getMonitServiceStatus().catch(() => null),
-    ]);
+    const service = await this.client.getMonitServiceStatus();
+    const running = service?.status === 'running';
+    // Without a running Monit there is nothing to ask for its services.
+    if (!running) return { running, services: [] };
 
-    const running = serviceResp?.status === 'running';
-
-    const services: MonitLiveStatus['services'] = [];
-    if (statusResp?.result?.service) {
-      const svcList = Array.isArray(statusResp.result.service)
-        ? statusResp.result.service
-        : [statusResp.result.service];
-      for (const svc of svcList) {
-        services.push({
-          name: svc.name || '',
-          status: svc.status !== undefined ? String(svc.status) : 'unknown',
-          type: svc.type !== undefined ? String(svc.type) : 'unknown',
-          monitored: svc.monitor !== '0' && svc.monitor !== 0,
-        });
-      }
+    // { result: 'ok', status: { service: [...] } }, or { result: 'failed', status: '<reason>' }.
+    // The client throws on 'failed'; keep OPNsense's reason next to `running`.
+    let answer: any;
+    try {
+      answer = await this.client.getMonitStatus();
+    } catch (error: any) {
+      const reason = error?.apiResponse?.status;
+      if (typeof reason !== 'string') throw error;
+      return { running, services: [], error: reason.replace(/\s+/g, ' ').trim() };
     }
+    if (typeof answer?.status === 'string') return { running, services: [], error: answer.status.replace(/\s+/g, ' ').trim() };
 
-    return { running, services };
+    // Converted from XML: one service is an object, several are a list, and attributes are apart.
+    const list = answer?.status?.service ?? [];
+    return {
+      running,
+      services: (Array.isArray(list) ? list : [list]).map((svc: any) => ({
+        name: String(svc.name ?? ''),
+        status: svc.status !== undefined ? String(svc.status) : 'unknown',
+        type: String(svc['@attributes']?.type ?? svc.type ?? 'unknown'),
+        monitored: svc.monitor !== undefined && String(svc.monitor) !== '0',
+      })),
+    };
   }
 
   // --- Service CRUD ---
@@ -336,20 +347,21 @@ export class MonitResource {
       throw new Error('No update fields provided');
     }
 
-    // Fetch current state and merge to avoid blanking fields
+    // OPNsense would create an item for an unknown UUID.
     const current = await this.client.getMonitService(uuid);
     if (!current?.service) {
       throw new Error(`Monit service ${uuid} not found`);
     }
 
-    const merged: Record<string, unknown> = { ...current.service };
-    if (data.enabled !== undefined) merged.enabled = data.enabled ? '1' : '0';
-    if (data.description !== undefined) merged.description = data.description;
-    if (data.address !== undefined) merged.address = data.address;
-    if (data.path !== undefined) merged.path = data.path;
-    if (data.tests !== undefined) merged.tests = data.tests.join(',');
+    // Only what changes: OPNsense keeps the rest, and refuses its own form's option lists.
+    const changes: Record<string, unknown> = {};
+    if (data.enabled !== undefined) changes.enabled = data.enabled ? '1' : '0';
+    if (data.description !== undefined) changes.description = data.description;
+    if (data.address !== undefined) changes.address = data.address;
+    if (data.path !== undefined) changes.path = data.path;
+    if (data.tests !== undefined) changes.tests = data.tests.join(',');
 
-    const response = await this.client.setMonitService(uuid, merged) as MonitMutationResponse;
+    const response = await this.client.setMonitService(uuid, changes) as MonitMutationResponse;
     if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update Monit service: ' + JSON.stringify(response));
     }
@@ -399,18 +411,19 @@ export class MonitResource {
       throw new Error('No update fields provided');
     }
 
-    // Fetch current state and merge
+    // OPNsense would create an item for an unknown UUID.
     const current = await this.client.getMonitTest(uuid);
     if (!current?.test) {
       throw new Error(`Monit test ${uuid} not found`);
     }
 
-    const merged: Record<string, unknown> = { ...current.test };
-    if (data.condition !== undefined) merged.condition = data.condition;
-    if (data.action !== undefined) merged.action = data.action;
-    if (data.path !== undefined) merged.path = data.path;
+    // Only what changes: OPNsense keeps the rest, and refuses its own form's option lists.
+    const changes: Record<string, unknown> = {};
+    if (data.condition !== undefined) changes.condition = data.condition;
+    if (data.action !== undefined) changes.action = data.action;
+    if (data.path !== undefined) changes.path = data.path;
 
-    const response = await this.client.setMonitTest(uuid, merged) as MonitMutationResponse;
+    const response = await this.client.setMonitTest(uuid, changes) as MonitMutationResponse;
     if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update Monit test: ' + JSON.stringify(response));
     }
@@ -467,21 +480,22 @@ export class MonitResource {
       throw new Error('No update fields provided');
     }
 
-    // Fetch current state and merge
+    // OPNsense would create an item for an unknown UUID.
     const current = await this.client.getMonitAlert(uuid);
     if (!current?.alert) {
       throw new Error(`Monit alert ${uuid} not found`);
     }
 
-    const merged: Record<string, unknown> = { ...current.alert };
-    if (data.enabled !== undefined) merged.enabled = data.enabled ? '1' : '0';
-    if (data.events !== undefined) merged.events = data.events.join(',');
-    if (data.notOn !== undefined) merged.noton = data.notOn ? '1' : '0';
-    if (data.format !== undefined) merged.format = data.format;
-    if (data.reminder !== undefined) merged.reminder = data.reminder;
-    if (data.description !== undefined) merged.description = data.description;
+    // Only what changes: OPNsense keeps the rest, and refuses its own form's option lists.
+    const changes: Record<string, unknown> = {};
+    if (data.enabled !== undefined) changes.enabled = data.enabled ? '1' : '0';
+    if (data.events !== undefined) changes.events = data.events.join(',');
+    if (data.notOn !== undefined) changes.noton = data.notOn ? '1' : '0';
+    if (data.format !== undefined) changes.format = data.format;
+    if (data.reminder !== undefined) changes.reminder = data.reminder;
+    if (data.description !== undefined) changes.description = data.description;
 
-    const response = await this.client.setMonitAlert(uuid, merged) as MonitMutationResponse;
+    const response = await this.client.setMonitAlert(uuid, changes) as MonitMutationResponse;
     if (response?.result !== 'saved' && !isDryRunResponse(response)) {
       throw new Error('Failed to update Monit alert: ' + JSON.stringify(response));
     }

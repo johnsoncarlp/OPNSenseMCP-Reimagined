@@ -7,6 +7,7 @@
 // handled by list_dhcp_leases; this resource covers the Kea configuration
 // that has no ISC-shaped equivalent: subnets and per-subnet reservations.
 import { OPNSenseAPIClient } from '../../../api/client.js';
+import { assertApplied } from '../../apply.js';
 
 export interface KeaSubnet {
   uuid: string;
@@ -150,7 +151,7 @@ export class KeaDhcpResource {
   }
 
   async apply(): Promise<void> {
-    await this.client.post('/kea/service/reconfigure', {});
+    assertApplied(await this.client.post('/kea/service/reconfigure', {}), 'The reservation change');
   }
 
   static pickSubnet(subnets: KeaSubnet[], ip: string, wanted?: string): KeaSubnet {

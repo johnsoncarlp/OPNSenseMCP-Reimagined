@@ -37,7 +37,8 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          tag: { type: 'string', description: 'VLAN tag number' }
+          tag: { type: 'string', description: 'VLAN tag number' },
+          interface: { type: 'string', description: 'Parent interface (e.g., igc3). Needed when several have this tag' }
         },
         required: ['tag']
       },
@@ -50,7 +51,7 @@ export default defineFeature({
             'tag parameter is required'
           );
         }
-        const vlan = await res.vlans.findByTag(args.tag as string);
+        const vlan = await res.vlans.findByTag(args.tag as string, args.interface as string | undefined);
         if (!vlan) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -116,7 +117,8 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          tag: { type: 'string', description: 'VLAN tag to delete' }
+          tag: { type: 'string', description: 'VLAN tag to delete' },
+          interface: { type: 'string', description: 'Parent interface (e.g., igc3). Needed when several have this tag' }
         },
         required: ['tag']
       },
@@ -131,7 +133,7 @@ export default defineFeature({
         }
 
         try {
-          await res.vlans.deleteByTag(args.tag as string);
+          await res.vlans.deleteByTag(args.tag as string, args.interface as string | undefined);
           return {
             content: [{
               type: 'text',
@@ -153,7 +155,8 @@ export default defineFeature({
         type: 'object',
         properties: {
           tag: { type: 'string', description: 'VLAN tag' },
-          description: { type: 'string', description: 'New description' }
+          description: { type: 'string', description: 'New description' },
+          interface: { type: 'string', description: 'Parent interface (e.g., igc3). Needed when several have this tag' }
         },
         required: ['tag', 'description']
       },
@@ -168,7 +171,7 @@ export default defineFeature({
         }
 
         try {
-          const vlan = await res.vlans.findByTag(args.tag as string);
+          const vlan = await res.vlans.findByTag(args.tag as string, args.interface as string | undefined);
           if (!vlan || !vlan.uuid) {
             throw new Error(`VLAN ${args.tag} not found`);
           }

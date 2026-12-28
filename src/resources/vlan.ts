@@ -4,6 +4,7 @@
 
 // VLAN Resource Implementation
 import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../api/client.js';
+import { assertApplied } from './apply.js';
 
 export interface VlanConfig {
   uuid?: string;
@@ -41,22 +42,31 @@ export class VlanResource {
     return null;
   }
 
+  /** The device of a VLAN's parent: rows show it as `igc1 (00:00:5e:00:53:01) [LAN]`. */
+  private static parentOf(vlan: VlanConfig): string {
+    return String(vlan.if ?? '').split(' ')[0];
+  }
+
   /**
-   * Find VLAN by tag
+   * Find a VLAN by tag, and by its parent interface when the tag is used on
+   * several: it is unique per parent only.
    */
-  async findByTag(tag: string): Promise<VlanConfig | null> {
-    const vlans = await this.list();
-    return vlans.find(v => v.tag === tag) || null;
+  async findByTag(tag: string, parent?: string): Promise<VlanConfig | null> {
+    const hits = (await this.list()).filter(v => String(v.tag) === String(tag) && (!parent || VlanResource.parentOf(v) === parent));
+    if (hits.length > 1) {
+      throw new Error(`VLAN ${tag} exists on several interfaces: ${hits.map(VlanResource.parentOf).join(', ')}. Name the one you mean in "interface".`);
+    }
+    return hits[0] ?? null;
   }
 
   /**
    * Create a new VLAN
    */
   async create(config: VlanConfig): Promise<{ uuid: string; success: boolean }> {
-    // Check if VLAN tag already exists
-    const existing = await this.findByTag(config.tag);
+    // The tag is unique per parent interface.
+    const existing = await this.findByTag(config.tag, config.if);
     if (existing) {
-      throw new Error(`VLAN ${config.tag} already exists with UUID ${existing.uuid}`);
+      throw new Error(`VLAN ${config.tag} already exists on ${config.if} with UUID ${existing.uuid}`);
     }
 
     // Prepare VLAN data
@@ -74,30 +84,35 @@ export class VlanResource {
 
     if (response.uuid) {
       // Apply changes
-      await this.client.applyVlanChanges();
+      await this.apply();
       return { uuid: response.uuid, success: true };
     }
 
-    throw new Error('Failed to create VLAN');
+    throw new Error(`Failed to create VLAN: ${JSON.stringify(response?.validations ?? response)}`);
   }
 
   /**
    * Update a VLAN
    */
   async update(uuid: string, config: Partial<VlanConfig>): Promise<boolean> {
-    const existing = await this.get(uuid);
+    const existing: any = await this.get(uuid);
     if (!existing) {
       throw new Error(`VLAN ${uuid} not found`);
     }
 
-    const updatedData = {
-      ...existing,
-      ...config,
-      uuid: undefined // Remove UUID from data
-    };
-
-    await this.client.setVlan(uuid, updatedData);
-    await this.client.applyVlanChanges();
+    // OPNsense derives the device name from the posted `if`, `tag` and
+    // `vlanif`, so these go along with every change. The form holds
+    // selections as options: send the selected key.
+    const selected = (field: any) => (field && typeof field === 'object'
+      ? Object.keys(field).find(k => Number(field[k]?.selected) === 1) ?? '' : String(field ?? ''));
+    const { uuid: _uuid, ...changes } = config;
+    const response = await this.client.setVlan(uuid, {
+      if: selected(existing.if), tag: String(existing.tag), vlanif: String(existing.vlanif ?? ''), ...changes,
+    });
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) {
+      throw new Error(`OPNsense refused the change: ${JSON.stringify(response?.validations ?? response)}`);
+    }
+    await this.apply();
     return true;
   }
 
@@ -105,20 +120,27 @@ export class VlanResource {
    * Delete a VLAN
    */
   async delete(uuid: string): Promise<boolean> {
-    await this.client.delVlan(uuid);
-    await this.client.applyVlanChanges();
+    const response = await this.client.delVlan(uuid);
+    if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
+      throw new Error(`OPNsense did not delete the VLAN: ${JSON.stringify(response?.validations ?? response)}`);
+    }
+    await this.apply();
     return true;
   }
 
   /**
    * Delete VLAN by tag
    */
-  async deleteByTag(tag: string): Promise<boolean> {
-    const vlan = await this.findByTag(tag);
+  async deleteByTag(tag: string, parent?: string): Promise<boolean> {
+    const vlan = await this.findByTag(tag, parent);
     if (!vlan || !vlan.uuid) {
-      throw new Error(`VLAN ${tag} not found`);
+      throw new Error(`VLAN ${tag} not found${parent ? ` on ${parent}` : ''}`);
     }
     return this.delete(vlan.uuid);
+  }
+
+  private async apply(): Promise<void> {
+    assertApplied(await this.client.applyVlanChanges(), 'The VLAN change');
   }
 
   /**
