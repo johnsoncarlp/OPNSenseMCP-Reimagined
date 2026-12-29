@@ -30,6 +30,27 @@ describe('FirmwareResource', () => {
     const f = new FirmwareResource(mock({ '/core/snapshots/search': { total: 2, rows: [null, null] } }) as any);
     expect(await f.listSnapshots()).toEqual([]);
   });
+
+  // The search leaves notes out on every release; get/<uuid> has them from 26.1 on (#269).
+  const uuid = 'aaaaaaaa-0000-4000-8000-000000000003';
+  const withNotes = (note?: string) => new FirmwareResource(mock({
+    '/core/snapshots/is_supported': { supported: true },
+    '/core/snapshots/search': { rows: [{ uuid, name: 'before-update', active: '-' }] },
+    [`/core/snapshots/get/${uuid}`]: { uuid, name: 'before-update', ...(note === undefined ? {} : { note }) },
+    '/core/snapshots/add': { status: 'ok' },
+  }) as any);
+
+  it('shows the note of a snapshot', async () => {
+    expect(await withNotes('26.7.10').listSnapshots()).toMatchObject([{ name: 'before-update', note: '26.7.10' }]);
+    expect(await withNotes().listSnapshots()).toMatchObject([{ name: 'before-update', note: '' }]);
+  });
+
+  it('says when OPNsense did not keep the note', async () => {
+    expect(await withNotes('26.7.10').createSnapshot('before-update', '26.7.10')).toEqual({ dryRun: false, name: 'before-update', uuid });
+    expect((await withNotes().createSnapshot('before-update', '26.7.10')).warning).toMatch(/from 26\.1 on/);
+    expect((await withNotes('26.7').createSnapshot('before-update', '26.7.10')).warning).toMatch(/shortened the note to: 26\.7$/);
+    expect(await withNotes().createSnapshot('before-update')).toEqual({ dryRun: false, name: 'before-update', uuid });
+  });
 });
 
 describe('firmware status', () => {

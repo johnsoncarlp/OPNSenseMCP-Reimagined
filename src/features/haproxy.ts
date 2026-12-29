@@ -612,7 +612,7 @@ export default defineFeature({
     },
     {
       name: 'haproxy_backend_health',
-      description: 'Get health status of a specific backend',
+      description: 'Get the state of each server of a backend, as HAProxy reports it (up, down, maint, drain, no check)',
       inputSchema: {
         type: 'object',
         properties: {

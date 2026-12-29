@@ -65,7 +65,7 @@ export default defineFeature({
     },
     {
       name: 'list_snapshots',
-      description: "ZFS boot-environment snapshots (name, created, size, which one is active)",
+      description: "ZFS boot-environment snapshots (name, created, size, note, which one is active)",
       inputSchema: {
         "type": "object",
         "properties": {}
@@ -86,7 +86,7 @@ export default defineFeature({
           },
           "note": {
             "type": "string",
-            "description": "Note"
+            "description": "Note (kept from OPNsense 26.1 on)"
           }
         }
       },

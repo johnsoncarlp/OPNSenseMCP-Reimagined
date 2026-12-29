@@ -46,13 +46,21 @@ export class FirmwareResource {
   async listSnapshots(): Promise<any[]> {
     const res: any = await this.client.search('/core/snapshots/search', { current: 1, rowCount: -1 });
     // Without ZFS, 26.7.11 answers with a row count and null rows.
-    return (res?.rows ?? []).filter((r: any) => r && typeof r === 'object').map((r: any) => ({
+    const rows = (res?.rows ?? []).filter((r: any) => r && typeof r === 'object');
+    return Promise.all(rows.map(async (r: any) => ({
       uuid: r.uuid, name: r.name, created: r.created_str ?? r.created, size: r.size,
-      active: r.active && r.active !== '-' ? r.active : '', note: r.note ?? '',
-    }));
+      active: r.active && r.active !== '-' ? r.active : '', note: await this.snapshotNote(r.uuid) ?? '',
+    })));
   }
 
-  async createSnapshot(name?: string, note?: string): Promise<{ dryRun: boolean; name: string; uuid?: string }> {
+  /** The list leaves notes out; one snapshot has its note, from 26.1 on. undefined = this release keeps none. */
+  private async snapshotNote(uuid: unknown): Promise<string | undefined> {
+    if (!UUID_RE.test(String(uuid))) return undefined;
+    const res: any = await this.client.get(`/core/snapshots/get/${uuid}`);
+    return typeof res?.note === 'string' ? res.note : undefined;
+  }
+
+  async createSnapshot(name?: string, note?: string): Promise<{ dryRun: boolean; name: string; uuid?: string; warning?: string }> {
     if (!(await this.snapshotsSupported())) throw new Error('Snapshots need a ZFS install; this firewall does not support them.');
     const snap = name || `mcp-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 13)}`;
     if (!/^[A-Za-z0-9._-]+$/.test(snap)) throw new Error('Snapshot names may contain letters, digits, dot, dash and underscore only.');
@@ -61,7 +69,8 @@ export class FirmwareResource {
     if (res?.status && res.status !== 'ok') throw new Error(`Snapshot not created: ${JSON.stringify(res)}`);
     const created = (await this.listSnapshots()).find(s => s.name === snap);
     if (!created) throw new Error(`Snapshot ${snap} was not found after creating it: ${JSON.stringify(res)}`);
-    return { dryRun: false, name: snap, uuid: created.uuid };
+    return { dryRun: false, name: snap, uuid: created.uuid,
+      ...(note && created.note !== note ? { warning: created.note ? `OPNsense shortened the note to: ${created.note}` : 'The note was not kept: OPNsense stores notes from 26.1 on.' } : {}) };
   }
 
   async deleteSnapshot(id: string): Promise<{ dryRun: boolean; name: string }> {

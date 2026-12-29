@@ -279,10 +279,10 @@ export interface HAProxyStats {
       queuedRequests: number;
       health: {
         [serverName: string]: {
-          status: 'up' | 'down' | 'maint';
+          /** As HAProxy says it, in lower case: up, down, maint, drain, no check, up 1/3 */
+          status: string;
           lastCheck: string;
           weight: number;
-          checksPassed: number;
           checksFailed: number;
         };
       };
@@ -1177,12 +1177,12 @@ export class HAProxyResource {
   }
 
   async getBackendHealth(backendName: string): Promise<any> {
-    try {
-      const stats = await this.getStats();
-      return stats.backends[backendName]?.health || {};
-    } catch (error) {
-      throw new Error(`Failed to get backend health: ${error}`);
+    const { backends } = await this.getStats();
+    if (!Object.hasOwn(backends, backendName)) {
+      const names = Object.keys(backends);
+      throw new Error(`HAProxy runs no backend "${backendName}". ${names.length ? `It runs: ${names.join(', ')}.` : 'It reports no backends: it is off, or none is in use.'}`);
     }
+    return backends[backendName].health;
   }
 
   // Helper Methods
@@ -1560,12 +1560,9 @@ export class HAProxyResource {
       } else {
         // Individual server row.
         stats.backends[row.pxname].health[row.svname] = {
-          status: row.status === 'UP' ? 'up' : row.status === 'DOWN' ? 'down' : 'maint',
+          status: String(row.status || 'unknown').toLowerCase(),
           lastCheck: row.check_status || '',
           weight: toNumber(row.weight),
-          // HAProxy's stat CSV only exposes a failure counter (chkfail);
-          // there is no corresponding "checks passed" counter.
-          checksPassed: 0,
           checksFailed: toNumber(row.chkfail)
         };
       }
