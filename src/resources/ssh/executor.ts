@@ -77,6 +77,10 @@ export interface BatchCommandResult {
  */
 export const RESTORE_TIMEOUT_MS = 300_000;
 
+/** After the exit status: how long without output counts as the end, and how long to wait at most. */
+const EXIT_QUIET_MS = 1000;
+const EXIT_OUTPUT_MAX_MS = 10_000;
+
 // The commands execute() accepts, by exact name.
 const COMMAND_WHITELIST = [
   'configctl',
@@ -488,8 +492,7 @@ export class SSHExecutor extends EventEmitter {
             });
           }
 
-          stream.on('close', (code: number, signal?: string) => {
-            clearTimeout(timer);
+          SSHExecutor.onEnd(stream, () => clearTimeout(timer), (code: number, signal?: string) => {
             if (!timedOut) {
               const duration = Date.now() - startTime;
               const result: CommandResult = {
@@ -617,8 +620,7 @@ export class SSHExecutor extends EventEmitter {
         stream.stderr?.on('error', (e: Error) => { clearTimeout(timer); if (!done) reject(e); });
         stream.on('data', (d: Buffer) => { stdout += d.toString(); });
         stream.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });
-        stream.on('close', (code: number, signal?: string) => {
-          clearTimeout(timer);
+        SSHExecutor.onEnd(stream, () => clearTimeout(timer), (code: number, signal?: string) => {
           if (done) return;
           resolve({ ...base, success: code === 0, stdout: stdout.trim(), stderr: stderr.trim(),
             exitCode: code, signal, duration: Date.now() - start });
@@ -626,6 +628,41 @@ export class SSHExecutor extends EventEmitter {
         stream.end(script);
       });
     });
+  }
+
+  /**
+   * Call `finish` once, when the command has ended. That is not always when the
+   * channel closes: a service that the command started (Kea, by rc.reload_all)
+   * can keep it open for as long as it runs. The exit status comes at the real
+   * end, but output may still follow it: so wait for a quiet moment, not forever.
+   */
+  private static onEnd(stream: ClientChannel, ended: () => void, finish: (code: number, signal?: string) => void): void {
+    let finished = false;
+    let quiet: NodeJS.Timeout | undefined;
+    const end = (code: number, signal?: string) => {
+      clearTimeout(quiet);
+      if (finished) return;
+      finished = true;
+      ended();
+      finish(code, signal);
+    };
+    stream.on('exit', (code: number, signal?: string) => {
+      if (finished) return;
+      ended();
+      const latest = Date.now() + EXIT_OUTPUT_MAX_MS;
+      const wait = () => {
+        clearTimeout(quiet);
+        if (finished) return;
+        quiet = setTimeout(() => {
+          end(code, signal);
+          try { stream.close(); } catch { /* already closed */ }
+        }, Math.max(0, Math.min(EXIT_QUIET_MS, latest - Date.now())));
+      };
+      wait();
+      stream.on('data', wait);
+      stream.stderr?.on('data', wait);
+    });
+    stream.on('close', end);
   }
 
   /**
