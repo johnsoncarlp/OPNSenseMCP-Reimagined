@@ -83,8 +83,8 @@ case 'add_pf':
     if (count(find_by_descr($rules, $d))) { fail("a port forward described '$d' exists already"); }
     $if = pick_interface((string)$req['interface']);
     // Only these have an "<interface>ip"; OPNsense switches a rule with an unknown destination off.
-    if (($req['destination'] ?? '') === '' && !preg_match('/^(wan|lan|opt[0-9]+)$/', $if)) {
-        fail("'$if' has no address of its own: give the destination the port forward is for");
+    if (empty($req['destination']) && !preg_match('/^(wan|lan|opt[0-9]+)$/', $if)) {
+        fail("'$if' is a group and has no address of its own: choose one interface, or add the rule in the web interface");
     }
     $e = [
         'interface' => $if, 'ipprotocol' => 'inet', 'descr' => $d,

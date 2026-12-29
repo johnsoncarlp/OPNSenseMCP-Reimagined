@@ -155,17 +155,25 @@ export class RuleOrderResource {
 
   /**
    * The rules that apply to an interface: a test, and what to say about it.
-   * OPNsense knows which groups the interface is in and which rules exclude it,
-   * except for the groups it makes itself: pf puts every WireGuard and OpenVPN
-   * device in one, but the search does not know their members.
+   * OPNsense knows which groups the interface is in, except for those it makes
+   * itself: pf puts every WireGuard and OpenVPN device in one, but the search
+   * does not know their members. For a rule on every interface but the given ones
+   * (interfacenot), the search is right from 26.1 on (`knowsInverted`); before,
+   * it lists the rule for exactly the interfaces it excludes.
    */
-  private async applying(iface: string, choices: Record<string, any>): Promise<{ applies: (r: any) => boolean; note: string }> {
+  private async applying(iface: string, choices: Record<string, any>, knowsInverted: boolean): Promise<{ applies: (r: any) => boolean; note: string }> {
     const on = async (id: string) => new Set<string>(((await this.client.search<any>('/firewall/filter/search_rule', {
       current: 1, rowCount: -1, show_all: '1', interface: id,
     }))?.rows ?? []).map(rowKey));
     const own = await on(iface);
+    const inverted = (r: any) => !['', '0', 'false'].includes(String(r.interfacenot ?? ''));
+    const applying = (byGroup: Set<string>[]) => (r: any) => {
+      const lists = [own, ...byGroup].map(rules => rules.has(rowKey(r)));
+      if (!inverted(r)) return lists.some(Boolean);
+      return knowsInverted ? lists.every(Boolean) : !lists.some(Boolean);
+    };
     const vpn = Object.keys(VPN_GROUPS).filter(id => Object.hasOwn(choices, id));
-    if (!vpn.length || !/^(wan|lan|opt\d+)$/.test(iface)) return { applies: r => own.has(rowKey(r)), note: '' };
+    if (!vpn.length || !/^(wan|lan|opt\d+)$/.test(iface)) return { applies: applying([]), note: '' };
 
     // The device tells the group. Unknown (no privilege, or no device now): show the rules rather than hide them.
     const label = String(choices[iface]?.value ?? '').toLowerCase();
@@ -175,12 +183,9 @@ export class RuleOrderResource {
     const device = Object.entries(names ?? {}).find(([, name]) => String(name).toLowerCase() === label)?.[0];
     const groups = vpn.filter(id => device === undefined || VPN_GROUPS[id].test(device));
     const byGroup = await Promise.all(groups.map(on));
-    const inGroup = (r: any) => byGroup.some(rules => rules.has(rowKey(r)));
-    const excludes = (r: any) => String(r.interfacenot ?? '') === '1';
     return {
-      applies: r => own.has(rowKey(r))
-        ? !(device !== undefined && groups.length && excludes(r) && !inGroup(r))   // "not on WireGuard"
-        : inGroup(r) && !excludes(r),                                             // "not on this interface"
+      // Not known to be in the group: a rule on every interface but the group stays listed.
+      applies: device === undefined ? r => (inverted(r) ? applying([]) : applying(byGroup))(r) : applying(byGroup),
       note: device === undefined
         ? ` The rules on ${groups.join(' and ')} are listed too, but apply only if this is such an interface, which could not be checked: ${unknown}.` : '',
     };
@@ -195,7 +200,8 @@ export class RuleOrderResource {
     ]);
     const iface = opts.interface ? choose('interface', opts.interface.trim(), choices) : undefined;
     // From 26.1 on every search has all rules, automatic ones included.
-    const counters = await this.counters((rulesRes?.rows ?? []).some((r: any) => r.legacy));
+    const since261 = (rulesRes?.rows ?? []).some((r: any) => r.legacy);
+    const counters = await this.counters(since261);
     if (opts.unusedOnly && !counters.stats) {
       throw new Error(`Cannot tell which rules are unused: the packet counters could not be read: ${counters.error}`);
     }
@@ -214,7 +220,7 @@ export class RuleOrderResource {
 
     if (!opts.includeAutomatic) rules = rules.filter(r => r.tier !== 'automatic');
     if (iface) {
-      const { applies, note } = await this.applying(iface, choices);
+      const { applies, note } = await this.applying(iface, choices, since261);
       const applied = new Set(rows.filter(applies).map(r => String(r.uuid)));
       rules = rules.filter(r => applied.has(r.uuid));
       missing += note;

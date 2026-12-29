@@ -8,7 +8,7 @@ import { LEGACY_NAT_PHP } from '../../../src/resources/firewall/nat-legacy-scrip
 
 it('add_pf refuses an interface without an address of its own when no destination is given', () => {
   const body = LEGACY_NAT_PHP.split("case 'add_pf':")[1].split("\ncase '")[0];
-  const check = body.indexOf("($req['destination'] ?? '') === '' && !preg_match('/^(wan|lan|opt[0-9]+)$/', $if)");
+  const check = body.indexOf("empty($req['destination']) && !preg_match('/^(wan|lan|opt[0-9]+)$/', $if)");
   expect(check).toBeGreaterThan(body.indexOf('$if = pick_interface('));
   expect(check).toBeLessThan(body.indexOf('$rules[] = $e'));
 });

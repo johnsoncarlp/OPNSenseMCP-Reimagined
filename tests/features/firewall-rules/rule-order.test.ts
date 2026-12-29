@@ -102,6 +102,22 @@ describe('interface filter and counters', () => {
     expect(await fw({ stats, searchStats: false }).text('list_firewall_rule_order', { unusedOnly: true })).toMatch(/Cannot tell which rules are unused/);
   });
 
+  // Up to 25.7 the search lists a rule "not on wan" for wan, and only there.
+  it.each([['wan', ['not lan', 'own wan']], ['lan', ['not wan', 'own lan']], ['opt7', ['not wan', 'not lan']]])('25.x: rules with an inverted interface, for %s', async (iface, want) => {
+    const legacy = { legacy: true };
+    const RULES = [
+      rule('not wan', '200000', 'wan', { ...legacy, interfacenot: '1' }), rule('not lan', '200001', 'opt6,lan', { ...legacy, interfacenot: '1' }),
+      rule('own wan', '400000', 'wan', legacy), rule('own lan', '400001', 'lan', legacy),
+    ];
+    const h = featureHarness(rulesFeature, { api: {
+      'GET /firewall/filter/get': { filter: { rules: { rule: {} } } },
+      'GET /firewall/filter/getRule': { rule: { interface: Object.fromEntries(['wan', 'lan', 'opt6', 'opt7'].map(id => [id, { value: id.toUpperCase(), selected: 0 }])) } },
+      'GET /firewall/filter/search_rule': (q: any) => ({ rows: q.show_all && q.interface ? RULES.filter(r => r.interface.split(',').includes(q.interface)) : [] }),
+      'GET /firewall/filter_util/rule_stats': { stats: {} },
+    } });
+    expect(names(await list(h, { interface: iface }))).toEqual(want);
+  });
+
   // OPNsense puts every WireGuard device in the group wireguard, but its search does not know the members.
   describe('the groups OPNsense makes itself', () => {
     const LABELS: Record<string, string> = { opt7: 'Tunnel', lan: 'LAN', wireguard: 'WireGuard (Group)', openvpn: 'OpenVPN (Group)' };

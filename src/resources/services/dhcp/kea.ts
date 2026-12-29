@@ -85,7 +85,7 @@ export class KeaDhcpResource {
     const states: Record<string, string> = { '0': 'active', '1': 'declined', '2': 'expired-reclaimed' };
     let rows: any[] = res?.rows ?? [];
     if (opts.interface) {
-      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => [r.if, r.if_descr, r.if_name], 'leases'));
+      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => ({ identifier: r.if_name, device: r.if, description: r.if_descr }), 'leases'));
     }
     return rows.map((r: any) => ({
       address: String(r.address ?? ''),

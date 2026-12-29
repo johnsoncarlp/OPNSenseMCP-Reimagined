@@ -11,7 +11,7 @@ const arp = (ip: string, intf: string, name: string) => ({ ip, mac: '02:00:00:00
 const harness = (opts: HarnessOptions = {}) => featureHarness(devices, { ...opts, api: {
   'GET /diagnostics/interface/search_arp': { rows: [arp('192.0.2.1', 'igc3', 'LAN'), arp('192.0.2.2', 'vlan0.20', 'Guest net')] },
   'GET /diagnostics/interface/get_interface_names': { igc3: 'LAN', 'vlan0.20': 'Guest net', igc0: 'WAN' },
-  'GET /interfaces/overview/interfacesInfo': { rows: [{ identifier: 'lan', device: 'igc3' }, { identifier: 'opt1', device: 'vlan0.20' }, { identifier: 'wan', device: 'igc0' }] },
+  'GET /interfaces/overview/interfacesInfo': { rows: [{ identifier: 'lan', device: 'igc3', description: 'LAN' }, { identifier: 'opt1', device: 'vlan0.20', description: 'Guest net' }, { identifier: 'wan', device: 'igc0', description: 'WAN' }] },
 } });
 const find = (name: string, opts?: HarnessOptions) => harness(opts).text('find_arp_by_interface', { interface: name });
 
@@ -28,7 +28,7 @@ describe('find_arp_by_interface', () => {
 
   it('says there are none only for an interface that exists', async () => {
     expect(await find('wan')).toMatch(/No ARP entries found/);
-    expect(await find('lann')).toMatch(/There is no interface "lann"\. Known: igc3 \(LAN\)/);
+    expect(await find('lann')).toMatch(/There is no interface "lann"\. Known: lan \(igc3, LAN\), opt1 \(vlan0\.20, Guest net\)/);
   });
 
   it('says why an identifier cannot be looked up without the privilege for it', async () => {
@@ -41,7 +41,7 @@ describe('find_arp_by_interface', () => {
     const allowed = /^\/(diagnostics\/interface\/search_arp|interfaces\/overview)/;
     expect(await find('opt1', { allowed })).toContain('192.0.2.2');
     expect(await find('wan', { allowed })).toMatch(/No ARP entries found/);
-    expect(await find('lann', { allowed })).toMatch(/There is no interface "lann"\. Known: lan \(igc3\), opt1 \(vlan0\.20\), wan \(igc0\)/);
+    expect(await find('lann', { allowed })).toMatch(/whether that interface exists could not be checked\. Known: lan \(igc3, LAN\), opt1 \(vlan0\.20, Guest net\), wan .*Live View/);
   });
 });
 

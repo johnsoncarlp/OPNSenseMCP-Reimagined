@@ -134,7 +134,7 @@ export class DhcpLeaseResource {
    */
   async getInterfaceLeases(interfaceName: string): Promise<DhcpLease[]> {
     const leases = await this.listLeases();
-    return leases.filter(await onInterface(this.client, interfaceName, leases, l => [l.if, l.interface, l.device], 'leases'));
+    return leases.filter(await onInterface(this.client, interfaceName, leases, l => ({ identifier: l.if === l.device ? undefined : l.if, device: l.device, description: l.interface }), 'leases'));
   }
 
   /**

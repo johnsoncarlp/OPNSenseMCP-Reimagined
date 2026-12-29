@@ -183,7 +183,7 @@ export class GatewayResource {
     let rows: any[] = Array.isArray(res) ? res : (res?.rows ?? []);
     if (opts.family) rows = rows.filter(r => r.proto === opts.family);
     if (opts.interface) {
-      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => [r.netif, r.intf_description], 'routes'));
+      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => ({ device: r.netif, description: r.intf_description }), 'routes'));
     }
     if (opts.destination) rows = rows.filter(r => String(r.destination).includes(opts.destination!));
     return rows.map(r => ({

@@ -112,3 +112,26 @@ describe('a key that may not list the interfaces', () => {
     expect(text).not.toContain('host2');
   });
 });
+
+describe('one interface is described with the identifier of another', () => {
+  // lan was renamed "Home", and opt1 is described "LAN".
+  const api: ApiReplies = {
+    'GET /diagnostics/interface/get_interface_names': { igb0: 'Home', igb1: 'LAN' },
+    'GET /interfaces/overview/interfacesInfo': { rows: [{ identifier: 'lan', device: 'igb0', description: 'Home' }, { identifier: 'opt1', device: 'igb1', description: 'LAN' }] },
+    'GET /kea/leases4/search': { rows: [lease(1, 'lan', 'Home', 'igb0'), lease(2, 'opt1', 'LAN', 'igb1')] },
+    'GET /diagnostics/interface/search_arp': { rows: [
+      { ip: '192.0.2.1', mac: '02:00:00:00:00:01', intf: 'igb0', intf_description: 'Home' }, { ip: '192.0.2.2', mac: '02:00:00:00:00:02', intf: 'igb1', intf_description: 'LAN' }] },
+  };
+  it.each(['list_kea_leases', 'list_dhcp_leases', 'find_arp_by_interface'].flatMap(tool => [['Home', 1], ['igb0', 1], ['lan', 1], ['opt1', 2], ['igb1', 2]].map(([name, host]) => [tool, name, host] as [string, string, number])))('%s %s: the rows of one interface', async (tool, name, host) => {
+    const t = TOOLS.find(x => x.definition.name === tool)!;
+    const text = await featureHarness(t.feature, { api }).text(tool, { interface: name });
+    expect(text).toMatch(new RegExp(`192\\.0\\.2\\.${host}\\b`));
+    expect(text).not.toMatch(new RegExp(`192\\.0\\.2\\.${3 - host}\\b`));
+  });
+
+  it('"lan" without leases there is no reason to show those of opt1', async () => {
+    const t = TOOLS.find(x => x.definition.name === 'list_kea_leases')!;
+    const text = await featureHarness(t.feature, { api: { ...api, 'GET /kea/leases4/search': { rows: [lease(2, 'opt1', 'LAN', 'igb1')] } } }).text('list_kea_leases', { interface: 'lan' });
+    expect(text).not.toContain('192.0.2.2');
+  });
+});

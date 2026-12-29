@@ -103,7 +103,7 @@ export class FirewallLogResource {
     const names = await this.interfaceNames();
     const all = rows.map(r => FirewallLogResource.toEntry(r, names));
     const { interface: wanted, ...others } = filter;
-    const here = wanted ? await onInterface(this.client, wanted, all, e => [e.interface, e.interfaceName], 'log lines') : () => true;
+    const here = wanted ? await onInterface(this.client, wanted, all, e => ({ device: e.interface, description: e.interfaceName }), 'log lines') : () => true;
     const entries = all.filter(e => here(e) && FirewallLogResource.matches(e, others));
     if (entries.length || !all.length) return { scanned: rows.length, entries };
     // Without this, "none" reads as "nothing was blocked".

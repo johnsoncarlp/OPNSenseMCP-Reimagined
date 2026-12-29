@@ -147,7 +147,7 @@ export class ArpTableResource {
    */
   async findByInterface(interfaceName: string): Promise<ArpEntry[]> {
     const entries = await this.list();
-    return entries.filter(await onInterface(this.client, interfaceName, entries, e => [e.interface, e.interfaceName], 'ARP entries'));
+    return entries.filter(await onInterface(this.client, interfaceName, entries, e => ({ device: e.interface, description: e.interfaceName }), 'ARP entries'));
   }
 
   /**

@@ -5,7 +5,16 @@
 // identifier (opt1). What OPNsense lists by interface seldom has all three.
 import type { OPNSenseAPIClient } from '../../api/client.js';
 
+export interface InterfaceNames { identifier?: unknown; device?: unknown; description?: unknown }
+/** In the order that decides when a name fits two interfaces, as OPNsense's identifiers are the fixed ones. */
+const KINDS = ['identifier', 'device', 'description'] as const;
+
 const lower = (name: unknown) => String(name ?? '').trim().toLowerCase();
+/** At least one name in common, and none that differs. Only names of one kind compare: opt1 can be described "LAN". */
+const same = (a: InterfaceNames, b: InterfaceNames) => {
+  const both = KINDS.filter(kind => lower(a[kind]) && lower(b[kind]));
+  return both.length > 0 && both.every(kind => lower(a[kind]) === lower(b[kind]));
+};
 
 /**
  * A test for the rows of the interface `wanted`, by any of its names in any
@@ -13,47 +22,52 @@ const lower = (name: unknown) => String(name ?? '').trim().toLowerCase();
  * (ISC leases have no device). A name that no interface has is an error: an
  * empty list would read as "nothing there". `what` names the rows.
  */
-export async function onInterface<T>(client: OPNSenseAPIClient, wanted: string, rows: T[], namesOf: (row: T) => unknown[], what: string): Promise<(row: T) => boolean> {
+export async function onInterface<T>(client: OPNSenseAPIClient, wanted: string, rows: T[], namesOf: (row: T) => InterfaceNames, what: string): Promise<(row: T) => boolean> {
   const want = lower(wanted);
-  const names = new Set([want]);
-  const has = (list: unknown[]) => list.some(name => lower(name) && names.has(lower(name)));
-  const add = (list: unknown[]) => list.map(lower).filter(Boolean).forEach(name => names.add(name));
-  /** Take over the other names of the rows found so far; whether there are any. */
-  const spread = () => {
-    let found = false;
-    for (let before = -1; before !== names.size;) {
-      before = names.size;
-      for (const row of rows) if (has(namesOf(row))) { found = true; add(namesOf(row)); }
+  const known: InterfaceNames[] = rows.map(namesOf);
+  /** The names of the interface called `wanted`, as far as known. */
+  const find = (): InterfaceNames | undefined => {
+    const kind = want ? KINDS.find(k => known.some(names => lower(names[k]) === want)) : undefined;
+    if (!kind) return undefined;
+    const target: InterfaceNames = { [kind]: want };
+    for (let before = 0; before !== Object.keys(target).length;) {
+      before = Object.keys(target).length;
+      for (const names of known) if (same(names, target)) for (const k of KINDS) if (!target[k] && lower(names[k])) target[k] = names[k];
     }
-    return found;
+    return target;
   };
-  const test = (row: T) => has(namesOf(row));
-  if (want && spread()) return test;
+  const test = (target: InterfaceNames) => (row: T) => same(namesOf(row), target);
+  // A name like "lan" can be the description of another interface: then the identifier decides, so look it up.
+  const certain = (target?: InterfaceNames): target is InterfaceNames => !!target && (!/^(wan|lan|opt\d+)$/.test(want) || lower(target.identifier) === want);
+
+  let target = find();
+  if (certain(target)) return test(target);
 
   // Both need a privilege that a user for one feature may not have.
   const unread: string[] = [];
   const read = <R>(call: Promise<R>, privilege: string) => call.catch((error: any) => { unread.push(`"${privilege}": ${error?.message ?? error}`); return undefined; });
-  const devices = Object.entries(await read(client.getEitherSpelling<Record<string, string>>(
-    '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames'), 'Diagnostics: Logs: Firewall: Live View') ?? {});
-  const named = devices.find(has);
-  if (want && named) { add(named); if (spread()) return test; }
+  const devices: InterfaceNames[] = Object.entries(await read(client.getEitherSpelling<Record<string, string>>(
+    '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames'), 'Diagnostics: Logs: Firewall: Live View') ?? {})
+    .map(([device, description]) => ({ device, description }));
+  known.push(...devices);
+  target = find();
+  if (certain(target) && rows.some(test(target))) return test(target);
   // Identifiers are only in the interface overview.
   const overview: any = await read(client.get<any>('/interfaces/overview/interfacesInfo'), 'Status: Interfaces');
-  const all: unknown[][] = (overview?.rows ?? []).map((r: any) => [r.identifier, r.device, r.description]);
-  const hit = want ? all.find(has) : undefined;
-  if (hit) { add(hit); add(devices.find(([device]) => device === hit[1]) ?? []); spread(); }
-  if (hit || (want && named)) return test;
+  const all: InterfaceNames[] = (overview?.rows ?? []).map((r: any) => ({ identifier: r.identifier, device: r.device, description: r.description }));
+  known.unshift(...all);
+  target = find();
+  if (target) return test(target);
 
-  const list = (interfaces: unknown[][]) => [...new Set(interfaces.map(row => {
-    const [first, ...more] = [...new Set(row.filter(Boolean).map(String))];
+  const list = (interfaces: InterfaceNames[]) => [...new Set(interfaces.map(names => {
+    const [first, ...more] = [...new Set(KINDS.map(kind => names[kind]).filter(Boolean).map(String))];
     return more.length ? `${first} (${more.join(', ')})` : first;
   }))].filter(Boolean).join(', ');
-  // The overview has all three names: only without it is the answer uncertain.
-  if (!overview) {
-    const seen = list(devices.length ? devices : rows.map(namesOf));
+  if (unread.length) {
+    const seen = list(all.length ? all : devices.length ? devices : rows.map(namesOf));
     throw new Error(`Nothing in the ${what} is on "${wanted}", and whether that interface exists could not be checked. ` +
-      `${devices.length ? 'Known' : `On the ${what}`}: ${seen || 'none'}. Not readable with this API key: ${unread.join('; ')}`);
+      `${all.length || devices.length ? 'Known' : `On the ${what}`}: ${seen || 'none'}. Not readable with this API key: ${unread.join('; ')}`);
   }
-  throw new Error(`There is no interface "${wanted}". Known: ${list(devices.length ? devices : all)}` +
+  throw new Error(`There is no interface "${wanted}". Known: ${list(all)}` +
     (/^opt\d+$/.test(want) ? '. An interface whose device is absent is known by its description only' : ''));
 }

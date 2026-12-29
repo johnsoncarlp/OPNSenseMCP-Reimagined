@@ -25,15 +25,16 @@ export class HostwatchResource {
     const r: any = await this.client.search('/hostdiscovery/service/search', { current: 1, rowCount: -1, searchPhrase: f.search ?? '' });
     const rows = (r?.rows ?? []) as any[];
     // 25.7 answers with device names and without times.
-    const names: Record<string, string> = rows.length && rows[0].last_seen === undefined
+    const byDevice = rows.length > 0 && rows[0].last_seen === undefined;
+    const names: Record<string, string> = byDevice
       ? await this.client.getEitherSpelling<any>('/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames').catch(() => ({}))
       : {};
     const all = rows
       .map(h => ({
-        mac: h.ether_address, ip: h.ip_address, interface: names?.[h.interface_name] ?? h.interface_name, device: h.interface_name, manufacturer: h.organization_name || undefined,
+        mac: h.ether_address, ip: h.ip_address, interface: names?.[h.interface_name] ?? h.interface_name, device: byDevice ? h.interface_name : undefined, manufacturer: h.organization_name || undefined,
         firstSeen: h.first_seen || undefined, lastSeen: h.last_seen || undefined,
       }));
-    const here = f.interface && all.length ? await onInterface(this.client, f.interface, all, h => [h.interface, h.device], 'hosts') : () => true;
+    const here = f.interface && all.length ? await onInterface(this.client, f.interface, all, h => ({ device: h.device, description: h.interface === h.device ? undefined : h.interface }), 'hosts') : () => true;
     const hosts = all.filter(here)
       .filter(h => !f.mac || bare(String(h.mac)).includes(bare(f.mac)))
       .map(({ device: _device, ...h }) => h)
