@@ -102,6 +102,40 @@ describe('interface filter and counters', () => {
     expect(await fw({ stats, searchStats: false }).text('list_firewall_rule_order', { unusedOnly: true })).toMatch(/Cannot tell which rules are unused/);
   });
 
+  // OPNsense puts every WireGuard device in the group wireguard, but its search does not know the members.
+  describe('the groups OPNsense makes itself', () => {
+    const LABELS: Record<string, string> = { opt7: 'Tunnel', lan: 'LAN', wireguard: 'WireGuard (Group)', openvpn: 'OpenVPN (Group)' };
+    const RULES = [
+      { uuid: 'auto', legacy: true, sort_order: '000001.1', enabled: '1', interface: '', description: 'auto' },
+      rule('not wireguard', '200000', 'wireguard', { interfacenot: '1' }), rule('not tunnel', '200001', 'opt7', { interfacenot: '1' }),
+      rule('wg block', '300010', 'wireguard', { action: 'block' }), rule('ovpn block', '300010', 'openvpn'),
+      rule('tunnel pass', '400000', 'opt7'), rule('lan pass', '400000', 'lan'),
+    ];
+    const vpn = (names?: object) => featureHarness(rulesFeature, { api: {
+      'GET /firewall/filter/get': { filter: { rules: { rule: {} } } },
+      'GET /firewall/filter/getRule': { rule: { interface: Object.fromEntries(Object.entries(LABELS).map(([id, value]) => [id, { value, selected: 0 }])) } },
+      'GET /firewall/filter/search_rule': (q: any) => ({ rows: RULES.filter(r => !q.interface || !r.interface || ((r as any).interfacenot ? r.interface !== q.interface : r.interface === q.interface)) }),
+      'GET /firewall/filter_util/rule_stats': { stats: {} },
+      ...(names ? { 'GET /diagnostics/interface/get_interface_names': names } : {}),
+    } });
+
+    it('shows the rules of the group of a WireGuard interface, which win from its own', async () => {
+      const r = await list(vpn({ wg1: 'Tunnel', igc0: 'LAN' }), { interface: 'opt7' });
+      expect(names(r)).toEqual(['wg block', 'tunnel pass']);
+      expect(r.note).not.toMatch(/could not be checked/);
+    });
+
+    it('leaves them out for another interface', async () => {
+      expect(names(await list(vpn({ wg1: 'Tunnel', igc0: 'LAN' }), { interface: 'LAN' }))).toEqual(['not wireguard', 'not tunnel', 'lan pass']);
+    });
+
+    it('shows them, and says so, when the device cannot be looked up', async () => {
+      const r = await list(vpn(), { interface: 'opt7' });
+      expect(names(r)).toEqual(['not wireguard', 'wg block', 'ovpn block', 'tunnel pass']);
+      expect(r.note).toMatch(/rules on wireguard and openvpn are listed too, but apply only if .* could not be checked/);
+    });
+  });
+
   it('names enabled rules without counters', async () => {
     const stats = { status: 'ok', stats: { own: { packets: 0, states: 0 } } };
     const r = await list(fw({ stats }), { interface: 'opt6', unusedOnly: true });

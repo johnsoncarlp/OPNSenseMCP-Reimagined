@@ -124,6 +124,9 @@ const SCRIPTS_DIR = '/usr/local/opnsense/scripts/';
 /** Appended to a timeout result: what was done, and what may still happen. */
 const TIMEOUT_NOTE = 'it was sent KILL and its channel closed, but it may have completed or still be finishing on the firewall';
 
+/** Added to the result of a command whose channel closed without an exit status. */
+const DISCONNECTED_NOTE = 'The SSH connection was lost before the command ended, so its result is not known';
+
 /** Interface names: igb0, vlan0.10, lagg0_vlan20, ... */
 const INTERFACE_NAME = /^[a-z][a-z0-9_.]{0,15}$/;
 /** Backup file names: letters, digits, `.`, `_`, `-`, ending in .xml. */
@@ -435,12 +438,13 @@ export class SSHExecutor extends EventEmitter {
       logger.debug(`[SSH] Executing: ${fullCommand}`);
     }
 
-    const words = fullCommand.trim().split(/\s+/);
-    const sudo = words[0] === 'sudo';
-    if (words[sudo ? 1 : 0] === RELOAD_COMMAND) {
+    if (parseSimpleCommand(command)?.[0] === RELOAD_COMMAND) {
+      const sudo = /^\s*sudo\s/.test(fullCommand);
       const result = await this.runScript(sudo ? 'sudo /bin/sh' : '/bin/sh', RELOAD_SCRIPT, { mutating: true, timeout: options?.timeout });
-      return { ...result, command: fullCommand, ...(result.signal === 'TIMEOUT'
-        ? { stderr: 'Timed out waiting for the reload. It was not stopped and goes on, on the firewall.' } : {}) };
+      const stderr = result.signal === 'TIMEOUT' ? 'Timed out waiting for the reload. It was not stopped and goes on, on the firewall.'
+        : result.signal === 'DISCONNECTED' ? 'The SSH connection was lost during the reload, which does not stop it: it goes on, on the firewall. Check the firewall before you start another.'
+          : result.stderr;
+      return { ...result, command: fullCommand, stderr };
     }
 
     return new Promise((resolve, reject) => {
@@ -502,6 +506,7 @@ export class SSHExecutor extends EventEmitter {
 
           SSHExecutor.onEnd(stream, () => clearTimeout(timer), (code: number, signal?: string) => {
             if (!timedOut) {
+              if (signal === 'DISCONNECTED') stderr += `\n${DISCONNECTED_NOTE}`;
               const duration = Date.now() - startTime;
               const result: CommandResult = {
                 success: code === 0,
@@ -630,6 +635,7 @@ export class SSHExecutor extends EventEmitter {
         stream.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });
         SSHExecutor.onEnd(stream, () => clearTimeout(timer), (code: number, signal?: string) => {
           if (done) return;
+          if (signal === 'DISCONNECTED') stderr += `\n${DISCONNECTED_NOTE}`;
           resolve({ ...base, success: code === 0, stdout: stdout.trim(), stderr: stderr.trim(),
             exitCode: code, signal, duration: Date.now() - start });
         });
@@ -670,7 +676,8 @@ export class SSHExecutor extends EventEmitter {
       stream.on('data', wait);
       stream.stderr?.on('data', wait);
     });
-    stream.on('close', end);
+    // Closed without an exit status: nobody knows how the command ended.
+    stream.on('close', (code?: number | null, signal?: string) => code == null && !signal ? end(-1, 'DISCONNECTED') : end(code as number, signal));
   }
 
   /**
@@ -829,6 +836,10 @@ export class SSHExecutor extends EventEmitter {
     ];
     
     const batch = await this.executeBatch(commands, { stopOnError: true, timeout: RESTORE_TIMEOUT_MS });
+    const last = batch.results.at(-1);
+    if (batch.results.length === commands.length && ['TIMEOUT', 'DISCONNECTED'].includes(last?.signal ?? '')) {
+      last!.stderr = `The result is not known. ${backupPath} was copied to /conf/config.xml. ${last!.stderr}`;
+    }
     
     return {
       success: batch.success,

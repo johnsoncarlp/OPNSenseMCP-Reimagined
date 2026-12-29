@@ -44,7 +44,7 @@ it('on 25.7 the rows have device names and no times', async () => {
   const want = { total: 1, hosts: [{ mac: '02:00:00:00:00:0a', ip: '192.0.2.5', interface: 'LAN' }] };
   expect(JSON.parse(await fw.text('list_discovered_hosts', { interface: 'lan' }))).toEqual(want);
   expect(JSON.parse(await fw.text('list_discovered_hosts', { interface: 'igc0' }))).toEqual(want);
-  expect(await fw.text('list_discovered_hosts', { interface: 'wan' })).toMatch(/There is no interface "wan"\. Known: .*LAN.*DMZ/);
+  expect(await fw.text('list_discovered_hosts', { interface: 'wan' })).toMatch(/on "wan", and whether that interface exists could not be checked\. Known: .*LAN.*DMZ.*Status: Interfaces/);
   expect(await fw.text('find_device_by_mac', { mac: '02:00:00:00:00:0a' })).not.toMatch(/undefined/);
 });
 

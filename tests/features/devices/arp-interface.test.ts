@@ -33,7 +33,7 @@ describe('find_arp_by_interface', () => {
 
   it('says why an identifier cannot be looked up without the privilege for it', async () => {
     const allowed = /^\/diagnostics\/interface\//;
-    expect(await find('opt1', { allowed })).toMatch(/There is no interface "opt1".*Status: Interfaces/);
+    expect(await find('opt1', { allowed })).toMatch(/on "opt1", and whether that interface exists could not be checked\. Known: igc3 \(LAN\).*Status: Interfaces/);
     expect(await find('LAN', { allowed })).toContain('192.0.2.1');
   });
 
@@ -41,7 +41,7 @@ describe('find_arp_by_interface', () => {
     const allowed = /^\/(diagnostics\/interface\/search_arp|interfaces\/overview)/;
     expect(await find('opt1', { allowed })).toContain('192.0.2.2');
     expect(await find('wan', { allowed })).toMatch(/No ARP entries found/);
-    expect(await find('lann', { allowed })).toMatch(/There is no interface "lann"\. Known: igc3 \(LAN\), vlan0\.20 \(Guest net\)/);
+    expect(await find('lann', { allowed })).toMatch(/There is no interface "lann"\. Known: lan \(igc3\), opt1 \(vlan0\.20\), wan \(igc0\)/);
   });
 });
 

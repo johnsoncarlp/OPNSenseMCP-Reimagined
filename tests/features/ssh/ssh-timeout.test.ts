@@ -85,7 +85,7 @@ describe('rc.reload_all', () => {
   const sent = () => (executor as any).client.exec.mock.calls.map((c: any[]) => c[0]);
   const opened = async () => { while (!streams.length || !streams[0].listenerCount('exit')) await new Promise(r => setTimeout(r, 5)); return streams[0]; };
 
-  it.each([[RELOAD, false, '/bin/sh'], [`${RELOAD} 2`, false, '/bin/sh'], [RELOAD, true, 'sudo /bin/sh'], [`sudo ${RELOAD}`, false, 'sudo /bin/sh']])('%s (sudo %s) runs apart from the SSH session', async (command, sudo, shell) => {
+  it.each([[RELOAD, false, '/bin/sh'], [`${RELOAD} 2`, false, '/bin/sh'], [RELOAD, true, 'sudo /bin/sh'], [`sudo ${RELOAD}`, false, 'sudo /bin/sh'], [`'${RELOAD}'`, false, '/bin/sh'], [`sudo ${RELOAD}`, true, 'sudo /bin/sh']])('%s (sudo %s) runs apart from the SSH session', async (command, sudo, shell) => {
     const result = executor.execute(command, { sudo, timeout: 5000 });
     const stream = await opened();
     expect(sent()).toEqual([shell]);
@@ -101,6 +101,21 @@ describe('rc.reload_all', () => {
   it('says that the reload goes on when it takes longer than the timeout', async () => {
     const result = await executor.execute(RELOAD, { timeout: 40 });
     expect(result).toMatchObject({ success: false, signal: 'TIMEOUT', stderr: 'Timed out waiting for the reload. It was not stopped and goes on, on the firewall.' });
+  });
+
+  it('says that the reload goes on when the connection is lost', async () => {
+    const result = executor.execute(RELOAD, { timeout: 5000 });
+    (await opened()).emit('close');
+    expect(await result).toMatchObject({ success: false, signal: 'DISCONNECTED', stderr: expect.stringMatching(/connection was lost during the reload.*it goes on, on the firewall/) });
+  });
+
+  it('a restore says that the file was copied when the connection is lost during the reload', async () => {
+    const result = executor.restoreConfig('/conf/backup/good.xml');
+    for (let i = 0; i < 4; i++) {
+      while (streams.length <= i || !streams[i].listenerCount('exit')) await new Promise(r => setTimeout(r, 5));
+      if (i < 3) { streams[i].emit('exit', 0); streams[i].emit('close', 0); } else streams[i].emit('close');
+    }
+    expect(await result).toMatchObject({ success: false, stderr: expect.stringMatching(/result is not known.*good\.xml.* was copied to \/conf\/config\.xml.*goes on/) });
   });
 
   it('is not sent in dry-run mode', async () => {
@@ -139,6 +154,12 @@ describe('a command that leaves a service behind', () => {
     stream.stderr.emit('data', Buffer.from('no such file'));
     stream.emit('exit', 3);
     expect(await result).toMatchObject({ success: false, exitCode: 3, stderr: 'no such file' });
+  });
+
+  it.each(RUNS)('%s without an exit status says that the connection was lost', async (_what, run) => {
+    const { result, stream } = await start(run);
+    stream.emit('close');
+    expect(await result).toMatchObject({ success: false, exitCode: -1, signal: 'DISCONNECTED', stderr: expect.stringMatching(/connection was lost before the command ended/) });
   });
 
   it('does not wait forever for a service that keeps writing', async () => {

@@ -21,6 +21,7 @@ export interface DhcpLease {
   // Additional fields that might be in the API response
   mac?: string;             // Alternative MAC field
   interface?: string;       // Alternative interface field
+  device?: string;          // Device of the interface (ISC does not give it)
   description?: string;     // Alternative description field
   type?: string;            // Lease type
   man?: string;             // Manufacturer
@@ -49,7 +50,8 @@ export class DhcpLeaseResource {
       state: rawLease.state || rawLease.status || 'unknown',
       act: rawLease.act || rawLease.action || '',
       wstatus: rawLease.wstatus || rawLease.status || '',
-      if: rawLease.if || rawLease.interface || rawLease.intf || ''
+      if: rawLease.if || rawLease.interface || rawLease.intf || '',
+      interface: rawLease.if_descr || ''
     };
   }
 
@@ -80,6 +82,7 @@ export class DhcpLeaseResource {
           state: source === 'kea' && r.state !== undefined && String(r.state) !== '0' ? 'expired' : 'active',
           if: String(r.if_name || r.if || ''),
           interface: String(r.if_descr || ''),
+          device: String(r.if || ''),
           type: source,
         } as DhcpLease);
       } catch (error: any) {
@@ -131,7 +134,7 @@ export class DhcpLeaseResource {
    */
   async getInterfaceLeases(interfaceName: string): Promise<DhcpLease[]> {
     const leases = await this.listLeases();
-    return leases.filter(await onInterface(this.client, interfaceName, leases, l => [l.if, l.interface], 'leases'));
+    return leases.filter(await onInterface(this.client, interfaceName, leases, l => [l.if, l.interface, l.device], 'leases'));
   }
 
   /**

@@ -52,6 +52,8 @@ export function tierOf(sortOrder: string): RuleTier {
   return 'other';
 }
 
+/** Groups OPNsense makes itself, and the devices pf puts in them. */
+const VPN_GROUPS: Record<string, RegExp> = { wireguard: /^wg\d/, openvpn: /^ovpn/ };
 const rowKey = (r: any) => String(r.uuid || `${r.sort_order}|${r.description}`);
 const neg = (not: unknown, v: unknown) => `${not === true || String(not) === '1' ? '!' : ''}${v ?? ''}`;
 
@@ -146,18 +148,52 @@ export class RuleOrderResource {
     return { error };
   }
 
-  /** The identifier of an interface or group given by identifier or name. */
-  private async interfaceId(wanted: string): Promise<string> {
-    return choose('interface', wanted.trim(), (await this.client.get('/firewall/filter/getRule'))?.rule?.interface ?? {});
+  /** The interfaces and groups a rule can have: identifier and name. */
+  private async interfaces(): Promise<Record<string, any>> {
+    return (await this.client.get('/firewall/filter/getRule'))?.rule?.interface ?? {};
+  }
+
+  /**
+   * The rules that apply to an interface: a test, and what to say about it.
+   * OPNsense knows which groups the interface is in and which rules exclude it,
+   * except for the groups it makes itself: pf puts every WireGuard and OpenVPN
+   * device in one, but the search does not know their members.
+   */
+  private async applying(iface: string, choices: Record<string, any>): Promise<{ applies: (r: any) => boolean; note: string }> {
+    const on = async (id: string) => new Set<string>(((await this.client.search<any>('/firewall/filter/search_rule', {
+      current: 1, rowCount: -1, show_all: '1', interface: id,
+    }))?.rows ?? []).map(rowKey));
+    const own = await on(iface);
+    const vpn = Object.keys(VPN_GROUPS).filter(id => Object.hasOwn(choices, id));
+    if (!vpn.length || !/^(wan|lan|opt\d+)$/.test(iface)) return { applies: r => own.has(rowKey(r)), note: '' };
+
+    // The device tells the group. Unknown (no privilege, or no device now): show the rules rather than hide them.
+    const label = String(choices[iface]?.value ?? '').toLowerCase();
+    let unknown = 'OPNsense does not list its device';
+    const names = await this.client.getEitherSpelling<Record<string, string>>(
+      '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames').catch((e: any) => { unknown = e.message; return {}; });
+    const device = Object.entries(names ?? {}).find(([, name]) => String(name).toLowerCase() === label)?.[0];
+    const groups = vpn.filter(id => device === undefined || VPN_GROUPS[id].test(device));
+    const byGroup = await Promise.all(groups.map(on));
+    const inGroup = (r: any) => byGroup.some(rules => rules.has(rowKey(r)));
+    const excludes = (r: any) => String(r.interfacenot ?? '') === '1';
+    return {
+      applies: r => own.has(rowKey(r))
+        ? !(device !== undefined && groups.length && excludes(r) && !inGroup(r))   // "not on WireGuard"
+        : inGroup(r) && !excludes(r),                                             // "not on this interface"
+      note: device === undefined
+        ? ` The rules on ${groups.join(' and ')} are listed too, but apply only if this is such an interface, which could not be checked: ${unknown}.` : '',
+    };
   }
 
   async list(opts: { interface?: string; unusedOnly?: boolean; includeAutomatic?: boolean } = {}): Promise<{
     rules: OrderedRule[]; note: string;
   }> {
-    const [rulesRes, iface]: [any, string | undefined] = await Promise.all([
+    const [rulesRes, choices]: [any, Record<string, any>] = await Promise.all([
       this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1 }),
-      opts.interface ? this.interfaceId(opts.interface) : undefined,
+      opts.interface ? this.interfaces() : {},
     ]);
+    const iface = opts.interface ? choose('interface', opts.interface.trim(), choices) : undefined;
     // From 26.1 on every search has all rules, automatic ones included.
     const counters = await this.counters((rulesRes?.rows ?? []).some((r: any) => r.legacy));
     if (opts.unusedOnly && !counters.stats) {
@@ -178,11 +214,10 @@ export class RuleOrderResource {
 
     if (!opts.includeAutomatic) rules = rules.filter(r => r.tier !== 'automatic');
     if (iface) {
-      // OPNsense knows which groups the interface is in, and which rules exclude it.
-      const res: any = await this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1, show_all: '1', interface: iface });
-      const applies = new Set((res?.rows ?? []).map(rowKey));
-      const keys = new Map(rows.map(r => [String(r.uuid), rowKey(r)]));
-      rules = rules.filter(r => applies.has(keys.get(r.uuid)));
+      const { applies, note } = await this.applying(iface, choices);
+      const applied = new Set(rows.filter(applies).map(r => String(r.uuid)));
+      rules = rules.filter(r => applied.has(r.uuid));
+      missing += note;
     }
     const uncounted = counters.stats ? rules.filter(r => r.enabled && r.packets === null).length : 0;
     if (opts.unusedOnly) rules = rules.filter(r => r.enabled && r.packets === 0);

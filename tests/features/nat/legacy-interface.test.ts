@@ -6,6 +6,13 @@
 import { it, expect } from '@jest/globals';
 import { LEGACY_NAT_PHP } from '../../../src/resources/firewall/nat-legacy-script.js';
 
+it('add_pf refuses an interface without an address of its own when no destination is given', () => {
+  const body = LEGACY_NAT_PHP.split("case 'add_pf':")[1].split("\ncase '")[0];
+  const check = body.indexOf("($req['destination'] ?? '') === '' && !preg_match('/^(wan|lan|opt[0-9]+)$/', $if)");
+  expect(check).toBeGreaterThan(body.indexOf('$if = pick_interface('));
+  expect(check).toBeLessThan(body.indexOf('$rules[] = $e'));
+});
+
 it.each(['add_pf', 'add_out'])('%s looks the interface up before it saves the rule', op => {
   const body = LEGACY_NAT_PHP.split(`case '${op}':`)[1].split("\ncase '")[0];
   const at = (text: string) => { const i = body.indexOf(text); expect(i).toBeGreaterThan(-1); return i; };

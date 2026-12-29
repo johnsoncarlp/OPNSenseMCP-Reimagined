@@ -74,3 +74,41 @@ it('list_dhcp_leases fails when no DHCP server could be read, instead of "no lea
   const t = TOOLS.find(x => x.definition.name === 'list_dhcp_leases')!;
   expect(await featureHarness(t.feature, { api: {} }).text('list_dhcp_leases')).toMatch(/could not be read \(isc: .*kea: .*dnsmasq: /);
 });
+
+describe('leases from two DHCP servers', () => {
+  // ISC gives the identifier and the description, Kea the device too.
+  const isc = { address: '192.0.2.3', mac: '02:00:00:00:00:03', hostname: 'host3', if: 'opt3', if_descr: 'IoT', state: 'active' };
+  const other = { address: '192.0.2.4', mac: '02:00:00:00:00:04', hostname: 'host4', if: 'lan', if_descr: 'LAN', state: 'active' };
+  const ISC = { 'GET /dhcpv4/leases/search_lease': { rows: [isc, other] } };
+
+  it.each(Object.values(NAMES))('%s finds both', async name => {
+    const text = await call('list_dhcp_leases', name, ISC);
+    for (const host of ['host1', 'host3']) expect(text).toContain(host);
+    expect(text).not.toMatch(/host2|host4/);
+  });
+
+  it.each(Object.values(NAMES))('%s finds those of ISC alone', async name => {
+    const text = await call('list_dhcp_leases', name, { ...ISC, 'GET /kea/leases4/search': { rows: [] } });
+    expect(text).toContain('host3');
+    expect(text).not.toContain('host4');
+  });
+});
+
+describe('a key that may not list the interfaces', () => {
+  const limited = (tool: string, name: string) => {
+    const t = TOOLS.find(x => x.definition.name === tool)!;
+    return featureHarness(t.feature, { api: CASES[tool].api }).text(tool, { interface: name });
+  };
+
+  it.each(Object.keys(CASES))('%s does not claim that an interface without rows does not exist', async tool => {
+    const text = await limited(tool, 'Empty');
+    expect(text).not.toMatch(/There is no interface/);
+    expect(text).toMatch(/whether that interface exists could not be checked.*(IoT|vlan0\.20).*Status: Interfaces/);
+  });
+
+  it.each(Object.values(NAMES))('list_dhcp_leases finds %s by what the leases say', async name => {
+    const text = await limited('list_dhcp_leases', name);
+    expect(text).toContain('host1');
+    expect(text).not.toContain('host2');
+  });
+});
