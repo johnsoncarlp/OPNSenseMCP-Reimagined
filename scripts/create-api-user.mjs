@@ -54,7 +54,7 @@ export const FEATURES = {
   routing: { read: ['page-system-gateways', 'page-system-gatewaygroups', 'page-diagnostics-routingtables'], write: [], note: '`delete_route` needs "All pages"' },
   interfaces: { read: ['page-status-interfaces', 'page-interfaces-assignnetworkports', 'page-interfaces-groups-edit', 'page-interfaces-vlan-edit', 'page-diagnostics-netstat', 'page-status-trafficgraph'], write: [] },
   vlans: { read: ['page-interfaces-vlan-edit'], write: [] },
-  devices: { read: ['page-diagnostics-arptable', 'page-interfaces-vlan-edit', 'page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases', 'page-hostdiscovery'], write: [], note: 'As for `dhcp`, only the privilege of the DHCP server you run is needed. "Interfaces: Hostwatch" exists from 25.7.11 on' },
+  devices: { read: ['page-diagnostics-arptable', 'page-interfaces-vlan-edit', 'page-dhcp-kea-v4', 'page-services-dnsforwarder', 'page-status-dhcpleases', 'page-hostdiscovery'], write: [], note: 'As for `dhcp`, only the privilege of the DHCP server you run is needed. "Interfaces: Hostwatch" exists from 25.7.11 on. On 25.7, `list_discovered_hosts` takes an interface by its device only (`vtnet0`), unless the user also has `firewall-log`' },
   diagnostics: {
     read: ['page-diagnostics-ping', 'page-diagnostics-traceroute', 'page-system-gateways', 'page-wireguard-config', 'page-wireguard-diagnostics', 'page-diagnostics-testport', 'page-status-trafficgraph'], write: [],
     note: 'A read-only user gets "VPN: WireGuard: Status" (25.7 and later) instead of "VPN: WireGuard: Configuration", which can read the private keys: `get_wireguard_status` then shows the tunnels only',
