@@ -33,6 +33,20 @@ function addr_from(string $net, string $port = ''): array {
     return $a;
 }
 
+/** The identifier of an interface the NAT pages offer, given by identifier or description. */
+function pick_interface(string $wanted): string {
+    $all = legacy_config_get_interfaces(['enable' => true], ['lo0']);
+    $hits = [];
+    foreach ($all as $id => $i) {
+        if (strcasecmp((string)$id, $wanted) === 0) { return (string)$id; }
+        if (strcasecmp((string)$i['descr'], $wanted) === 0) { $hits[] = (string)$id; }
+    }
+    if (count($hits) === 1) { return $hits[0]; }
+    $known = [];
+    foreach ($all as $id => $i) { $known[] = $id . ' (' . $i['descr'] . ')'; }
+    fail((count($hits) ? 'several interfaces are' : 'no enabled interface is') . " called '$wanted'; known: " . implode(', ', $known));
+}
+
 function find_by_descr(array $rules, string $descr): array {
     $hits = [];
     foreach ($rules as $i => $r) { if (($r['descr'] ?? '') === $descr) { $hits[] = $i; } }
@@ -67,10 +81,11 @@ case 'add_pf':
     $d = (string)($req['descr'] ?? '');
     if ($d === '') { fail('a description is required: it is how this rule is found again'); }
     if (count(find_by_descr($rules, $d))) { fail("a port forward described '$d' exists already"); }
+    $if = pick_interface((string)$req['interface']);
     $e = [
-        'interface' => $req['interface'], 'ipprotocol' => 'inet', 'descr' => $d,
+        'interface' => $if, 'ipprotocol' => 'inet', 'descr' => $d,
         'source' => addr_from((string)($req['source'] ?? 'any'), (string)($req['source_port'] ?? '')),
-        'destination' => addr_from((string)($req['destination'] ?? ($req['interface'] . 'ip')), (string)$req['destination_port']),
+        'destination' => addr_from((string)($req['destination'] ?? ($if . 'ip')), (string)$req['destination_port']),
         'target' => $req['target'], 'local-port' => (string)($req['local_port'] ?? $req['destination_port']),
         // 'pass': the redirect passes its own traffic; '': nothing gets through without a filter rule.
         'associated-rule-id' => ($req['pass'] ?? true) ? 'pass' : '',
@@ -103,8 +118,9 @@ case 'add_out':
     $d = (string)($req['descr'] ?? '');
     if ($d === '') { fail('a description is required: it is how this rule is found again'); }
     if (count(find_by_descr($rules, $d))) { fail("an outbound NAT rule described '$d' exists already"); }
+    $if = pick_interface((string)$req['interface']);
     $e = [
-        'interface' => $req['interface'], 'ipprotocol' => 'inet', 'protocol' => 'any', 'descr' => $d,
+        'interface' => $if, 'ipprotocol' => 'inet', 'protocol' => 'any', 'descr' => $d,
         'source' => ['network' => $req['source'] ?? 'any'],
         'destination' => ($req['destination'] ?? '') === '' || ($req['destination'] ?? '') === 'any'
             ? ['any' => true] : addr_from((string)$req['destination']),
