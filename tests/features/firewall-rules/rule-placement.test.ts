@@ -265,8 +265,7 @@ describe('planMove', () => {
       for (let from = 0; from < start.length; from++) for (let to = 0; to < start.length; to++) {
         if (from === to) continue;
         const now = list(...start);
-        let changes;
-        try { changes = planMove(now, String(from), String(to)); } catch (e) { expect(String(e)).toMatch(/no room/); continue; }
+        const changes = planMove(now, String(from), String(to));   // there is room for every one of them
         expect(isRightBefore(withChanges(now, changes), String(from), String(to))).toBe(true);
       }
     }
@@ -280,8 +279,7 @@ describe('planMove', () => {
       for (let from = 0; from < start.length; from++) for (let to = 0; to < start.length; to++) {
         if (from === to) continue;
         const now = list(...start);
-        let plan;
-        try { plan = planMove(now, String(from), String(to)); } catch { continue; }
+        const plan = planMove(now, String(from), String(to));
         const want = order(withChanges(now, plan), String(from));
         for (const c of plan) {
           now.find(r => r.uuid === c.uuid)!.sequence = c.sequence;

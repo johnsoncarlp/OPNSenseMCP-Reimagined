@@ -75,7 +75,7 @@ describe('overlapping configure calls', () => {
     await configure(fast267);
     const refused = { ...slow251, url: 'http://127.0.0.1:9' };
     const [, second] = await Promise.allSettled([configure(fast267), configure(refused)]);
-    expect(second.status === 'rejected' || (second.value as any).isError).toBe(true);
+    expect(second).toEqual({ status: 'rejected', reason: expect.objectContaining({ message: expect.stringMatching(/ECONNREFUSED/) }) });
     expect(await talksTo()).toBe(fast267);
     expect(await offersGatewayGroups()).toBe(true);
     await configure(slow251);

@@ -106,7 +106,7 @@ async function openSession(baseUrl: string, clientName: string) {
     1,
   );
   expect(init.status).toBe(200);
-  expect(init.sessionId).toBeTruthy();
+  expect(init.sessionId).toMatch(/^[0-9a-f-]{36}$/);
   const sessionId = init.sessionId!;
   await jsonRpc(baseUrl, 'notifications/initialized', {}, sessionId, undefined);
   return sessionId;
@@ -171,7 +171,8 @@ maybeDescribe('MCP transport lifecycle (Streamable HTTP)', () => {
     );
     expect(call1.status).toBe(200);
     expect(call1.body.error).toBeUndefined();
-    expect(call1.body.result?.content).toBeDefined();
+    expect(call1.body.result?.isError ?? false).toBe(false);
+    expect(call1.body.result?.content?.[0]).toEqual({ type: 'text', text: expect.any(String) });
 
     const call2 = await jsonRpc(
       BASE_URL,
@@ -182,7 +183,8 @@ maybeDescribe('MCP transport lifecycle (Streamable HTTP)', () => {
     );
     expect(call2.status).toBe(200);
     expect(call2.body.error).toBeUndefined();
-    expect(call2.body.result?.content).toBeDefined();
+    expect(call2.body.result?.isError ?? false).toBe(false);
+    expect(call2.body.result?.content?.[0]).toEqual({ type: 'text', text: expect.any(String) });
   });
 
   it('supports reconnect: terminating a session then opening a new one both work', async () => {
@@ -387,6 +389,7 @@ maybeDescribe('MCP transport lifecycle (stdio)', () => {
       nextId++,
     );
     expect(call.error).toBeUndefined();
-    expect(call.result?.content).toBeDefined();
+    expect(call.result?.isError ?? false).toBe(false);
+    expect(call.result?.content?.[0]).toEqual({ type: 'text', text: expect.any(String) });
   });
 });

@@ -47,7 +47,7 @@ describe('dry-run and read-only logging', () => {
 
   it('read-only logs payload keys, not values, at WARN', async () => {
     const client = new OPNSenseAPIClient({ ...base, readOnly: true });
-    await expect(client.post('/haproxy/settings/addCert', payload)).rejects.toThrow();
+    await expect(client.post('/haproxy/settings/addCert', payload)).rejects.toThrow(/read-only mode/);
     expect(warned()).toContain('password');
     expect(warned()).not.toContain('PRIVATE KEY MATERIAL');
     expect(warned()).not.toContain('hunter2');

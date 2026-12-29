@@ -9,7 +9,7 @@ describe('DNSBL allowlist', () => {
   it('turns a domain into a domain-and-subdomains pattern', () => {
     expect(domainPattern('Example.COM.')).toBe('(.*\\.)?example\\.com$');
     expect(domainPattern('*.example.com')).toBe('(.*\\.)?example\\.com$');
-    expect(() => domainPattern('not a domain')).toThrow();
+    expect(() => domainPattern('not a domain')).toThrow('Not a domain name: not a domain');
   });
 
   const policies = { rows: [{ uuid: '5ba827f7-929b-40c1-9715-9114f9093949', description: 'default', enabled: '1', allowlists: '(.*\\.)?a\\.com$' }] };
