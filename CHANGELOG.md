@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Packet capture dry-run stop and delete report that nothing was sent** (#286). In dry-run mode `stop_packet_capture` and `delete_packet_capture` now return `{ dryRun: true }` and the tool says nothing was sent to the firewall, instead of claiming the job stopped or was deleted.
+
 ### Internal
 
 - CI fails when unit test coverage is below 85%, or 80% for branches (#279). docs/TESTING.md lists what is tested and the known gaps.

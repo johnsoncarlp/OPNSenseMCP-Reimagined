@@ -6,6 +6,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { PacketCaptureResource } from '../../../src/resources/diagnostics/packet-capture.js';
+import packetCapture from '../../../src/features/packet-capture.js';
+import { featureHarness } from '../../helpers/feature-harness.js';
 
 jest.useFakeTimers({ advanceTimers: 2000 });
 
@@ -123,5 +125,26 @@ describe('packet capture answers (#264)', () => {
     const c = client();
     await new PacketCaptureResource(c as any).start({ interfaces: ['igc0'], host: 'net 192.0.2.0/24 and not host 192.0.2.6' });
     expect(c.posts[0][1].packetcapture.settings.host).toBe('192.0.2.0/24 and not 192.0.2.6');
+  });
+});
+
+describe('stop_packet_capture and delete_packet_capture dry-run answers', () => {
+  const STOP = `POST /diagnostics/packet_capture/stop/${JOB}`;
+  const REMOVE = `POST /diagnostics/packet_capture/remove/${JOB}`;
+
+  it('still answers success when OPNsense answers status ok', async () => {
+    const fw = featureHarness(packetCapture, { api: {
+      [STOP]: { status: 'ok', stopped_processes: 1 },
+      [REMOVE]: { status: 'ok', stopped_processes: 0 },
+    } });
+    expect(JSON.parse(await fw.text('stop_packet_capture', { jobId: JOB }))).toEqual({ stopped: JOB });
+    expect(JSON.parse(await fw.text('delete_packet_capture', { jobId: JOB }))).toEqual({ deleted: JOB });
+  });
+
+  it('a dry-run stop and delete say nothing was sent instead of claiming success', async () => {
+    const fw = featureHarness(packetCapture, { dryRun: true });
+    expect(await fw.text('stop_packet_capture', { jobId: JOB })).toMatch(/DRY RUN: nothing was sent to the firewall.*stop_packet_capture/);
+    expect(await fw.text('delete_packet_capture', { jobId: JOB })).toMatch(/DRY RUN: nothing was sent to the firewall.*delete_packet_capture/);
+    expect(fw.requests).toEqual([]);
   });
 });
