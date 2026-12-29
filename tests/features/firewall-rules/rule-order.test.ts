@@ -3,6 +3,8 @@
 
 import { describe, it, expect, jest } from '@jest/globals';
 import { RuleOrderResource, tierOf } from '../../../src/resources/firewall/rule-order.js';
+import rulesFeature from '../../../src/features/firewall-rules.js';
+import { featureHarness } from '../../helpers/feature-harness.js';
 
 describe('tierOf', () => {
   it.each([
@@ -30,10 +32,10 @@ describe('RuleOrderResource', () => {
     expect(rules[0]).toMatchObject({ tier: 'group', packets: 12 });
   });
 
-  it('filters to one interface (keeping group/floating) and to unused rules', async () => {
-    const r = new RuleOrderResource(client as any);
-    expect((await r.list({ interface: 'iot' })).rules.map(x => x.uuid)).toEqual(['group-block', 'iface-pass']);
-    expect((await r.list({ unusedOnly: true })).rules.map(x => x.uuid)).toEqual(['iface-pass']);
+  it('filters to unused rules', async () => {
+    const { rules, note } = await new RuleOrderResource(client as any).list({ unusedOnly: true });
+    expect(rules.map(x => x.uuid)).toEqual(['iface-pass']);
+    expect(note).not.toMatch(/NO COUNTERS/);
   });
 });
 
@@ -51,5 +53,59 @@ describe('RuleOrderResource on 25.1.5 - 26.1.0', () => {
     const { rules } = await new RuleOrderResource({ post, get, search: post } as any).list();
     expect(rules.map(r => r.uuid)).toEqual(['float', 'wan-rule']);
     expect(post.mock.calls.filter(([, b]: any) => b.interface === 'wan')).toHaveLength(1);
+  });
+});
+
+// Like OPNsense: `interface` takes identifiers, adds the groups it is in, and skips rules that exclude it (interfacenot).
+describe('interface filter and counters', () => {
+  const rule = (uuid: string, tier: string, iface: string, more = {}) => ({ uuid, sort_order: `${tier}.0000001`, enabled: '1', interface: iface, '%interface': NAMES[iface] ?? iface, description: uuid, ...more });
+  const NAMES: Record<string, string> = { opt6: 'IoTLAN', opt7: 'Guests', trust: 'trust', untrust: 'untrust' };
+  const ROWS = [
+    { uuid: 'auto', legacy: true, sort_order: '000001.1', enabled: '1', interface: '', description: 'auto' },
+    rule('floating', '200000', ''), rule('not here', '200000', 'opt6', { interfacenot: '1' }),
+    rule('trust group', '300000', 'trust'), rule('untrust group', '300001', 'untrust'),
+    rule('own', '400000', 'opt6'), rule('own unused', '400000', 'opt6'), rule('other', '400000', 'opt7'),
+  ];
+  const PACKETS: Record<string, number> = { auto: 9, floating: 5, 'not here': 1, 'trust group': 0, 'untrust group': 0, own: 7, 'own unused': 0, other: 0 };
+  const GROUPS: Record<string, string[]> = { opt6: ['trust'], opt7: ['untrust'] };
+  const fw = (opts: { stats?: unknown; searchStats?: boolean } = {}) => featureHarness(rulesFeature, { api: {
+    'GET /firewall/filter/get': { filter: { rules: { rule: {} } } },
+    'GET /firewall/filter/getRule': { rule: { interface: { '': { value: 'any', selected: 1 }, ...Object.fromEntries(Object.entries(NAMES).map(([id, value]) => [id, { value, selected: 0 }])) } } },
+    'GET /firewall/filter/search_rule': (q: any) => ({ rows: ROWS
+      .filter(r => { if (!q.interface || !r.interface) return true; const hit = [q.interface, ...(GROUPS[q.interface] ?? [])].includes(r.interface); return (r as any).interfacenot ? !hit : hit; })
+      .map(r => (q.show_all && opts.searchStats !== false ? { ...r, packets: PACKETS[r.uuid], states: 0 } : r)) }),
+    ...(opts.stats === undefined ? {} : { 'GET /firewall/filter_util/rule_stats': opts.stats }),
+  } });
+  const list = async (h: ReturnType<typeof fw>, args = {}) => JSON.parse(await h.text('list_firewall_rule_order', args));
+  const names = (r: any) => r.rules.map((x: any) => x.uuid);
+
+  it.each(['opt6', 'IoTLAN', 'iotlan'])('shows the rules that apply to %s: its own, floating ones and those of its groups', async iface => {
+    expect(names(await list(fw(), { interface: iface }))).toEqual(['floating', 'trust group', 'own', 'own unused']);
+  });
+
+  it('refuses an interface that does not exist, and names the ones that do', async () => {
+    expect(await fw().text('list_firewall_rule_order', { interface: 'opt9' })).toMatch(/There is no interface "opt9".*opt6.*IoTLAN/);
+  });
+
+  it('takes the counters from the search when the key may not read rule_stats (26.7)', async () => {
+    const r = await list(fw());
+    expect(Object.fromEntries(r.rules.map((x: any) => [x.uuid, x.packets]))).toEqual(Object.fromEntries(Object.entries(PACKETS).filter(([k]) => k !== 'auto')));
+    expect(r.note).not.toMatch(/NO COUNTERS/);
+    expect(names(await list(fw(), { interface: 'opt6', unusedOnly: true }))).toEqual(['trust group', 'own unused']);
+  });
+
+  it.each([['refused', undefined], ['failed', { status: 'failed' }]])('says so when the counters cannot be read (%s)', async (_what, stats) => {
+    const r = await list(fw({ stats, searchStats: false }));
+    expect(r.note).toMatch(/NO COUNTERS: packets and states are null/);
+    expect(r.rules.every((x: any) => x.packets === null)).toBe(true);
+    // An empty list would mean "every rule is used".
+    expect(await fw({ stats, searchStats: false }).text('list_firewall_rule_order', { unusedOnly: true })).toMatch(/Cannot tell which rules are unused/);
+  });
+
+  it('names enabled rules without counters', async () => {
+    const stats = { status: 'ok', stats: { own: { packets: 0, states: 0 } } };
+    const r = await list(fw({ stats }), { interface: 'opt6', unusedOnly: true });
+    expect(names(r)).toEqual(['own']);
+    expect(r.note).toMatch(/3 enabled rule\(s\) left out: they have no counters/);
   });
 });

@@ -568,7 +568,7 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          interface: { type: 'string', description: 'Only rules that can apply to this interface (its own, floating and group rules)' },
+          interface: { type: 'string', description: 'Only rules that can apply to this interface: its own, floating ones and those of its groups. Identifier (opt6) or name' },
           unusedOnly: { type: 'boolean', description: 'Only enabled rules with 0 packets' },
           includeAutomatic: { type: 'boolean', description: 'Include automatic/system rules (default false)' }
         }

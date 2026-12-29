@@ -15,6 +15,7 @@
 // So a block on a group (300000) beats a pass on a member interface
 // (400000) whatever their sequence numbers.
 import { OPNSenseAPIClient } from '../../api/client.js';
+import { choose } from './rule.js';
 
 export type RuleTier = 'automatic' | 'floating' | 'group' | 'interface' | 'not applied' | 'other';
 
@@ -35,6 +36,9 @@ export interface OrderedRule {
   packets: number | null;   // since the ruleset was last loaded; null if pf has no counters for it
   states: number | null;
 }
+
+/** pf's counters by rule uuid, or why there are none. */
+type Counters = { stats: Record<string, any>; error?: undefined } | { stats?: undefined; error: string };
 
 export function tierOf(sortOrder: string): RuleTier {
   const head = String(sortOrder ?? '').split('.')[0];
@@ -120,14 +124,46 @@ export class RuleOrderResource {
     return this.ordered(await this.nonModelRows(res?.rows ?? []), {}).filter(r => r.tier !== 'automatic');
   }
 
+  /**
+   * pf's counters by rule. `rule_stats` is for keys that may read it: from 26.7
+   * on that takes "All pages". There, `show_all` puts the same counters in the rows.
+   * Up to 25.7 a search leaves rules out, but limited keys can read rule_stats.
+   */
+  private async counters(searchHasAll: boolean): Promise<Counters> {
+    let error: string;
+    try {
+      const res: any = await this.client.get('/firewall/filter_util/rule_stats');
+      if (res?.stats && typeof res.stats === 'object') return { stats: res.stats };
+      error = `OPNsense answered ${JSON.stringify(res)?.slice(0, 100)}`;
+    } catch (e: any) {
+      error = e.message;
+    }
+    if (searchHasAll) try {
+      const res: any = await this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1, show_all: '1' });
+      const counted = (res?.rows ?? []).filter((r: any) => r.packets !== undefined);
+      if (counted.length) return { stats: Object.fromEntries(counted.map((r: any) => [r.uuid, r])) };
+    } catch { /* the first error says it */ }
+    return { error };
+  }
+
+  /** The identifier of an interface or group given by identifier or name. */
+  private async interfaceId(wanted: string): Promise<string> {
+    return choose('interface', wanted.trim(), (await this.client.get('/firewall/filter/getRule'))?.rule?.interface ?? {});
+  }
+
   async list(opts: { interface?: string; unusedOnly?: boolean; includeAutomatic?: boolean } = {}): Promise<{
     rules: OrderedRule[]; note: string;
   }> {
-    const [rulesRes, statsRes]: any[] = await Promise.all([
+    const [rulesRes, iface]: [any, string | undefined] = await Promise.all([
       this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1 }),
-      this.client.get('/firewall/filter_util/rule_stats').catch(() => ({ stats: {} })),
+      opts.interface ? this.interfaceId(opts.interface) : undefined,
     ]);
-    const stats = statsRes?.stats ?? {};
+    // From 26.1 on every search has all rules, automatic ones included.
+    const counters = await this.counters((rulesRes?.rows ?? []).some((r: any) => r.legacy));
+    if (opts.unusedOnly && !counters.stats) {
+      throw new Error(`Cannot tell which rules are unused: the packet counters could not be read: ${counters.error}`);
+    }
+    const stats = counters.stats ?? {};
     const found: any[] = rulesRes?.rows ?? [];
     let rows = await this.completeRows(found);
     let missing = '';
@@ -141,19 +177,24 @@ export class RuleOrderResource {
     let rules = this.ordered(rows, stats);
 
     if (!opts.includeAutomatic) rules = rules.filter(r => r.tier !== 'automatic');
-    if (opts.interface) {
-      const want = opts.interface.toLowerCase();
-      // A rule on no interface (floating) or on a group can still apply here; keep those.
-      rules = rules.filter(r => !r.interface || r.tier !== 'interface' ||
-        r.interface.toLowerCase().split(',').map(s => s.trim()).includes(want));
+    if (iface) {
+      // OPNsense knows which groups the interface is in, and which rules exclude it.
+      const res: any = await this.client.search('/firewall/filter/search_rule', { current: 1, rowCount: -1, show_all: '1', interface: iface });
+      const applies = new Set((res?.rows ?? []).map(rowKey));
+      const keys = new Map(rows.map(r => [String(r.uuid), rowKey(r)]));
+      rules = rules.filter(r => applies.has(keys.get(r.uuid)));
     }
+    const uncounted = counters.stats ? rules.filter(r => r.enabled && r.packets === null).length : 0;
     if (opts.unusedOnly) rules = rules.filter(r => r.enabled && r.packets === 0);
 
     return {
       rules,
       note: 'Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence ' +
         'number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload ' +
-        'or reboot does not prove a rule is unused.' + missing,
+        'or reboot does not prove a rule is unused.' +
+        (counters.stats ? '' : ` NO COUNTERS: packets and states are null, because the counters could not be read: ${counters.error}`) +
+        (uncounted ? ` ${uncounted} enabled rule(s) ${opts.unusedOnly ? 'left out: they' : ''} have no counters (packets null): pf has not loaded them, or OPNsense gave none.` : '') +
+        missing,
     };
   }
 

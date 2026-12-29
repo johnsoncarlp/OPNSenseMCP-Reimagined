@@ -522,7 +522,7 @@
         "properties": {
           "interface": {
             "type": "string",
-            "description": "Only rules that can apply to this interface (its own, floating and group rules)"
+            "description": "Only rules that can apply to this interface: its own, floating ones and those of its groups. Identifier (opt6) or name"
           },
           "unusedOnly": {
             "type": "boolean",
@@ -552,7 +552,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"rules\": [],\n  \"note\": \"Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload or reboot does not prove a rule is unused.\"\n}"
+              "text": "{\n  \"rules\": [],\n  \"note\": \"Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload or reboot does not prove a rule is unused. NO COUNTERS: packets and states are null, because the counters could not be read: OPNsense answered {}\"\n}"
             }
           ]
         }
