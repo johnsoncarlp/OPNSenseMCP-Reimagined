@@ -137,7 +137,7 @@ The `iac_*` tools plan and apply resources built on `IaCResource`
 # Run tests
 npm test
 
-# Run tests with coverage
+# Run tests with coverage; CI does this, and fails below 85% (branches: 80%)
 npm run test:coverage
 ```
 
@@ -145,6 +145,9 @@ Before a pull request, these must pass too: `npx tsc --noEmit` (unused locals
 are an error), `npm run lint` (ESLint) and `npm run docs:tools -- --check`, which CI also runs, and
 `npm run audit:api -- --check` if you call a new endpoint (it clones about
 1 GB of OPNsense source, so CI does not run it).
+
+What is covered, and the known gaps: [docs/TESTING.md](docs/TESTING.md). Coverage
+may only grow.
 
 A test that ends without an assertion fails. `tests/core/model-check.test.ts` runs
 every write tool against OPNsense's own models, on every supported release: a new

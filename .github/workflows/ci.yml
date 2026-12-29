@@ -41,8 +41,8 @@ jobs:
     - name: Audit production dependencies
       run: bun audit --prod
 
-    - name: Run tests
-      run: bun run test
+    - name: Run tests, with the coverage limits of jest.config.js
+      run: bun run test:coverage
 
     - name: Check docs/TOOLS.md and the README support matrix are current
       run: bun run docs:tools --check

@@ -19,4 +19,6 @@ export default {
   coverageProvider: 'v8',
   collectCoverageFrom: ['src/**/*.ts'],
   coverageReporters: ['text', 'json', 'html'],
+  // With --coverage, as CI runs it, less than this fails. Branches were at 80.9% when this was added: to go up to 85 (#282).
+  coverageThreshold: { global: { statements: 85, branches: 80, functions: 85, lines: 85 } },
 };
