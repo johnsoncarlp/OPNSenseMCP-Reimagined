@@ -65,11 +65,14 @@ describe('blocking domains', () => {
     await t.call('block_domain', { domain: '*.Example.com' });
     expect(t.names()).toEqual(['*.example.net', '*.example.com']);
     expect(t.requests.find(r => r.path.endsWith('/addHostOverride'))?.body.host).toMatchObject({ hostname: '*', domain: 'example.com' });
+    await t.call('block_domain', { domain: '*.zip' });
+    expect(t.names()).toContain('*.zip');
+    await t.call('unblock_domain', { domain: '*.zip' });
     await expect(t.call('unblock_domain', { domain: 'example.net' })).rejects.toThrow(/not found in blocklist/);
     expect(t.names()).toHaveLength(2);
     await t.call('unblock_domain', { domain: '*.example.net' });
     expect(t.names()).toEqual(['*.example.com']);
-    for (const domain of ['*', '*.com', 'a.*.example.com', '**.example.com']) expect(await t.text('block_domain', { domain })).toMatch(/Not a domain name/);
+    for (const domain of ['*', 'com', '*.', 'a.*.example.com', '**.example.com']) expect(await t.text('block_domain', { domain })).toMatch(/Not a domain name/);
   });
 
   it('applies again when an earlier attempt was saved but not applied', async () => {

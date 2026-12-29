@@ -936,7 +936,7 @@ export default defineFeature({
 
           await res.haproxy.updateServer(args.uuid as string, updates);
           // Servers made by 1.4.2 and earlier have the check stored as off, also without TLS.
-          const unchecked = args.ssl === true && args.sslVerify === undefined && await res.haproxy.uncheckedTls(args.uuid as string)
+          const unchecked = args.ssl === true && args.sslVerify === undefined && await res.haproxy.uncheckedTls(args.uuid as string).catch(() => false)
             ? '\nNote: the certificate of this server is not checked (sslVerify is off). Pass sslVerify: true to check it.' : '';
           return {
             content: [{
@@ -1095,7 +1095,7 @@ export default defineFeature({
             description: 'Action type'
           },
           backend: { type: 'string', description: 'Backend name or UUID (for use_backend)' },
-          condition: { type: 'string', description: 'ACL condition string' },
+          condition: { type: 'string', description: 'ACL condition string (e.g., "if acl_a and acl_b"); without "if" or "unless" the action keeps the one it has' },
           aclNames: {
             type: 'array',
             items: { type: 'string' },

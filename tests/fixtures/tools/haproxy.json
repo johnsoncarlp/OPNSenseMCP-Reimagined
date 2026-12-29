@@ -1300,7 +1300,7 @@
           },
           "condition": {
             "type": "string",
-            "description": "ACL condition string"
+            "description": "ACL condition string (e.g., \"if acl_a and acl_b\"); without \"if\" or \"unless\" the action keeps the one it has"
           },
           "aclNames": {
             "type": "array",

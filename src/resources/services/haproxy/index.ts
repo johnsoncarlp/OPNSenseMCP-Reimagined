@@ -598,6 +598,8 @@ export class HAProxyResource {
 
   async createBackend(backend: Omit<HAProxyBackend, 'uuid'>): Promise<{ uuid: string }> {
     try {
+      // A server that cannot be saved, such as one with an unknown CA, must not leave a backend behind.
+      for (const server of backend.servers ?? []) await this.serverFields(server);
       const uuid = await this.addItem('backend', { enabled: '1', healthCheckEnabled: '0', ...this.backendFields(backend) });
       if (uuid === DRY_RUN_UUID) return { uuid };
       for (const server of backend.servers ?? []) await this.addServerToBackend(uuid, server, false);
@@ -789,8 +791,10 @@ export class HAProxyResource {
   async updateFrontend(uuid: string, updates: Partial<HAProxyFrontend>): Promise<boolean> {
     requireUuid(uuid);
     try {
-      if (updates.bindOptions?.ssl && !updates.bindOptions.certificates?.length
-        && !normalizeField((await this.item('frontend', uuid))?.ssl_certificates)) throw new Error(NO_CERTIFICATE);
+      if (updates.bindOptions?.ssl && !updates.bindOptions.certificates?.length) {
+        const now = await this.item('frontend', uuid);
+        if (!normalizeField(now?.ssl_certificates) && !normalizeField(now?.ssl_default_certificate)) throw new Error(NO_CERTIFICATE);
+      }
       await this.saveItem('frontend', uuid, await this.frontendFields(updates));
       await this.apply();
       return true;
@@ -1493,7 +1497,7 @@ export class HAProxyResource {
     if (names) fields.linkedAcls = (await Promise.all(names.map(name => this.resolve('acl', name)))).join(',');
     if (condition) fields.operator = condition.join;
     // Two different words would store the opposite of one of them.
-    if (condition && action.operator && action.operator !== condition.test) {
+    if (condition?.test && action.operator && action.operator !== condition.test) {
       throw new Error(`operator "${action.operator}" contradicts the condition "${action.condition}": leave operator out`);
     }
     const test = condition?.test ?? action.operator;

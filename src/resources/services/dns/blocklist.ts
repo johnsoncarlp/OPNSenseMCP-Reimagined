@@ -204,8 +204,10 @@ export class DnsBlocklistResource {
 
   /** `example.com`, or `*.example.com` for all its subdomains: lower case, without a trailing dot. Refuses what is not a domain. */
   private static domainName(domain: string): string {
+    // After `*.` one label will do: `*.zip` blocks a whole top-level domain.
     const name = String(domain ?? '').trim().toLowerCase().replace(/\.$/, '');
-    if (!/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name.replace(/^\*\./, ''))) {
+    const checked = name.startsWith('*.') ? name.replace('*', 'any') : name;
+    if (!/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(checked)) {
       throw new Error(`Not a domain name: "${domain}"`);
     }
     return name;

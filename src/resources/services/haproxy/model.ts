@@ -108,8 +108,8 @@ export function actionFields(toolType: string, value: string | undefined, split:
   return split ? { type: family, [`${prefix}_action`]: action, [`${prefix}_option`]: option } : { type, ...old };
 }
 
-/** "if a and b", "unless a or b": the ACL names and how they combine. */
-export function parseCondition(condition: string): { test: 'if' | 'unless'; names: string[]; join: 'and' | 'or' } {
+/** "if a and b", "unless a or b": the ACL names and how they combine. `test` only when the condition says it. */
+export function parseCondition(condition: string): { test?: 'if' | 'unless'; names: string[]; join: 'and' | 'or' } {
   const m = /^(if|unless)\s+(\S.*)$/.exec(condition.trim());
   const words = (m ? m[2] : condition).trim().split(/\s+/);
   const joins = new Set(words.filter(w => /^(and|or|\|\|)$/i.test(w)).map(w => (/^and$/i.test(w) ? 'and' : 'or')));
@@ -117,5 +117,5 @@ export function parseCondition(condition: string): { test: 'if' | 'unless'; name
   if (names.length === 0 || joins.size > 1 || names.some(n => /[!{}()]/.test(n)) || (joins.has('or') && words.length !== names.length * 2 - 1)) {
     throw new Error(`Cannot store the condition "${condition}": OPNsense combines ACLs with all "and" or all "or", and negates in the ACL itself (negate)`);
   }
-  return { test: (m?.[1] as 'if' | 'unless') ?? 'if', names, join: joins.has('or') ? 'or' : 'and' };
+  return { test: m?.[1] as 'if' | 'unless' | undefined, names, join: joins.has('or') ? 'or' : 'and' };
 }

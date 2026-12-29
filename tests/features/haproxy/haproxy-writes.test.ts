@@ -45,6 +45,13 @@ describe('backends (#253)', () => {
     expect(t.fw.data(t.web)?.sslCA).toBe('6750ca01');
   });
 
+  it('a server with an unknown CA leaves no backend behind', async () => {
+    const t = setup();
+    const servers = [{ name: 's', address: '192.0.2.12', port: 443, ssl: true, sslCA: 'nope' }];
+    await expect(t.ha.createBackend({ name: 'half', mode: 'http', balance: 'roundrobin', servers } as any)).rejects.toThrow(/no CA matches/);
+    expect(t.fw.posts).toEqual([]);
+  });
+
   it('knows a server with TLS whose certificate is not checked', async () => {
     const t = setup();
     const old = t.fw.add('server', { name: 'old', ssl: '0', sslVerify: '0' });
@@ -111,6 +118,10 @@ describe('frontends', () => {
     const { uuid } = await make({ ssl: false, certificates: ['web cert'] });
     await t.ha.updateFrontend(uuid, { bindOptions: { ssl: true } });
     expect(t.fw.data(uuid)).toMatchObject({ ssl_enabled: '1', ssl_certificates: '6750abcd' });
+    // Set in the web interface.
+    const byDefault = t.fw.add('frontend', { name: 'def', ssl_enabled: '0', ssl_default_certificate: '6750abcd' });
+    await t.ha.updateFrontend(byDefault, { bindOptions: { ssl: true } });
+    expect(t.fw.data(byDefault)?.ssl_enabled).toBe('1');
   });
 
   it('create resolves the backend and certificate by name', async () => {
@@ -184,6 +195,8 @@ describe.each([4, 5] as const)('actions, os-haproxy %s.x (#254)', plugin => {
     await expect(add({ condition: 'if is_app !is_api' })).rejects.toThrow(/Cannot store the condition/);
     expect(await add({ condition: 'unless is_app' })).toMatchObject({ testType: 'unless' });
     expect(await add({ condition: 'unless is_app', operator: 'unless' })).toMatchObject({ testType: 'unless' });
+    // Without a word of its own the condition has no say in it.
+    expect(await add({ condition: 'is_app', operator: 'unless' })).toMatchObject({ testType: 'unless' });
     // Never the opposite of what the condition says.
     await expect(add({ condition: 'unless is_app', operator: 'if' })).rejects.toThrow(/contradicts the condition/);
     await expect(add({ aclNames: ['nope'] })).rejects.toThrow(/no HAProxy acl is named "nope"/);
@@ -193,6 +206,10 @@ describe.each([4, 5] as const)('actions, os-haproxy %s.x (#254)', plugin => {
     const t = setup(plugin);
     await t.ha.updateAction(t.first, { aclNames: ['is_app'] });
     expect(t.fw.data(t.first)).toEqual({ name: 'first', type: 'use_backend', use_backend: t.backend, linkedAcls: t.acl });
+    await t.ha.updateAction(t.first, { condition: 'unless is_app' });
+    await t.ha.updateAction(t.first, { condition: 'is_app' });
+    expect(t.fw.data(t.first)?.testType).toBe('unless');
+    await expect(t.ha.updateAction(t.first, { condition: 'if is_app', operator: 'unless' })).rejects.toThrow(/contradicts/);
     await t.ha.deleteAction(t.first);
     expect(t.fw.data(t.frontend)?.linkedActions).toBe('');
   });

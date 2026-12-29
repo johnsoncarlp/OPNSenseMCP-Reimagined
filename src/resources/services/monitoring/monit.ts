@@ -218,10 +218,6 @@ export class MonitResource {
     if (response?.result && !response.result.includes('syntax OK') && response.result !== 'OK') {
       throw new Error('Monit reconfigure failed: ' + response.result);
     }
-    const template = (response as { template?: string } | undefined)?.template;
-    if (template !== undefined && template !== 'OK') {
-      throw new Error(`The Monit change is saved, but OPNsense did not apply it: its configuration file could not be written (${template || 'no answer'})`);
-    }
     // Up to 26.1 there is no `status` when Monit is switched off and not running: nothing to apply.
     if (response?.status === undefined && response?.result) return;
     assertApplied(response, 'The Monit change');

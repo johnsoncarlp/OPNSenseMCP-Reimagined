@@ -18,7 +18,7 @@ export function haproxyFirewall(plugin: 4 | 5 = 5) {
   const fields: Record<string, string[]> = {
     server: words('enabled name description address port mode ssl sslSNI sslVerify sslCA maxConnections weight checkInterval'),
     backend: words('enabled name description mode algorithm linkedServers linkedActions healthCheckEnabled healthCheck checkInterval'),
-    frontend: words('enabled name description bind mode defaultBackend ssl_enabled ssl_certificates linkedActions'),
+    frontend: words('enabled name description bind mode defaultBackend ssl_enabled ssl_certificates ssl_default_certificate linkedActions'),
     acl: ['name', 'description', 'negate', 'expression', 'src_port_comparison', ...EXPRESSIONS.filter(e => !['src_is_local', 'ssl_fc', 'ssl_c_verify'].includes(e))],
     action: [...words('name description testType linkedAcls operator type use_backend use_server custom'), ...V4_ACTION, ...(plugin === 5 ? V5_ACTION : [])],
   };
