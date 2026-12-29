@@ -39,8 +39,8 @@
   },
   "files": ["dist/", "scripts/create-api-user.mjs", "README.md", "LICENSE"],
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "axios": "1.22.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "axios": "1.23.0",
     "jsonpath-plus": "11.3.0",
     "ssh2": "1.17.0",
     "xml2js": "0.6.2",
