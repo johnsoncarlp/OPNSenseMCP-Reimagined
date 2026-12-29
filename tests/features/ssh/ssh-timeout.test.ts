@@ -79,7 +79,40 @@ describe('SSH command timeout', () => {
   });
 });
 
-// rc.reload_all starts Kea, which keeps the channel open for as long as it runs (#273).
+// rc.reload_all never ends while Kea runs, and stopping it stops Kea (#273). The lab suite runs it for real.
+describe('rc.reload_all', () => {
+  const RELOAD = '/usr/local/etc/rc.reload_all';
+  const sent = () => (executor as any).client.exec.mock.calls.map((c: any[]) => c[0]);
+  const opened = async () => { while (!streams.length || !streams[0].listenerCount('exit')) await new Promise(r => setTimeout(r, 5)); return streams[0]; };
+
+  it.each([[RELOAD, false, '/bin/sh'], [`${RELOAD} 2`, false, '/bin/sh'], [RELOAD, true, 'sudo /bin/sh'], [`sudo ${RELOAD}`, false, 'sudo /bin/sh']])('%s (sudo %s) runs apart from the SSH session', async (command, sudo, shell) => {
+    const result = executor.execute(command, { sudo, timeout: 5000 });
+    const stream = await opened();
+    expect(sent()).toEqual([shell]);
+    const script = String(stream.end.mock.calls[0][0]);
+    expect(script).toMatch(/\/usr\/sbin\/daemon -f \/bin\/sh/);
+    expect(script).toContain(RELOAD);
+    stream.emit('data', Buffer.from('Starting kea.'));
+    stream.emit('exit', 0);
+    stream.emit('close', 0);
+    expect(await result).toMatchObject({ success: true, exitCode: 0, stdout: 'Starting kea.', command: sudo ? `sudo ${command}` : command });
+  });
+
+  it('says that the reload goes on when it takes longer than the timeout', async () => {
+    const result = await executor.execute(RELOAD, { timeout: 40 });
+    expect(result).toMatchObject({ success: false, signal: 'TIMEOUT', stderr: 'Timed out waiting for the reload. It was not stopped and goes on, on the firewall.' });
+  });
+
+  it('is not sent in dry-run mode', async () => {
+    process.env.OPNSENSE_DRY_RUN = 'true';
+    const dry = new SSHExecutor({ host: '192.0.2.1', username: 'root', password: 'x' });
+    expect(await dry.execute(RELOAD)).toMatchObject({ dryRun: true, stdout: `DRY RUN: command was not executed: ${RELOAD}` });
+    expect(streams).toHaveLength(0);
+    dry.dispose();
+  });
+});
+
+// A service in the background keeps the channel open for as long as it runs (#273).
 describe('a command that leaves a service behind', () => {
   const start = async (run: () => Promise<any>) => {
     const result = run();

@@ -13,6 +13,7 @@ const sent: string[] = [];
 
 class FakeStream extends EventEmitter {
   stderr = new EventEmitter();
+  end = jest.fn();
 }
 
 class FakeSSHClient extends EventEmitter {

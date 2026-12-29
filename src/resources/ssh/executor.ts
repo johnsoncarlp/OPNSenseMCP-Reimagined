@@ -15,6 +15,7 @@ import { logger } from '../../utils/logger.js';
 import { EventEmitter } from 'events';
 import { isReadOnlyCommand, parseSimpleCommand } from './read-only-commands.js';
 import { parsePins, verifyHostKey, hostKeyAlgorithmsFor } from './host-key.js';
+import { RELOAD_COMMAND, RELOAD_SCRIPT } from './reload-script.js';
 
 export interface SSHConfig {
   host: string;
@@ -72,8 +73,7 @@ export interface BatchCommandResult {
 
 /**
  * Per-command timeout for a config restore. rc.reload_all reconfigures every
- * service and takes well over the default 30 s on some firewalls; a timeout
- * kills the command (#94), which would stop the reload partway.
+ * service and takes well over the default 30 s on some firewalls.
  */
 export const RESTORE_TIMEOUT_MS = 300_000;
 
@@ -435,6 +435,14 @@ export class SSHExecutor extends EventEmitter {
       logger.debug(`[SSH] Executing: ${fullCommand}`);
     }
 
+    const words = fullCommand.trim().split(/\s+/);
+    const sudo = words[0] === 'sudo';
+    if (words[sudo ? 1 : 0] === RELOAD_COMMAND) {
+      const result = await this.runScript(sudo ? 'sudo /bin/sh' : '/bin/sh', RELOAD_SCRIPT, { mutating: true, timeout: options?.timeout });
+      return { ...result, command: fullCommand, ...(result.signal === 'TIMEOUT'
+        ? { stderr: 'Timed out waiting for the reload. It was not stopped and goes on, on the firewall.' } : {}) };
+    }
+
     return new Promise((resolve, reject) => {
       if (!this.client) {
         reject(new Error('SSH client not initialized'));
@@ -632,8 +640,8 @@ export class SSHExecutor extends EventEmitter {
 
   /**
    * Call `finish` once, when the command has ended. That is not always when the
-   * channel closes: a service that the command started (Kea, by rc.reload_all)
-   * can keep it open for as long as it runs. The exit status comes at the real
+   * channel closes: a service that the command started in the background can
+   * keep it open for as long as it runs. The exit status comes at the real
    * end, but output may still follow it: so wait for a quiet moment, not forever.
    */
   private static onEnd(stream: ClientChannel, ended: () => void, finish: (code: number, signal?: string) => void): void {
