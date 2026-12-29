@@ -37,9 +37,10 @@ export class ArpTableResource {
   }
 
   /**
-   * Get complete ARP table
+   * Get complete ARP table. OPNsense fills in host names from ISC DHCP leases only;
+   * with `resolve` it also looks each address up in DNS, which takes longer.
    */
-  async list(): Promise<ArpEntry[]> {
+  async list(resolve = false): Promise<ArpEntry[]> {
     try {
       if (this.debugMode) {
         logger.debug('[ARP] Fetching ARP table...');
@@ -48,7 +49,7 @@ export class ArpTableResource {
       // In this spelling: OPNsense matches the "ARP Table" privilege against
       // the URL as sent, and search_arp is the one every release lists.
       const response = await this.client.search('/diagnostics/interface/search_arp', {
-        current: 1, rowCount: -1, searchPhrase: ''
+        current: 1, rowCount: -1, searchPhrase: '', ...(resolve ? { resolve: 'yes' } : {})
       });
 
       if (this.debugMode) {
@@ -74,8 +75,9 @@ export class ArpTableResource {
       
       // Try alternative endpoint
       try {
+        const query = resolve ? '?resolve=yes' : '';
         const altResponse = await this.client.getEitherSpelling(
-          '/diagnostics/interface/get_arp', '/diagnostics/interface/getArp');
+          `/diagnostics/interface/get_arp${query}`, `/diagnostics/interface/getArp${query}`);
         if (Array.isArray(altResponse)) {
           return altResponse.map((entry: any) => this.normalizeArpEntry(entry));
         }
@@ -169,7 +171,7 @@ export class ArpTableResource {
    * Find ARP entries by hostname pattern
    */
   async findByHostname(pattern: string): Promise<ArpEntry[]> {
-    const entries = await this.list();
+    const entries = await this.list(true);
     const searchPattern = pattern.toLowerCase();
     
     return entries.filter(entry => 
