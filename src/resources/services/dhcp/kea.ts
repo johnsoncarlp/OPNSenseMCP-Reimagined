@@ -8,6 +8,7 @@
 // that has no ISC-shaped equivalent: subnets and per-subnet reservations.
 import { OPNSenseAPIClient } from '../../../api/client.js';
 import { assertApplied } from '../../apply.js';
+import { onInterface } from '../../network/interface-names.js';
 
 export interface KeaSubnet {
   uuid: string;
@@ -82,7 +83,11 @@ export class KeaDhcpResource {
       current: 1, rowCount: -1, searchPhrase: opts.search ?? '',
     });
     const states: Record<string, string> = { '0': 'active', '1': 'declined', '2': 'expired-reclaimed' };
-    let leases: KeaLease[] = (res?.rows ?? []).map((r: any) => ({
+    let rows: any[] = res?.rows ?? [];
+    if (opts.interface) {
+      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => [r.if, r.if_descr, r.if_name], 'leases'));
+    }
+    return rows.map((r: any) => ({
       address: String(r.address ?? ''),
       mac: String(r.hwaddr ?? ''),
       hostname: String(r.hostname ?? ''),
@@ -91,12 +96,6 @@ export class KeaDhcpResource {
       reserved: Array.isArray(r.is_reserved) ? r.is_reserved.length > 0 : Boolean(r.is_reserved),
       state: states[String(r.state)] ?? String(r.state ?? ''),
     }));
-    if (opts.interface) {
-      const want = opts.interface.toLowerCase();
-      leases = leases.filter(l => l.interface.toLowerCase() === want ||
-        (res?.rows ?? []).some((r: any) => r.address === l.address && String(r.if).toLowerCase() === want));
-    }
-    return leases;
   }
 
   /** Add a reservation and apply. Refuses an IP or MAC that is already reserved in the subnet. */

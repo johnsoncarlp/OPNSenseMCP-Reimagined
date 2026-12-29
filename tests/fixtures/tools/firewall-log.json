@@ -24,7 +24,7 @@
           },
           "interface": {
             "type": "string",
-            "description": "Interface device (vlan0.200) or description (IoT), case-insensitive"
+            "description": "Interface: identifier (opt3), description (IoT) or device (vlan0.200)"
           },
           "host": {
             "type": "string",

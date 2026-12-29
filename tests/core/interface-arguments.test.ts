@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Carl Johnson
+
+// Every read tool that takes an interface knows it by identifier, description
+// and device, and refuses one that does not exist: an empty list would read as
+// "nothing there" (#274, #275).
+import { describe, it, expect } from '@jest/globals';
+import { TOOLS } from '../../src/features/index.js';
+import { featureHarness, type ApiReplies } from '../helpers/feature-harness.js';
+
+const NAMES = { identifier: 'opt3', description: 'IoT', device: 'vlan0.20' };
+const lease = (n: number, opt: string, descr: string, dev: string) => ({ address: `192.0.2.${n}`, hwaddr: `02:00:00:00:00:0${n}`, hostname: `host${n}`, if: dev, if_name: opt, if_descr: descr, state: 0 });
+const LOOKUP: ApiReplies = {
+  'GET /diagnostics/interface/get_interface_names': { 'vlan0.20': 'IoT', igc3: 'LAN', igc9: 'Empty' },
+  'GET /interfaces/overview/interfacesInfo': { rows: [{ identifier: 'opt3', device: 'vlan0.20', description: 'IoT' }, { identifier: 'lan', device: 'igc3', description: 'LAN' }, { identifier: 'opt9', device: 'igc9', description: 'Empty' }] },
+};
+// The answers as OPNsense gives them: something on IoT (host1), something on LAN (host2).
+const CASES: Record<string, { api: ApiReplies; property?: string; args?: object }> = {
+  list_kea_leases: { api: { 'GET /kea/leases4/search': { rows: [lease(1, 'opt3', 'IoT', 'vlan0.20'), lease(2, 'lan', 'LAN', 'igc3')] } } },
+  list_dhcp_leases: { api: { 'GET /kea/leases4/search': { rows: [lease(1, 'opt3', 'IoT', 'vlan0.20'), lease(2, 'lan', 'LAN', 'igc3')] } } },
+  get_firewall_log: { api: { 'GET /diagnostics/firewall/log': [
+    { __timestamp__: '2026-12-28T10:00:02', action: 'block', interface: 'vlan0.20', dir: 'in', label: 'host1' }, { __timestamp__: '2026-12-28T10:00:01', action: 'pass', interface: 'igc3', dir: 'in', label: 'host2' }] } },
+  list_routes: { api: { 'GET /diagnostics/interface/get_routes': [
+    { proto: 'ipv4', destination: 'host1', netif: 'vlan0.20', intf_description: 'IoT' }, { proto: 'ipv4', destination: 'host2', netif: 'igc3', intf_description: 'LAN' }] } },
+  list_discovered_hosts: { api: { 'GET /hostdiscovery/service/search': { rows: [
+    { ether_address: '02:00:00:00:00:01', ip_address: '192.0.2.1', interface_name: 'IoT', organization_name: 'host1', last_seen: '2026-12-28' },
+    { ether_address: '02:00:00:00:00:02', ip_address: '192.0.2.2', interface_name: 'LAN', organization_name: 'host2', last_seen: '2026-12-28' }] } } },
+  find_arp_by_interface: { api: { 'GET /diagnostics/interface/search_arp': { rows: [
+    { ip: '192.0.2.1', mac: '02:00:00:00:00:01', intf: 'vlan0.20', intf_description: 'IoT', hostname: 'host1' }, { ip: '192.0.2.2', mac: '02:00:00:00:00:02', intf: 'igc3', intf_description: 'LAN', hostname: 'host2' }] } } },
+};
+// Read tools checked elsewhere, or whose argument is something else.
+const ELSEWHERE: Record<string, string> = {
+  list_firewall_rule_order: 'tests/features/firewall-rules/rule-order.test.ts',
+  get_interface_statistics: 'tests/features/interfaces', get_interface_traffic: 'tests/features/interfaces', get_top_talkers: 'tests/features/diagnostics',
+  interface_get_config: 'tests/features/interfaces', get_vlan: 'the parent of a VLAN', ssh_test_vlan_connectivity: 'a device, checked on the firewall',
+};
+const call = async (tool: string, name: string, more: ApiReplies = {}) => {
+  const t = TOOLS.find(x => x.definition.name === tool)!;
+  return featureHarness(t.feature, { api: { ...LOOKUP, ...CASES[tool].api, ...more } }).text(tool, { interface: name });
+};
+
+it('every read tool with an interface argument is checked', () => {
+  const taking = TOOLS.filter(t => t.writes === 'none' && Object.keys((t.definition.inputSchema as any).properties ?? {}).some(p => /interface/i.test(p))).map(t => t.definition.name);
+  expect(taking.filter(t => !(t in ELSEWHERE)).sort()).toEqual(Object.keys(CASES).sort());
+});
+
+describe.each(Object.keys(CASES))('%s', tool => {
+  it.each(Object.entries(NAMES))('finds an interface by its %s', async (_kind, name) => {
+    for (const spelled of [name, name.toUpperCase()]) {
+      const text = await call(tool, spelled);
+      expect(text).toMatch(/host1|192\.0\.2\.1\b/);
+      expect(text).not.toMatch(/host2|192\.0\.2\.2\b/);
+    }
+  });
+
+  it('refuses an interface that does not exist, and names the others', async () => {
+    expect(await call(tool, 'opt99')).toMatch(/There is no interface \\?"opt99\\?"\. Known: .*IoT/);
+  });
+
+  it('an interface with nothing on it is no error', async () => {
+    const text = await call(tool, 'opt9');
+    expect(text).not.toMatch(/There is no interface|host1|host2/);
+  });
+});
+
+it('get_firewall_log says how far back it looked when nothing matches', async () => {
+  expect(JSON.parse(await call('get_firewall_log', 'opt9'))).toEqual({ scanned: 2, entries: [], note: 'No match in the last 2 log lines, from 2026-12-28T10:00:01 to 2026-12-28T10:00:02. The log holds nothing older.' });
+  const t = TOOLS.find(x => x.definition.name === 'get_firewall_log')!;
+  const h = featureHarness(t.feature, { api: { ...LOOKUP, ...CASES.get_firewall_log.api } });
+  expect(JSON.parse(await h.text('get_firewall_log', { src: '192.0.2.9', limit: 2 })).note).toMatch(/Older lines were not read: raise limit \(max 5000\)/);
+});
+
+it('list_dhcp_leases fails when no DHCP server could be read, instead of "no leases"', async () => {
+  const t = TOOLS.find(x => x.definition.name === 'list_dhcp_leases')!;
+  expect(await featureHarness(t.feature, { api: {} }).text('list_dhcp_leases')).toMatch(/could not be read \(isc: .*kea: .*dnsmasq: /);
+});

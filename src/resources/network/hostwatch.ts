@@ -4,6 +4,7 @@
 // Hosts seen on the network by hostwatch (Interfaces > Neighbors > Automatic
 // Discovery), with or without a DHCP lease. OPNsense 25.7.11+.
 import { OPNSenseAPIClient } from '../../api/client.js';
+import { onInterface } from './interface-names.js';
 
 export interface DiscoveredHost {
   mac: string;
@@ -23,17 +24,17 @@ export class HostwatchResource {
   async list(f: { search?: string; interface?: string; mac?: string; limit?: number } = {}): Promise<{ total: number; hosts: DiscoveredHost[]; note?: string }> {
     const r: any = await this.client.search('/hostdiscovery/service/search', { current: 1, rowCount: -1, searchPhrase: f.search ?? '' });
     const rows = (r?.rows ?? []) as any[];
-    const want = f.interface?.toLowerCase();
     // 25.7 answers with device names and without times.
     const names: Record<string, string> = rows.length && rows[0].last_seen === undefined
       ? await this.client.getEitherSpelling<any>('/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames').catch(() => ({}))
       : {};
-    const hosts = rows
+    const all = rows
       .map(h => ({
         mac: h.ether_address, ip: h.ip_address, interface: names?.[h.interface_name] ?? h.interface_name, device: h.interface_name, manufacturer: h.organization_name || undefined,
         firstSeen: h.first_seen || undefined, lastSeen: h.last_seen || undefined,
-      }))
-      .filter(h => !want || [h.interface, h.device].some(i => String(i).toLowerCase() === want))
+      }));
+    const here = f.interface && all.length ? await onInterface(this.client, f.interface, all, h => [h.interface, h.device], 'hosts') : () => true;
+    const hosts = all.filter(here)
       .filter(h => !f.mac || bare(String(h.mac)).includes(bare(f.mac)))
       .map(({ device: _device, ...h }) => h)
       .sort((a, b) => (b.lastSeen ?? '').localeCompare(a.lastSeen ?? ''));

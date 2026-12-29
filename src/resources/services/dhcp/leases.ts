@@ -5,6 +5,7 @@
 // DHCP Lease Management Resource - FIXED VERSION
 import { OPNSenseAPIClient } from '../../../api/client.js';
 import { logger } from '../../../utils/logger.js';
+import { onInterface } from '../../network/interface-names.js';
 
 export interface DhcpLease {
   address: string;          // IP address
@@ -65,6 +66,7 @@ export class DhcpLeaseResource {
       ['kea', '/kea/leases4/search'],
       ['dnsmasq', '/dnsmasq/leases/search'],
     ];
+    const failed: string[] = [];
     const results = await Promise.all(sources.map(async ([source, path]) => {
       try {
         const res: any = await this.client.search(path, page);
@@ -82,9 +84,12 @@ export class DhcpLeaseResource {
         } as DhcpLease);
       } catch (error: any) {
         if (this.debugMode) logger.debug(`[DHCP] ${source} leases unavailable: ${error?.message ?? error}`);
+        failed.push(`${source}: ${error?.message ?? error}`);
         return [] as DhcpLease[];
       }
     }));
+    // No answer at all is not "no leases".
+    if (failed.length === sources.length) throw new Error(`The DHCP leases could not be read (${failed.join('; ')})`);
     const seen = new Set<string>();
     return results.flat().filter(l => {
       const key = `${l.address}|${(l.hwaddr || '').toLowerCase()}`;
@@ -122,12 +127,11 @@ export class DhcpLeaseResource {
   }
 
   /**
-   * Get leases for specific interface
+   * Get leases for one interface, by any of its names
    */
   async getInterfaceLeases(interfaceName: string): Promise<DhcpLease[]> {
     const leases = await this.listLeases();
-    const want = interfaceName.toLowerCase();
-    return leases.filter(lease => (lease.if || '').toLowerCase() === want || (lease.interface || '').toLowerCase() === want);
+    return leases.filter(await onInterface(this.client, interfaceName, leases, l => [l.if, l.interface], 'leases'));
   }
 
   /**

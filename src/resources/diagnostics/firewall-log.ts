@@ -6,6 +6,7 @@
 import { isIP } from 'node:net';
 import { OPNSenseAPIClient } from '../../api/client.js';
 import { addressMatcher } from '../../utils/address.js';
+import { onInterface } from '../network/interface-names.js';
 
 /** One filter-log line, trimmed to the fields useful for "why was this blocked?". */
 export interface FirewallLogEntry {
@@ -29,7 +30,7 @@ export interface FirewallLogFilter {
   /** Lines to read from the end of the log (newest first). Default 500, max 5000. */
   limit?: number;
   action?: 'pass' | 'block' | 'reject';
-  /** Matches the device (vlan0.200) or its description (IoT), case-insensitive. */
+  /** Device (vlan0.200), description (IoT) or identifier (opt3), case-insensitive. */
   interface?: string;
   /** Matches src or dst exactly. */
   host?: string;
@@ -95,15 +96,19 @@ export class FirewallLogResource {
    * parameters), so filtering happens here, after the read. The log is a
    * small ring buffer: a busy firewall may hold only a few minutes.
    */
-  async getLog(filter: FirewallLogFilter = {}): Promise<{ scanned: number; entries: FirewallLogEntry[] }> {
+  async getLog(filter: FirewallLogFilter = {}): Promise<{ scanned: number; entries: FirewallLogEntry[]; note?: string }> {
     const limit = Math.min(Math.max(1, Math.floor(filter.limit ?? 500)), MAX_LOG_LINES);
     const raw = await this.client.get<any[]>(`/diagnostics/firewall/log?limit=${limit}`);
     const rows = Array.isArray(raw) ? raw : [];
     const names = await this.interfaceNames();
-    const entries = rows
-      .map(r => FirewallLogResource.toEntry(r, names))
-      .filter(e => FirewallLogResource.matches(e, filter));
-    return { scanned: rows.length, entries };
+    const all = rows.map(r => FirewallLogResource.toEntry(r, names));
+    const { interface: wanted, ...others } = filter;
+    const here = wanted ? await onInterface(this.client, wanted, all, e => [e.interface, e.interfaceName], 'log lines') : () => true;
+    const entries = all.filter(e => here(e) && FirewallLogResource.matches(e, others));
+    if (entries.length || !all.length) return { scanned: rows.length, entries };
+    // Without this, "none" reads as "nothing was blocked".
+    return { scanned: rows.length, entries, note: `No match in the last ${all.length} log lines, from ${all.at(-1)!.timestamp} to ${all[0].timestamp}.` +
+      (all.length < limit ? ' The log holds nothing older.' : ` Older lines were not read${limit < MAX_LOG_LINES ? `: raise limit (max ${MAX_LOG_LINES})` : ''}.`) };
   }
 
   /**
@@ -237,13 +242,9 @@ export class FirewallLogResource {
     };
   }
 
-  static matches(e: FirewallLogEntry, f: FirewallLogFilter): boolean {
+  static matches(e: FirewallLogEntry, f: Omit<FirewallLogFilter, 'interface'>): boolean {
     const ci = (a?: string) => (a ?? '').toLowerCase();
     if (f.action && e.action !== f.action) return false;
-    if (f.interface) {
-      const want = ci(f.interface);
-      if (ci(e.interface) !== want && ci(e.interfaceName) !== want) return false;
-    }
     if (f.host && e.src !== f.host && e.dst !== f.host) return false;
     if (f.src && e.src !== f.src) return false;
     if (f.dst && e.dst !== f.dst) return false;

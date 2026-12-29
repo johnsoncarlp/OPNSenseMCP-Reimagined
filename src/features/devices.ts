@@ -137,7 +137,7 @@ export default defineFeature({
         type: 'object',
         properties: {
           search: { type: 'string', description: 'Text in any column: address, MAC, manufacturer' },
-          interface: { type: 'string', description: 'Only this interface, by name, e.g. LAN' },
+          interface: { type: 'string', description: 'Only this interface: identifier (opt3), description (LAN) or device' },
           limit: { type: 'number', description: 'Hosts to return, last seen first (default 100, max 5000)' }
         }
       },

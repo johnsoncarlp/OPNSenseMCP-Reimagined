@@ -25,7 +25,7 @@ export default defineFeature({
         properties: {
           limit: { type: 'number', description: 'Log lines to scan, newest first (default 500, max 5000)' },
           action: { type: 'string', enum: ['pass', 'block', 'reject', 'rdr', 'nat', 'binat'], description: 'Only this action' },
-          interface: { type: 'string', description: 'Interface device (vlan0.200) or description (IoT), case-insensitive' },
+          interface: { type: 'string', description: 'Interface: identifier (opt3), description (IoT) or device (vlan0.200)' },
           host: { type: 'string', description: 'IP that is either source or destination' },
           src: { type: 'string', description: 'Exact source IP' },
           dst: { type: 'string', description: 'Exact destination IP' },

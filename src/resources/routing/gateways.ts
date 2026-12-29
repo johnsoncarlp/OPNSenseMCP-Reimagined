@@ -7,6 +7,7 @@
 //   routing table (diagnostics/interface)  get_routes 19.7+, del_route 20.1+
 import { OPNSenseAPIClient, OPNSenseAPIError } from '../../api/client.js';
 import { assertApplied } from '../apply.js';
+import { onInterface } from '../network/interface-names.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bool = (v: unknown) => ['1', 'true', 'yes'].includes(String(v).toLowerCase());
@@ -182,8 +183,7 @@ export class GatewayResource {
     let rows: any[] = Array.isArray(res) ? res : (res?.rows ?? []);
     if (opts.family) rows = rows.filter(r => r.proto === opts.family);
     if (opts.interface) {
-      const want = opts.interface.toLowerCase();
-      rows = rows.filter(r => String(r.netif).toLowerCase() === want || String(r.intf_description ?? '').toLowerCase() === want);
+      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => [r.netif, r.intf_description], 'routes'));
     }
     if (opts.destination) rows = rows.filter(r => String(r.destination).includes(opts.destination!));
     return rows.map(r => ({
