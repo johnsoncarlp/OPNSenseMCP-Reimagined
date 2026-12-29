@@ -126,8 +126,8 @@ export default defineFeature({
       level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => {
-        await res.captures.stop(jobId(args));
-        return { stopped: args.jobId };
+        const { dryRun } = await res.captures.stop(jobId(args));
+        return dryRun ? { dryRun: true } : { stopped: args.jobId };
       },
     },
     {
@@ -156,8 +156,8 @@ export default defineFeature({
       level: 'operate',
       requires: { minVersion: '22.7.7' },
       json: async ({ res, args }) => {
-        await res.captures.remove(jobId(args));
-        return { deleted: args.jobId };
+        const { dryRun } = await res.captures.remove(jobId(args));
+        return dryRun ? { dryRun: true } : { deleted: args.jobId };
       },
     },
   ],

@@ -108,12 +108,16 @@ export class PacketCaptureResource {
     }));
   }
 
-  async stop(id: string): Promise<void> {
-    this.assertDone(await this.client.post(`/diagnostics/packet_capture/stop/${this.job(id)}`, {}), id, 'stop');
+  async stop(id: string): Promise<{ dryRun: boolean }> {
+    const res = await this.client.post(`/diagnostics/packet_capture/stop/${this.job(id)}`, {});
+    this.assertDone(res, id, 'stop');
+    return { dryRun: isDryRunResponse(res) };
   }
 
-  async remove(id: string): Promise<void> {
-    this.assertDone(await this.client.post(`/diagnostics/packet_capture/remove/${this.job(id)}`, {}), id, 'delete');
+  async remove(id: string): Promise<{ dryRun: boolean }> {
+    const res = await this.client.post(`/diagnostics/packet_capture/remove/${this.job(id)}`, {});
+    this.assertDone(res, id, 'delete');
+    return { dryRun: isDryRunResponse(res) };
   }
 
   private assertDone(res: any, id: string, what: string): void {
