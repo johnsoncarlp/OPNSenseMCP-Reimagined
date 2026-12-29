@@ -4,6 +4,7 @@
 // Firewall aliases (Firewall: Aliases) via the MVC alias API.
 import { isIP } from 'node:net';
 import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
+import { assertApplied } from '../apply.js';
 
 export interface FirewallAlias {
   uuid: string;
@@ -95,7 +96,8 @@ export class FirewallAliasResource {
     const uuid = await this.resolveUuid(nameOrUuid);
     if (!uuid) return null;
     const res = await this.client.get<any>(`/firewall/alias/getItem/${uuid}`);
-    return res?.alias ? FirewallAliasResource.fromItem(uuid, res.alias) : null;
+    // For an unknown UUID OPNsense answers with the empty form.
+    return res?.alias?.name ? FirewallAliasResource.fromItem(uuid, res.alias) : null;
   }
 
   async create(input: AliasInput): Promise<{ uuid?: string; dryRun?: boolean }> {
@@ -161,7 +163,7 @@ export class FirewallAliasResource {
 
   /** Load the saved aliases into pf (Firewall: Aliases "Apply"). */
   async apply(): Promise<void> {
-    await this.client.post('/firewall/alias/reconfigure', {});
+    assertApplied(await this.client.post('/firewall/alias/reconfigure', {}), 'The alias change');
   }
 
   /**

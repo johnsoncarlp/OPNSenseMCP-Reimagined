@@ -6,6 +6,8 @@
 //   gateway groups (routing/group_settings) 26.7+
 //   routing table (diagnostics/interface)  get_routes 19.7+, del_route 20.1+
 import { OPNSenseAPIClient, OPNSenseAPIError } from '../../api/client.js';
+import { assertApplied } from '../apply.js';
+import { onInterface } from '../network/interface-names.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bool = (v: unknown) => ['1', 'true', 'yes'].includes(String(v).toLowerCase());
@@ -110,7 +112,7 @@ export class GatewayResource {
     const res: any = await this.client.post(`/routing/settings/set_gateway/${encodeURIComponent(gw.uuid)}`, { gateway_item: payload });
     if (res?.dryRun) return { dryRun: true, uuid: gw.uuid, detail: item };
     if (res?.result !== 'saved') throw new Error(`OPNsense refused the change: ${JSON.stringify(res?.validations ?? res)}`);
-    await this.client.post('/routing/settings/reconfigure', {});
+    assertApplied(await this.client.post('/routing/settings/reconfigure', {}), 'The gateway change');
     return { dryRun: false, uuid: gw.uuid, detail: item };
   }
 
@@ -145,8 +147,8 @@ export class GatewayResource {
   }
 
   private async groupUuid(id: string): Promise<string> {
-    if (UUID_RE.test(id)) return id;
-    const hit = (await this.listGroups()).find(g => g.name.toLowerCase() === id.toLowerCase());
+    // Also a UUID: OPNsense would create a group for one it does not know.
+    const hit = (await this.listGroups()).find(g => g.uuid === id || g.name.toLowerCase() === id.toLowerCase());
     if (!hit) throw new Error(`No gateway group "${id}".`);
     return hit.uuid;
   }
@@ -155,7 +157,7 @@ export class GatewayResource {
     const res: any = await this.client.post(path, body);
     if (res?.dryRun) return { dryRun: true, detail: body };
     if (res?.result !== ok) throw new Error(`OPNsense refused the change: ${JSON.stringify(res?.validations ?? res)}`);
-    await this.client.post('/routing/group_settings/reconfigure', {});
+    assertApplied(await this.client.post('/routing/group_settings/reconfigure', {}), 'The gateway group change');
     return { dryRun: false, uuid: res?.uuid, detail: body };
   }
 
@@ -181,8 +183,7 @@ export class GatewayResource {
     let rows: any[] = Array.isArray(res) ? res : (res?.rows ?? []);
     if (opts.family) rows = rows.filter(r => r.proto === opts.family);
     if (opts.interface) {
-      const want = opts.interface.toLowerCase();
-      rows = rows.filter(r => String(r.netif).toLowerCase() === want || String(r.intf_description ?? '').toLowerCase() === want);
+      rows = rows.filter(await onInterface(this.client, opts.interface, rows, r => ({ device: r.netif, description: r.intf_description }), 'routes'));
     }
     if (opts.destination) rows = rows.filter(r => String(r.destination).includes(opts.destination!));
     return rows.map(r => ({

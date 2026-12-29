@@ -54,11 +54,10 @@ describe('OPNSENSE_MCP_CONFIG', () => {
 
   it('names a missing file, and never a value from the file', () => {
     expect(() => loadConfigFile({ OPNSENSE_MCP_CONFIG: '/nonexistent/opnsense-mcp.json' })).toThrow(/no such file/);
-    try {
-      loadConfigFile({ OPNSENSE_MCP_CONFIG: file({ OPNSENSE_API_SECRET: 'supersecret', bad: 1 }) }, 'linux');
-    } catch (e) {
-      expect((e as Error).message).not.toContain('supersecret');
-    }
+    let message = '';
+    try { loadConfigFile({ OPNSENSE_MCP_CONFIG: file({ OPNSENSE_API_SECRET: 'supersecret', bad: 1 }) }, 'linux'); } catch (e) { message = (e as Error).message; }
+    expect(message).toContain('bad');
+    expect(message).not.toContain('supersecret');
   });
 
   it('stops the server before it starts when the file is bad', async () => {

@@ -47,6 +47,11 @@ describe('FirewallAliasResource', () => {
     expect(a).not.toHaveProperty('password');
   });
 
+  it('returns null for an unknown uuid, for which OPNsense sends the empty form (#266)', async () => {
+    const c = { ...fakeClient(), get: async () => ({ alias: { name: '', type: {}, content: {} } }) };
+    expect(await new FirewallAliasResource(c as any).get('0b6c1a52-1f0e-4c38-9a1d-6f1e2d3c4b5a')).toBeNull();
+  });
+
   it('returns null for an unknown name', async () => {
     expect(await new FirewallAliasResource(fakeClient() as any).get('nope')).toBeNull();
   });

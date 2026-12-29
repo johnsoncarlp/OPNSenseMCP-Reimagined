@@ -150,7 +150,7 @@ describe('OPNSenseAPIClient read-only mode', () => {
     const client = new OPNSenseAPIClient(baseConfig({ readOnly: true }));
     const data = await client.get('/core/firmware/info');
     expect(mockAxiosInstance.get).toHaveBeenCalledTimes(1);
-    expect(data).toBeDefined();
+    expect(data).toEqual({ rows: [] });
   });
 
   it('still sends the POST reads, and refuses a search sent as POST (#238)', async () => {

@@ -40,7 +40,7 @@ export default defineFeature({
         type: 'object',
         properties: {
           interfaces: { type: 'array', items: { type: 'string' }, description: 'Interfaces to capture on: identifiers (lan, opt3) or names (IoT)' },
-          host: { type: 'string', description: 'Host filter, tcpdump style: "192.0.2.5", "net 192.0.2.0/24", "192.0.2.5 and not 192.0.2.6"' },
+          host: { type: 'string', description: 'Host filter: "192.0.2.5", "192.0.2.0/24", "192.0.2.5 and not 192.0.2.6"' },
           port: { type: 'number', description: 'Only this port' },
           portNot: { type: 'boolean', description: 'Everything except this port' },
           protocol: { type: 'string', description: 'any (default), TCP, UDP, ICMP, IPV6-ICMP, ...' },
@@ -73,7 +73,7 @@ export default defineFeature({
         type: 'object',
         properties: {
           interfaces: { type: 'array', items: { type: 'string' }, description: 'Interfaces to capture on: identifiers (lan, opt3) or names (IoT)' },
-          host: { type: 'string', description: 'Host filter, tcpdump style' },
+          host: { type: 'string', description: 'Host filter: addresses, networks or MACs with and, or, not' },
           port: { type: 'number', description: 'Only this port' },
           portNot: { type: 'boolean', description: 'Everything except this port' },
           protocol: { type: 'string', description: 'any (default), TCP, UDP, ICMP, IPV6-ICMP, ...' },

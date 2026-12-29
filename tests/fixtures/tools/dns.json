@@ -287,7 +287,7 @@
         "properties": {
           "domain": {
             "type": "string",
-            "description": "Domain to block (e.g., pornhub.com)"
+            "description": "Domain to block, exactly this name: example.com does not include www.example.com"
           },
           "description": {
             "type": "string",
@@ -535,6 +535,10 @@
           "target_uuid": {
             "type": "string",
             "description": "Optional UUID of existing DNSBL entry to add the list to. If omitted, creates a new entry."
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of a new entry (default: the name of the list)"
           }
         },
         "required": [
@@ -550,13 +554,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: add_dnsbl_subscription was not run: list_key is required. It takes: list_key, target_uuid."
+          "error": "MCP error -32602: MCP error -32602: add_dnsbl_subscription was not run: list_key is required. It takes: list_key, target_uuid, description."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'add_dnsbl_subscription' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: add_dnsbl_subscription was not run: list_key is required. It takes: list_key, target_uuid."
+          "error": "MCP error -32602: MCP error -32602: add_dnsbl_subscription was not run: list_key is required. It takes: list_key, target_uuid, description."
         }
       }
     },

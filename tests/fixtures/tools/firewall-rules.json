@@ -5,7 +5,7 @@
   "tools": [
     {
       "name": "list_firewall_rules",
-      "description": "List all firewall rules",
+      "description": "List the firewall rules of the rules page that the API edits (Firewall: Rules [new], Automation on older releases). Says how many enabled rules of the classic rules page there are besides; list_firewall_rule_order shows both kinds.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -202,7 +202,7 @@
     },
     {
       "name": "create_firewall_preset",
-      "description": "Create a firewall rule from a preset",
+      "description": "Create a firewall rule from a preset; allow-web creates two, for ports 80 and 443",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -483,7 +483,7 @@
     },
     {
       "name": "find_firewall_rules",
-      "description": "Find firewall rules by description",
+      "description": "Find firewall rules by description, on both rules pages",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -522,7 +522,7 @@
         "properties": {
           "interface": {
             "type": "string",
-            "description": "Only rules that can apply to this interface (its own, floating and group rules)"
+            "description": "Only rules that can apply to this interface: its own, floating ones and those of its groups. Identifier (opt6) or name"
           },
           "unusedOnly": {
             "type": "boolean",
@@ -552,7 +552,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\n  \"rules\": [],\n  \"note\": \"Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload or reboot does not prove a rule is unused.\"\n}"
+              "text": "{\n  \"rules\": [],\n  \"note\": \"Rules are in evaluation order: the tier (automatic, floating, group, interface) outranks the sequence number. Packet counters count since the ruleset was last loaded, so a 0 after a recent reload or reboot does not prove a rule is unused. NO COUNTERS: packets and states are null, because the counters could not be read: OPNsense answered {}\"\n}"
             }
           ]
         }

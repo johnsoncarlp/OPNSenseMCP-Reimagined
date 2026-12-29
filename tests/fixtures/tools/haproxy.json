@@ -5,7 +5,7 @@
   "tools": [
     {
       "name": "haproxy_service_control",
-      "description": "Control HAProxy service (start, stop, restart, reload)",
+      "description": "Control HAProxy service (start, stop, restart, reload). reload applies the saved configuration without dropping connections",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -103,7 +103,8 @@
                 },
                 "sslVerify": {
                   "type": "boolean",
-                  "description": "Verify the server certificate"
+                  "description": "Verify the server certificate when ssl is on (default: true). Set to false for a self-signed certificate, or give its CA in sslCA",
+                  "default": true
                 },
                 "sslSNI": {
                   "type": "string",
@@ -111,7 +112,7 @@
                 },
                 "sslCA": {
                   "type": "string",
-                  "description": "CA certificate uuid to verify with"
+                  "description": "CA to verify with: its name in System > Trust > Authorities, or its refid"
                 },
                 "weight": {
                   "type": "number"
@@ -190,13 +191,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "[]"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: Failed to list HAProxy backends: Error: OPNsense returned no HAProxy settings"
         }
       }
     },
@@ -269,7 +264,7 @@
           },
           "backend": {
             "type": "string",
-            "description": "Default backend name"
+            "description": "Default backend name or UUID"
           },
           "acls": {
             "type": "array",
@@ -292,7 +287,8 @@
                   "type": "boolean"
                 },
                 "enabled": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "Not saved: OPNsense cannot disable an ACL"
                 }
               },
               "required": [
@@ -352,13 +348,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "[]"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: Failed to list HAProxy frontends: Error: OPNsense returned no HAProxy settings"
         }
       }
     },
@@ -495,7 +485,7 @@
     },
     {
       "name": "haproxy_acl_create",
-      "description": "Create an ACL for HAProxy frontend. Supports all OPNsense HAProxy ACL expression types including SNI matching for TCP/SSL passthrough.",
+      "description": "Create an ACL (a condition), including SNI matching for TCP/SSL passthrough. It takes effect through actions that name it (haproxy_action_create, aclNames). For a condition not listed, use custom_acl with the full HAProxy condition as value.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -584,7 +574,7 @@
     },
     {
       "name": "haproxy_action_create",
-      "description": "Create an action for HAProxy frontend. Supports all OPNsense HAProxy action types including tcp-request for SNI routing.",
+      "description": "Create an action (such as use_backend) and add it to the end of the list of a frontend. ACLs and backends can be given by name.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -624,7 +614,7 @@
           },
           "condition": {
             "type": "string",
-            "description": "ACL condition string (e.g., \"if acl_name\")"
+            "description": "ACL condition string (e.g., \"if acl_a and acl_b\", \"unless acl_a or acl_b\"); aclNames wins over it"
           },
           "aclNames": {
             "type": "array",
@@ -639,12 +629,11 @@
               "if",
               "unless"
             ],
-            "description": "Condition operator",
-            "default": "if"
+            "description": "With aclNames: act if they match (OPNsense's default) or unless they do. Not needed with condition, which has its own word"
           },
           "value": {
             "type": "string",
-            "description": "Action-specific value (e.g., delay in ms for tcp-request_inspect-delay)"
+            "description": "As HAProxy writes it: \"5s\" for tcp-request_inspect-delay, \"X-Name content\" for add/set header, \"scheme https code 301\" for redirect, \"txn.name expression\" for set-var, a server name for use-server"
           }
         },
         "required": [
@@ -703,7 +692,7 @@
     },
     {
       "name": "haproxy_backend_health",
-      "description": "Get health status of a specific backend",
+      "description": "Get the state of each server of a backend, as HAProxy reports it (up, down, maint, drain, no check)",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -735,7 +724,7 @@
     },
     {
       "name": "haproxy_backend_update",
-      "description": "Update an existing HAProxy backend configuration",
+      "description": "Update an existing HAProxy backend; only what is given changes",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -834,7 +823,7 @@
     },
     {
       "name": "haproxy_frontend_update",
-      "description": "Update an existing HAProxy frontend configuration",
+      "description": "Update an existing HAProxy frontend; only what is given changes",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -882,7 +871,7 @@
           },
           "tcpInspectDelay": {
             "type": "number",
-            "description": "TCP inspect delay in ms (for SNI routing)"
+            "description": "Refused: OPNsense keeps this in an action, see haproxy_action_create type tcp-request_inspect-delay"
           }
         },
         "required": [
@@ -968,7 +957,8 @@
           },
           "sslVerify": {
             "type": "boolean",
-            "description": "Verify SSL certificate"
+            "description": "Verify the server certificate when ssl is on (default: true). Set to false for a self-signed certificate, or give its CA in sslCA",
+            "default": true
           },
           "sslSNI": {
             "type": "string",
@@ -976,7 +966,7 @@
           },
           "sslCA": {
             "type": "string",
-            "description": "CA certificate UUID for verification"
+            "description": "CA to verify with: its name in System > Trust > Authorities, or its refid"
           },
           "weight": {
             "type": "number",
@@ -992,7 +982,7 @@
           },
           "checkEnabled": {
             "type": "boolean",
-            "description": "Enable health checks"
+            "description": "Not saved: OPNsense switches health checks on per backend, not per server"
           },
           "checkInterval": {
             "type": "number",
@@ -1031,7 +1021,7 @@
     },
     {
       "name": "haproxy_server_update",
-      "description": "Update an existing HAProxy server",
+      "description": "Update an existing HAProxy server; only what is given changes",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1063,6 +1053,10 @@
             "type": "string",
             "description": "SNI hostname to send"
           },
+          "sslCA": {
+            "type": "string",
+            "description": "CA to verify with: its name in System > Trust > Authorities, or its refid; empty for none"
+          },
           "weight": {
             "type": "number",
             "description": "Server weight (1-256)"
@@ -1077,7 +1071,7 @@
           },
           "checkEnabled": {
             "type": "boolean",
-            "description": "Enable health checks"
+            "description": "Not saved: OPNsense switches health checks on per backend, not per server"
           },
           "maxConnections": {
             "type": "number",
@@ -1097,13 +1091,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, weight, backup, enabled, checkEnabled, maxConnections."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, sslCA, weight, backup, enabled, checkEnabled, maxConnections."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_server_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, weight, backup, enabled, checkEnabled, maxConnections."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, sslCA, weight, backup, enabled, checkEnabled, maxConnections."
         }
       }
     },
@@ -1143,7 +1137,7 @@
     },
     {
       "name": "haproxy_acl_update",
-      "description": "Update an existing HAProxy ACL",
+      "description": "Update an existing HAProxy ACL; only what is given changes. A new expression needs its value too",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1204,7 +1198,7 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "Enable/disable ACL"
+            "description": "Not saved: OPNsense cannot disable an ACL; it takes effect only through actions that name it"
           }
         },
         "required": [
@@ -1266,7 +1260,7 @@
     },
     {
       "name": "haproxy_action_update",
-      "description": "Update an existing HAProxy action",
+      "description": "Update an existing HAProxy action; only what is given changes. A new value needs the type too",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1306,7 +1300,7 @@
           },
           "condition": {
             "type": "string",
-            "description": "ACL condition string"
+            "description": "ACL condition string (e.g., \"if acl_a and acl_b\"); without \"if\" or \"unless\" the action keeps the one it has"
           },
           "aclNames": {
             "type": "array",
@@ -1404,13 +1398,9 @@
         "readOnly": {
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
-        "dryRun": [
-          {
-            "uri": "opnsense://haproxy/backends",
-            "mimeType": "application/json",
-            "text": "[]"
-          }
-        ]
+        "dryRun": {
+          "error": "MCP error -32603: Failed to list HAProxy backends: Error: OPNsense returned no HAProxy settings"
+        }
       }
     },
     {
@@ -1426,13 +1416,9 @@
         "readOnly": {
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
-        "dryRun": [
-          {
-            "uri": "opnsense://haproxy/frontends",
-            "mimeType": "application/json",
-            "text": "[]"
-          }
-        ]
+        "dryRun": {
+          "error": "MCP error -32603: Failed to list HAProxy frontends: Error: OPNsense returned no HAProxy settings"
+        }
       }
     },
     {

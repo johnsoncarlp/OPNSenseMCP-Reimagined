@@ -8,11 +8,11 @@ import { refuseInDryRun } from './status.js';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { OPNSenseAPIClient } from '../../api/client.js';
+import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
 
 export interface CaptureOptions {
   interfaces: string[];          // identifiers (lan, opt3) or descriptions (IoT)
-  host?: string;                 // tcpdump-style host expression: "192.0.2.5", "net 192.0.2.0/24", "192.0.2.5 and not 192.0.2.6"
+  host?: string;                 // "192.0.2.5", "192.0.2.0/24", "192.0.2.5 and not 192.0.2.6"
   port?: number;
   portNot?: boolean;
   protocol?: string;             // any, TCP, UDP, ICMP, IPV6-ICMP, ...
@@ -85,7 +85,8 @@ export class PacketCaptureResource {
       promiscuous: o.promiscuous ? '1' : '0',
       count: String(o.count ?? 100),
     };
-    if (o.host) settings.host = o.host;
+    // OPNsense adds tcpdump's `host` or `net` itself, and refuses the words.
+    if (o.host) settings.host = o.host.replace(/\b(?:host|net)\s+/gi, '').trim();
     if (o.port) settings.port = String(o.port);
     if (o.snaplen) settings.snaplen = String(o.snaplen);
     if (o.description) settings.description = o.description;
@@ -108,11 +109,16 @@ export class PacketCaptureResource {
   }
 
   async stop(id: string): Promise<void> {
-    await this.client.post(`/diagnostics/packet_capture/stop/${this.job(id)}`, {});
+    this.assertDone(await this.client.post(`/diagnostics/packet_capture/stop/${this.job(id)}`, {}), id, 'stop');
   }
 
   async remove(id: string): Promise<void> {
-    await this.client.post(`/diagnostics/packet_capture/remove/${this.job(id)}`, {});
+    this.assertDone(await this.client.post(`/diagnostics/packet_capture/remove/${this.job(id)}`, {}), id, 'delete');
+  }
+
+  private assertDone(res: any, id: string, what: string): void {
+    if (isDryRunResponse(res) || res?.status === 'ok') return;
+    throw new Error(`OPNsense did not ${what} capture ${id}: ${res?.status_msg ?? 'there is no such job (list_packet_captures)'}`);
   }
 
   /** Decoded packets (tcpdump -n -e), at most `limit` per interface (the firewall caps at ~500). */

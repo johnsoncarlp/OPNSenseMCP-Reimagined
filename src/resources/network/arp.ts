@@ -4,7 +4,9 @@
 
 // ARP Table Management Resource
 import { OPNSenseAPIClient } from '../../api/client.js';
+import { addressMatcher } from '../../utils/address.js';
 import { logger } from '../../utils/logger.js';
+import { onInterface } from './interface-names.js';
 
 export interface ArpEntry {
   ip: string;                // IP address
@@ -36,9 +38,10 @@ export class ArpTableResource {
   }
 
   /**
-   * Get complete ARP table
+   * Get complete ARP table. OPNsense fills in host names from ISC DHCP leases only;
+   * with `resolve` it also looks each address up in DNS, which takes longer.
    */
-  async list(): Promise<ArpEntry[]> {
+  async list(resolve = false): Promise<ArpEntry[]> {
     try {
       if (this.debugMode) {
         logger.debug('[ARP] Fetching ARP table...');
@@ -47,7 +50,7 @@ export class ArpTableResource {
       // In this spelling: OPNsense matches the "ARP Table" privilege against
       // the URL as sent, and search_arp is the one every release lists.
       const response = await this.client.search('/diagnostics/interface/search_arp', {
-        current: 1, rowCount: -1, searchPhrase: ''
+        current: 1, rowCount: -1, searchPhrase: '', ...(resolve ? { resolve: 'yes' } : {})
       });
 
       if (this.debugMode) {
@@ -73,8 +76,9 @@ export class ArpTableResource {
       
       // Try alternative endpoint
       try {
+        const query = resolve ? '?resolve=yes' : '';
         const altResponse = await this.client.getEitherSpelling(
-          '/diagnostics/interface/get_arp', '/diagnostics/interface/getArp');
+          `/diagnostics/interface/get_arp${query}`, `/diagnostics/interface/getArp${query}`);
         if (Array.isArray(altResponse)) {
           return altResponse.map((entry: any) => this.normalizeArpEntry(entry));
         }
@@ -142,33 +146,15 @@ export class ArpTableResource {
    * "no entries".
    */
   async findByInterface(interfaceName: string): Promise<ArpEntry[]> {
-    const wanted = interfaceName.trim().toLowerCase();
-    const is = (name: unknown) => String(name ?? '').toLowerCase() === wanted;
     const entries = await this.list();
-    const found = entries.filter(entry => is(entry.interface) || is(entry.interfaceName));
-    if (found.length) return found;
-
-    // Needs "Diagnostics: Logs: Firewall: Live View", which a devices-only user does not have.
-    const devices: Record<string, string> = await this.client.getEitherSpelling<Record<string, string>>(
-      '/diagnostics/interface/get_interface_names', '/diagnostics/interface/getInterfaceNames').catch(() => ({}));
-    if (Object.entries(devices ?? {}).some(([device, name]) => is(device) || is(name))) return [];
-    // Identifiers are only in the interface overview, which needs a privilege of its own.
-    let identifiersKnown = true;
-    const overview: any = await this.client.get('/interfaces/overview/interfacesInfo').catch(() => { identifiersKnown = false; });
-    const device = (overview?.rows ?? []).find((r: any) => is(r.identifier))?.device;
-    if (device) return entries.filter(entry => entry.interface === device);
-    const known = Object.entries(devices ?? {}).map(([d, name]) => `${d} (${name})`).join(', ')
-      || [...new Set(entries.map(e => e.interfaceName ? `${e.interface} (${e.interfaceName})` : e.interface))].join(', ');
-    if (!known && !identifiersKnown) throw new Error(`Could not look up interface "${interfaceName}": no ARP entries, and no privilege to list the interfaces`);
-    throw new Error(`There is no interface "${interfaceName}". Known: ${known}` +
-      (identifiersKnown ? '' : '. Identifiers such as opt1 cannot be looked up without the privilege "Status: Interfaces"'));
+    return entries.filter(await onInterface(this.client, interfaceName, entries, e => ({ device: e.interface, description: e.interfaceName }), 'ARP entries'));
   }
 
   /**
    * Find ARP entries by hostname pattern
    */
   async findByHostname(pattern: string): Promise<ArpEntry[]> {
-    const entries = await this.list();
+    const entries = await this.list(true);
     const searchPattern = pattern.toLowerCase();
     
     return entries.filter(entry => 
@@ -232,23 +218,8 @@ export class ArpTableResource {
    * Filter entries by subnet
    */
   private filterBySubnet(entries: ArpEntry[], subnet: string): ArpEntry[] {
-    const [network, maskBits] = subnet.split('/');
-    const mask = parseInt(maskBits) || 24;
-    
-    // Simple subnet matching for common cases
-    if (mask === 24) {
-      const prefix = network.split('.').slice(0, 3).join('.');
-      return entries.filter(entry => entry.ip.startsWith(prefix + '.'));
-    } else if (mask === 16) {
-      const prefix = network.split('.').slice(0, 2).join('.');
-      return entries.filter(entry => entry.ip.startsWith(prefix + '.'));
-    } else if (mask === 8) {
-      const prefix = network.split('.')[0];
-      return entries.filter(entry => entry.ip.startsWith(prefix + '.'));
-    }
-    
-    // For other masks, do simple prefix matching
-    return entries.filter(entry => entry.ip.startsWith(network.split('.')[0]));
+    const inside = addressMatcher(subnet, 'ip');
+    return entries.filter(entry => inside(entry.ip));
   }
 
   /**

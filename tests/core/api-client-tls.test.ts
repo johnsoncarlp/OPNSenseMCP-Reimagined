@@ -59,7 +59,7 @@ describe('OPNSenseAPIClient TLS', () => {
   });
 
   it('fails when the CA file cannot be read', () => {
-    expect(() => new OPNSenseAPIClient({ ...base, caPath: path.join(dir, 'missing.pem') })).toThrow();
+    expect(() => new OPNSenseAPIClient({ ...base, caPath: path.join(dir, 'missing.pem') })).toThrow(/ENOENT.*missing\.pem/);
   });
 
   it('warns when certificate verification is off', () => {

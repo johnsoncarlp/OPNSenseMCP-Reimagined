@@ -110,3 +110,18 @@ describe('download_packet_capture stays in the captures directory', () => {
     expect(path.basename(file)).toMatch(new RegExp(`^opnsense-capture-${JOB}-.*\\.zip$`));
   });
 });
+
+describe('packet capture answers (#264)', () => {
+  it('reports a job that OPNsense does not know', async () => {
+    const c = { ...client(), post: jest.fn(async () => ({ status: 'failed' })) };
+    const pc = new PacketCaptureResource(c as any);
+    await expect(pc.stop(JOB)).rejects.toThrow(/did not stop capture .*no such job/);
+    await expect(pc.remove(JOB)).rejects.toThrow(/did not delete capture/);
+  });
+
+  it('leaves out the words host and net, which OPNsense adds itself', async () => {
+    const c = client();
+    await new PacketCaptureResource(c as any).start({ interfaces: ['igc0'], host: 'net 192.0.2.0/24 and not host 192.0.2.6' });
+    expect(c.posts[0][1].packetcapture.settings.host).toBe('192.0.2.0/24 and not 192.0.2.6');
+  });
+});

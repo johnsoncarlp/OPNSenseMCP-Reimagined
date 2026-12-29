@@ -158,7 +158,7 @@ export default defineFeature({
           interface: { type: 'string', description: 'Outbound interface (e.g., wan)' },
           source_net: { type: 'string', description: 'Source network (e.g., 192.168.1.0/24)' },
           destination_net: { type: 'string', description: 'Destination network (e.g., any)' },
-          target: { type: 'string', description: 'NAT target IP (empty for no NAT)' },
+          target: { type: 'string', description: 'NAT target IP or alias. Left out: the address of the interface. To not translate at all, use nonat' },
           nonat: { type: 'string', description: 'Set to "1" (or true) for no NAT (exception rule)' },
           description: { type: 'string', description: 'Rule description' },
           enabled: { type: 'string', description: '1 (or true) to enable, 0 (or false) to disable', default: '1' }
@@ -220,8 +220,7 @@ export default defineFeature({
         }
 
         try {
-          // Use description for SSH mode, UUID for API mode
-          const identifier = args.description || args.uuid;
+          const identifier = args.uuid || args.description;
           await res.nat.deleteOutboundRule(identifier as string);
           return {
             content: [{
@@ -239,15 +238,16 @@ export default defineFeature({
     },
     {
       name: 'nat_create_port_forward',
-      description: 'Create a port forward rule. API from OPNsense 26.1; before that over SSH, where a unique description is required.',
+      description: 'Create a port forward rule. Whether its traffic is let in differs by release, so give allow_traffic. API from OPNsense 26.1; before that over SSH, where a unique description is required.',
       inputSchema: {
         type: 'object',
         properties: {
           interface: { type: 'string', description: 'Inbound interface (e.g., wan)' },
           protocol: { type: 'string', enum: ['tcp', 'udp', 'tcp/udp'], description: 'Protocol' },
-          destination_port: { type: 'string', description: 'External port(s)' },
+          destination_port: { type: 'string', description: 'External port, or range such as 8000-8010' },
           target: { type: 'string', description: 'Internal target IP' },
-          local_port: { type: 'string', description: 'Internal port(s)' },
+          local_port: { type: 'string', description: 'Internal port; for a range its first port (default: the same as outside)' },
+          allow_traffic: { type: 'boolean', description: 'true: let the forwarded traffic in without a firewall rule. false: it stays blocked until a firewall rule allows it. Default: true up to OPNsense 25.7, false from 26.1' },
           description: { type: 'string', description: 'Rule description' },
           enabled: { type: 'string', description: '1 (or true) to enable, 0 (or false) to disable', default: '1' }
         },
@@ -269,7 +269,8 @@ export default defineFeature({
             protocol: args.protocol as string,
             destination_port: args.destination_port as string,
             target: args.target as string,
-            local_port: args.local_port as string || args.destination_port as string,
+            local_port: args.local_port as string | undefined,
+            pass: args.allow_traffic as boolean | undefined,
             description: args.description as string,
             enabled: flag(args.enabled, '1')
           });
@@ -277,7 +278,9 @@ export default defineFeature({
           return {
             content: [{
               type: 'text',
-              text: ctx.writeDone(`Created port forward rule with UUID: ${result.uuid}`)
+              text: ctx.writeDone(`Created port forward rule with UUID: ${result.uuid}`) + (result.pass
+                ? '\nThe forwarded traffic is let in without a firewall rule (allow_traffic).'
+                : '\nThe forwarded traffic is NOT let in by this rule (allow_traffic is false): it needs a firewall rule that passes it.')
             }]
           };
         } catch (error: any) {
@@ -374,11 +377,11 @@ ${analysis.recommendations.length > 0 ? analysis.recommendations.map(r => `- ${r
       writes: 'firewall',
       handler: async ({ res, ctx }) => {
         try {
-          await res.nat.applyNATChanges();
+          const { message } = await res.nat.applyNATChanges();
           return {
             content: [{
               type: 'text',
-              text: ctx.writeDone('NAT configuration changes applied')
+              text: ctx.writeDone(message)
             }]
           };
         } catch (error: any) {

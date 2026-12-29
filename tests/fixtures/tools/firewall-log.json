@@ -24,7 +24,7 @@
           },
           "interface": {
             "type": "string",
-            "description": "Interface device (vlan0.200) or description (IoT), case-insensitive"
+            "description": "Interface: identifier (opt3), description (IoT) or device (vlan0.200)"
           },
           "host": {
             "type": "string",
@@ -149,13 +149,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "{\n  \"scanned\": 0,\n  \"matched\": 0,\n  \"returned\": 0,\n  \"truncated\": false,\n  \"states\": []\n}"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: list_firewall_states failed: OPNsense could not read the state table"
         }
       }
     },
@@ -167,11 +161,11 @@
         "properties": {
           "filter": {
             "type": "string",
-            "description": "Address or network whose states to drop"
+            "description": "Address or network (IPv4 or IPv6, CIDR) whose states to drop: as source or destination. One plain IPv4 address also matches the NAT address and the gateway of a state; write 192.0.2.1/32 to leave those out"
           },
           "ruleId": {
             "type": "string",
-            "description": "pf rule id (as get_firewall_log reports it) whose states to drop"
+            "description": "Rule uuid (ruleId in get_firewall_log) whose states to drop. With filter: only states that match both"
           }
         }
       },

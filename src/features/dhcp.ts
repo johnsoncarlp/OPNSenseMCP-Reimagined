@@ -161,19 +161,16 @@ export default defineFeature({
         properties: {
           interface: { 
             type: 'string', 
-            description: 'Filter by interface (optional)' 
+            description: 'Only leases on this interface: identifier (opt3), description (IoT) or device' 
           }
         }
       },
       writes: 'none',
       handler: async ({ res, args }) => {
         try {
-          const leases = await res.leases.listLeases();
-
-          // Filter by interface if specified
-          const filtered = args?.interface 
-            ? leases.filter(l => l.if === args.interface)
-            : leases;
+          const filtered = args?.interface
+            ? await res.leases.getInterfaceLeases(args.interface as string)
+            : await res.leases.listLeases();
 
           // Format for display
           const formatted = filtered.map(lease => ({

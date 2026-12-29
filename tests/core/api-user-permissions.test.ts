@@ -228,11 +228,11 @@ describe('createApiUser', () => {
   });
 
   it.each([
-    ['the group is refused', { 'auth/group/add': { result: 'failed', validations: { 'group.name': 'bad' } } }, ['auth/user/del/user-1']],
-    ['no key comes back', { 'auth/user/add_api_key/mcp': { result: 'failed' } }, ['auth/group/del/group-1', 'auth/user/del/user-1']],
-  ])('removes what it made when %s', async (_name, answers, removed) => {
+    ['the group is refused', { 'auth/group/add': { result: 'failed', validations: { 'group.name': 'bad' } } }, ['auth/user/del/user-1'], /group.*bad/],
+    ['no key comes back', { 'auth/user/add_api_key/mcp': { result: 'failed' } }, ['auth/group/del/group-1', 'auth/user/del/user-1'], /key/],
+  ])('removes what it made when %s', async (_name, answers, removed, why) => {
     const f = fakeAuth({ answers });
-    await expect(createApiUser(f.api, { name: 'mcp', privileges })).rejects.toThrow();
+    await expect(createApiUser(f.api, { name: 'mcp', privileges })).rejects.toThrow(why);
     expect(f.paths().filter(p => p.includes('/del/'))).toEqual(removed);
   });
 });

@@ -159,12 +159,12 @@ export class MacroRecorder implements IMacroRecorder {
     // bodies keep their non-secret fields (e.g. a new uuid). Headers are dropped.
     const recordedCall: APICall = {
       ...call,
-      params: call.params === undefined ? undefined : redactSecrets(call.params),
-      payload: call.payload === undefined ? undefined : redactSecrets(call.payload),
+      params: call.params === undefined ? undefined : redactSecrets(call.params, call.path),
+      payload: call.payload === undefined ? undefined : redactSecrets(call.payload, call.path),
       response: call.response === undefined ? undefined : (
         call.method === 'GET'
           ? { status: call.response.status, data: undefined }
-          : { status: call.response.status, data: redactSecrets(call.response.data) }
+          : { status: call.response.status, data: redactSecrets(call.response.data, call.path) }
       ),
       id: randomUUID(),
       timestamp: Date.now()

@@ -16,6 +16,7 @@ import { EventEmitter } from 'events';
 
 class FakeStream extends EventEmitter {
   stderr = new EventEmitter();
+  end = jest.fn();
 }
 
 class FakeSSHClient extends EventEmitter {
@@ -348,12 +349,18 @@ describe('SSHExecutor normal mode: one allowlisted command at a time', () => {
 
   it.each([
     'configctl filter reload', 'service unbound restart', 'rm /tmp/x', 'sudo pfctl -f /tmp/rules.debug', "sed -i '' 's/a/b/' /tmp/x",
-    "cp /conf/config.xml '/conf/backup/a.xml'", '/usr/local/etc/rc.reload_all',
+    "cp /conf/config.xml '/conf/backup/a.xml'",
     '/usr/local/opnsense/scripts/filter/list_states.py --limit 5', '  uptime', 'sysctl net.inet.ip.forwarding=1',
   ])('sends %j as it is', async (command) => {
     const { result, exec } = await sent(command);
     expect(result.success).toBe(true);
     expect(exec).toEqual([command]);
+  });
+
+  it('runs rc.reload_all apart from the session (ssh-timeout.test.ts)', async () => {
+    const { result, exec } = await sent('/usr/local/etc/rc.reload_all');
+    expect(result.success).toBe(true);
+    expect(exec).toEqual(['/bin/sh']);
   });
 
   it('checks the command the same way with the sudo option', async () => {

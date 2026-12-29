@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { IaCResource } from '../base.js';
 import { resourceRegistry } from '../registry.js';
 import { choose } from './rule.js';
+import { mapProtocol } from '../../utils/interface-mapper.js';
 
 // Firewall rule properties schema
 export const FirewallRulePropertiesSchema = z.object({
@@ -29,8 +30,9 @@ export const FirewallRulePropertiesSchema = z.object({
   description: z.string().optional().describe('Rule description'),
   category: z.string().optional().describe('Categories of the rule: names or UUIDs, comma-separated. Left out: an update keeps the categories the rule has; empty: none'),
   quick: z.boolean().default(true).describe('Stop processing after match'),
-  sequence: z.number().optional().describe('Rule order/priority')
-});
+  sequence: z.coerce.number().int().optional().describe('Rule order/priority')
+  // A misspelled property would be dropped, and the rule deployed wider than meant.
+}).strict();
 
 export type FirewallRuleProperties = z.infer<typeof FirewallRulePropertiesSchema>;
 
@@ -54,7 +56,7 @@ export class FirewallRuleResource extends IaCResource {
         interface: props.interface,
         direction: props.direction,
         ipprotocol: props.ipprotocol,
-        protocol: props.protocol,
+        protocol: mapProtocol(props.protocol),
         source_net: props.source,
         source_port: props.sourcePort || '',
         destination_net: props.destination,
@@ -65,7 +67,8 @@ export class FirewallRuleResource extends IaCResource {
         // OPNsense has no `category`: `categories` holds UUIDs, which resolvedPayload looks up (#224).
         ...(props.category !== undefined ? { categories: props.category } : {}),
         quick: props.quick ? '1' : '0',
-        sequence: props.sequence?.toString() || ''
+        // Required by OPNsense, with its own default when left out.
+        ...(props.sequence !== undefined ? { sequence: String(props.sequence) } : {})
       }
     };
   }

@@ -103,7 +103,7 @@ describe('HTTP transport without a token (loopback)', () => {
     const port = await start();
     const r = await initialize(port);
     expect(r.status).toBe(200);
-    expect(r.headers['mcp-session-id']).toBeTruthy();
+    expect(r.headers['mcp-session-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('accepts localhost as the Host name', async () => {

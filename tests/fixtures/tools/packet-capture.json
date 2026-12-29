@@ -15,7 +15,7 @@
           },
           "host": {
             "type": "string",
-            "description": "Host filter, tcpdump style: \"192.0.2.5\", \"net 192.0.2.0/24\", \"192.0.2.5 and not 192.0.2.6\""
+            "description": "Host filter: \"192.0.2.5\", \"192.0.2.0/24\", \"192.0.2.5 and not 192.0.2.6\""
           },
           "port": {
             "type": "number",
@@ -113,7 +113,7 @@
           },
           "host": {
             "type": "string",
-            "description": "Host filter, tcpdump style"
+            "description": "Host filter: addresses, networks or MACs with and, or, not"
           },
           "port": {
             "type": "number",

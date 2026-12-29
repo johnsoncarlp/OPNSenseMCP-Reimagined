@@ -116,3 +116,8 @@ describe('cidrContains', () => {
     expect(cidrContains('bad', '1.2.3.4')).toBe(false);
   });
 });
+
+it('says when a reservation is saved but not applied (#262)', async () => {
+  const c = fakeClient({ '/kea/service/reconfigure': { status: 'failed', status_msg: 'Service "kea" failed to restart.' } });
+  await expect(new KeaDhcpResource(c as any).deleteReservation('192.0.2.62')).rejects.toThrow(/saved, but OPNsense did not apply it: Service "kea"/);
+});

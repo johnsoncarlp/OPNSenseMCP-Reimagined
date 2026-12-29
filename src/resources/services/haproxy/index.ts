@@ -3,8 +3,11 @@
 // Copyright (c) 2026 Carl Johnson
 
 import { OPNSenseAPIClient, OPNSenseAPIError, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
+import { aclMatchFields, actionFields, parseCondition } from './model.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const NO_CERTIFICATE = 'ssl needs at least one certificate (certificates: name, uuid or refid; see haproxy_certificate_list)';
 
 /** Refuse anything but a UUID before it is put into an API path. */
 function requireUuid(uuid: string): void {
@@ -194,7 +197,7 @@ export interface HAProxyServer {
   ssl?: boolean;
   sslVerify?: boolean;  // Changed from 'none' | 'required' to boolean for clarity
   sslSNI?: string;      // SNI hostname to send
-  sslCA?: string;       // CA certificate UUID for verification
+  sslCA?: string;       // CA to verify with: name or refid
   weight?: number;
   backup?: boolean;
   enabled?: boolean;
@@ -278,10 +281,10 @@ export interface HAProxyStats {
       queuedRequests: number;
       health: {
         [serverName: string]: {
-          status: 'up' | 'down' | 'maint';
+          /** As HAProxy says it, in lower case: up, down, maint, drain, no check, up 1/3 */
+          status: string;
           lastCheck: string;
           weight: number;
-          checksPassed: number;
           checksFailed: number;
         };
       };
@@ -388,6 +391,17 @@ function toNumber(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Items of the os-haproxy model: the payload key, and the name in the endpoints. */
+const KINDS = {
+  server: { api: 'Server' }, backend: { api: 'Backend' }, frontend: { api: 'Frontend' }, acl: { api: 'Acl' }, action: { api: 'Action' },
+} as const;
+type Kind = keyof typeof KINDS;
+
+function notSaved(kind: Kind, response: any): Error {
+  const why = response?.validations ? `: ${JSON.stringify(response.validations)}` : '';
+  return new Error(`OPNsense did not save the ${kind}${why}`);
+}
+
 /**
  * HAProxy Resource Manager for OPNsense
  */
@@ -428,9 +442,15 @@ export class HAProxyResource {
   }
 
   async controlService(action: 'start' | 'stop' | 'restart' | 'reload'): Promise<boolean> {
+    // The plugin has no "reload" endpoint: reconfigure writes the saved
+    // configuration and reloads HAProxy without dropping connections.
+    if (action === 'reload') return this.reconfigure();
     try {
+      // start, stop and restart answer { response: "OK" }, or the error text.
       const response = await this.client.post(`/haproxy/service/${action}`);
-      return response.result === 'ok' || isDryRunResponse(response);
+      if (isDryRunResponse(response) || response?.response === 'OK') return true;
+      // Starting a service that already runs is refused; it does run, though.
+      return action === 'start' && (await this.client.get('/haproxy/service/status'))?.status === 'running';
     } catch (error) {
       throw new Error(`Failed to ${action} HAProxy service: ${error}`);
     }
@@ -439,21 +459,124 @@ export class HAProxyResource {
   async reconfigure(): Promise<boolean> {
     try {
       const response = await this.client.post('/haproxy/service/reconfigure');
-      return response.result === 'ok' || isDryRunResponse(response);
+      return response?.status === 'ok' || isDryRunResponse(response);
     } catch (error) {
       throw new Error(`Failed to reconfigure HAProxy: ${error}`);
     }
   }
 
+  // ==================== Saving ====================
+
+  /** One item as its edit form, or null when the uuid is unknown. */
+  private async item(kind: Kind, uuid: string): Promise<any> {
+    return (await this.client.get(`/haproxy/settings/get${KINDS[kind].api}/${uuid}`))?.[kind] ?? null;
+  }
+
+  /**
+   * Save the given fields of an existing item; the others keep their values.
+   * OPNsense creates an item for a uuid it does not know, so look first.
+   */
+  private async saveItem(kind: Kind, uuid: string, fields: Record<string, string>, current?: any): Promise<void> {
+    if (!(current ?? await this.item(kind, uuid))) throw new Error(`no ${kind} with uuid ${uuid}`);
+    if (Object.keys(fields).length === 0) throw new Error('no field to change was given');
+    const response = await this.client.post(`/haproxy/settings/set${KINDS[kind].api}/${uuid}`, { [kind]: fields });
+    if (response?.result !== 'saved' && !isDryRunResponse(response)) throw notSaved(kind, response);
+  }
+
+  private async addItem(kind: Kind, fields: Record<string, string>): Promise<string> {
+    const response = await this.client.post(`/haproxy/settings/add${KINDS[kind].api}`, { [kind]: fields });
+    if (isDryRunResponse(response)) return DRY_RUN_UUID;
+    if (!response?.uuid) throw notSaved(kind, response);
+    return response.uuid;
+  }
+
+  /** Apply the saved configuration, and say so when HAProxy did not take it. */
+  private async apply(): Promise<void> {
+    if (!(await this.reconfigure())) {
+      throw new Error('the change is saved, but HAProxy did not apply it; check its configuration');
+    }
+  }
+
+  /**
+   * Create an item and put it in its parent's list, which is where OPNsense
+   * keeps the relation. Without the link it would never be used, so an item
+   * that cannot be linked is removed again.
+   */
+  private async addLinked(kind: Kind, fields: Record<string, string>, parent: Kind, parentUuid: string, list: string): Promise<string> {
+    const current = await this.item(parent, parentUuid);
+    if (!current) throw new Error(`no ${parent} with uuid ${parentUuid}`);
+    const uuid = await this.addItem(kind, fields);
+    if (uuid === DRY_RUN_UUID) return uuid;
+    try {
+      await this.saveItem(parent, parentUuid, { [list]: [...splitCsv(current[list]), uuid].join(',') }, current);
+    } catch (error) {
+      await this.client.post(`/haproxy/settings/del${KINDS[kind].api}/${uuid}`).catch(() => undefined);
+      throw new Error(`the ${kind} could not be linked to the ${parent}, so it was not kept: ${error}`);
+    }
+    return uuid;
+  }
+
+  /** Take an item out of the lists of its parents, so deleting it leaves no dead link. */
+  private async unlink(uuid: string, parents: Array<[Kind, string]>): Promise<void> {
+    for (const [parent, list] of parents) {
+      const rows: any[] = (await this.client.get(`/haproxy/settings/search${KINDS[parent].api}s`))?.rows ?? [];
+      for (const row of rows) {
+        const current = await this.item(parent, row.uuid);
+        const linked = splitCsv(current?.[list]);
+        if (linked.includes(uuid)) {
+          await this.saveItem(parent, row.uuid, { [list]: linked.filter(l => l !== uuid).join(',') }, current);
+        }
+      }
+    }
+  }
+
+  /** The uuid of an item given by name or uuid. */
+  private async resolve(kind: Kind, nameOrUuid: string): Promise<string> {
+    if (UUID_RE.test(nameOrUuid)) return nameOrUuid;
+    const rows: any[] = (await this.client.get(`/haproxy/settings/search${KINDS[kind].api}s`))?.rows ?? [];
+    const found = rows.filter(row => row.name === nameOrUuid);
+    if (found.length !== 1) throw new Error(`${found.length ? 'more than one' : 'no'} HAProxy ${kind} is named "${nameOrUuid}"`);
+    return found[0].uuid;
+  }
+
+  /** Certificates are referenced by their refid; take that, a uuid or a name. */
+  private async certificateRefs(wanted: string[]): Promise<string> {
+    const rows: any[] = (await this.client.get('/trust/cert/search'))?.rows ?? [];
+    return wanted.map(w => {
+      const found = rows.filter(row => row.refid === w || row.uuid === w || row.descr === w);
+      if (found.length !== 1) throw new Error(`${found.length ? 'more than one' : 'no'} certificate matches "${w}"`);
+      return found[0].refid;
+    }).join(',');
+  }
+
+  /** CAs are referenced by their refid too; take that or a name. The server form lists them, so no trust privilege is needed. */
+  private async caRefs(wanted: string): Promise<string> {
+    if (!wanted.trim()) return '';
+    const options: Record<string, any> = (await this.client.get('/haproxy/settings/getServer'))?.server?.sslCA ?? {};
+    const known = Object.entries(options).filter(([refid]) => refid).map(([refid, o]) => ({ refid, name: String(o?.value ?? o) }));
+    const find = (w: string) => known.filter(ca => ca.refid === w || ca.name === w);
+    // The whole text first: a name may have a comma in it.
+    const names = find(wanted.trim()).length ? [wanted.trim()] : wanted.split(',').map(w => w.trim()).filter(Boolean);
+    return names.map(w => {
+      const found = find(w);
+      if (found.length !== 1) {
+        throw new Error(`${found.length ? 'more than one' : 'no'} CA matches "${w}"; CAs in System > Trust > Authorities: ${known.map(ca => `${ca.name} (${ca.refid})`).join(', ') || 'none'}`);
+      }
+      return found[0].refid;
+    }).join(',');
+  }
+
+  /** Whether a server uses TLS without checking the certificate. */
+  async uncheckedTls(uuid: string): Promise<boolean> {
+    const server = await this.item('server', uuid);
+    return !!server && normalizeField(server.ssl) === '1' && normalizeField(server.sslVerify) !== '1';
+  }
+
   // Backend Management Methods
   async listBackends(): Promise<HAProxyBackend[]> {
     try {
-      const response = await this.client.get('/haproxy/settings/searchBackends');
-      if (!response.rows || !Array.isArray(response.rows)) {
-        return [];
-      }
-      const serversByUuid = await this.getServersByUuid();
-      return response.rows.map((row: any) => this.parseBackend(row, serversByUuid));
+      const { backend, server } = await this.items();
+      return [...backend.values()].map(row => this.parseBackend(row, server));
     } catch (error) {
       throw new Error(`Failed to list HAProxy backends: ${error}`);
     }
@@ -466,8 +589,8 @@ export class HAProxyResource {
       if (!response.backend) {
         return null;
       }
-      const serversByUuid = await this.getServersByUuid();
-      return this.parseBackend({ uuid, ...response.backend }, serversByUuid);
+      const { server } = await this.items();
+      return this.parseBackend({ uuid, ...response.backend }, server);
     } catch (error) {
       throw new Error(`Failed to get HAProxy backend: ${error}`);
     }
@@ -475,41 +598,24 @@ export class HAProxyResource {
 
   async createBackend(backend: Omit<HAProxyBackend, 'uuid'>): Promise<{ uuid: string }> {
     try {
-      const payload = this.buildBackendPayload(backend);
-      const response = await this.client.post('/haproxy/settings/addBackend', payload);
-      
-      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
-      if (!response.uuid) {
-        throw new Error('No UUID returned from create backend');
-      }
-
-      // Add servers if provided
-      if (backend.servers && backend.servers.length > 0) {
-        for (const server of backend.servers) {
-          await this.addServerToBackend(response.uuid, server);
-        }
-      }
-
-      // Apply configuration
-      await this.reconfigure();
-
-      return { uuid: response.uuid };
+      // A server that cannot be saved, such as one with an unknown CA, must not leave a backend behind.
+      for (const server of backend.servers ?? []) await this.serverFields(server);
+      const uuid = await this.addItem('backend', { enabled: '1', healthCheckEnabled: '0', ...this.backendFields(backend) });
+      if (uuid === DRY_RUN_UUID) return { uuid };
+      for (const server of backend.servers ?? []) await this.addServerToBackend(uuid, server, false);
+      await this.apply();
+      return { uuid };
     } catch (error) {
       throw new Error(`Failed to create HAProxy backend: ${error}`);
     }
   }
 
+  /** Change the given fields of a backend; the others keep their values. */
   async updateBackend(uuid: string, updates: Partial<HAProxyBackend>): Promise<boolean> {
     requireUuid(uuid);
     try {
-      const payload = this.buildBackendPayload(updates as HAProxyBackend);
-      const response = await this.client.post(`/haproxy/settings/setBackend/${uuid}`, payload);
-      
-      if (response.result !== 'saved' && !isDryRunResponse(response)) {
-        throw new Error('Failed to save backend updates');
-      }
-
-      await this.reconfigure();
+      await this.saveItem('backend', uuid, this.backendFields(updates));
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to update HAProxy backend: ${error}`);
@@ -524,7 +630,7 @@ export class HAProxyResource {
         throw new Error('Failed to delete backend');
       }
       
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to delete HAProxy backend: ${error}`);
@@ -536,7 +642,7 @@ export class HAProxyResource {
   /**
    * Add a server to a backend with full validation
    */
-  async addServerToBackend(backendUuid: string, server: Omit<HAProxyServer, 'uuid'>): Promise<{ uuid: string }> {
+  async addServerToBackend(backendUuid: string, server: Omit<HAProxyServer, 'uuid'>, apply = true): Promise<{ uuid: string }> {
     // Validate required fields
     if (!server.name || server.name.trim() === '') {
       throw new HAProxyError(
@@ -573,20 +679,12 @@ export class HAProxyResource {
     }
 
     try {
-      const payload = this.buildServerPayload(server);
-      payload.server.backend = backendUuid;
-
-      const response = await this.client.post('/haproxy/settings/addServer', payload);
-      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
-      if (!response.uuid) {
-        throw new HAProxyError(
-          'No UUID returned from add server',
-          HAProxyErrorCode.API_ERROR,
-          { response }
-        );
-      }
-
-      return { uuid: response.uuid };
+      requireUuid(backendUuid);
+      const uuid = await this.addLinked('server',
+        { ssl: '0', sslVerify: '1', weight: '1', mode: 'active', enabled: '1', ...await this.serverFields(server) },
+        'backend', backendUuid, 'linkedServers');
+      if (apply && uuid !== DRY_RUN_UUID) await this.apply();
+      return { uuid };
     } catch (error) {
       if (error instanceof HAProxyError) {
         throw error;
@@ -605,17 +703,30 @@ export class HAProxyResource {
     }
   }
 
+  /** Change the given fields of a server; the others keep their values. */
   async updateServer(uuid: string, updates: Partial<HAProxyServer>): Promise<boolean> {
     requireUuid(uuid);
+    if (updates.address !== undefined && !validateServerAddress(updates.address)) {
+      throw new HAProxyError(`Invalid server address: ${updates.address}. Must be a valid IPv4, IPv6, or hostname.`,
+        HAProxyErrorCode.INVALID_SERVER_ADDRESS, { address: updates.address });
+    }
+    if (updates.port !== undefined && !validatePort(updates.port)) {
+      throw new HAProxyError(`Invalid port number: ${updates.port}. Must be between 1 and 65535.`,
+        HAProxyErrorCode.INVALID_PORT_RANGE, { port: updates.port });
+    }
     try {
-      const payload = this.buildServerPayload(updates as HAProxyServer);
-      const response = await this.client.post(`/haproxy/settings/setServer/${uuid}`, payload);
-      
-      if (response.result !== 'saved' && !isDryRunResponse(response)) {
-        throw new Error('Failed to save server updates');
-      }
-      
-      await this.reconfigure();
+      const current = await this.item('server', uuid);
+      if (!current) throw new Error(`no server with uuid ${uuid}`);
+
+      const fields = await this.serverFields(updates);
+      // "backup" and "disabled" share the mode field: backup: false must not
+      // enable a disabled server, and enabled: true must.
+      const mode = normalizeField(current.mode);
+      if (updates.backup === false && mode !== 'backup') delete fields.mode;
+      if (updates.enabled === true && mode === 'disabled' && !fields.mode) fields.mode = 'active';
+
+      await this.saveItem('server', uuid, fields, current);
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to update HAProxy server: ${error}`);
@@ -625,12 +736,13 @@ export class HAProxyResource {
   async deleteServer(uuid: string): Promise<boolean> {
     requireUuid(uuid);
     try {
+      await this.unlink(uuid, [['backend', 'linkedServers']]);
       const response = await this.client.post(`/haproxy/settings/delServer/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new Error('Failed to delete server');
       }
       
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to delete HAProxy server: ${error}`);
@@ -640,15 +752,8 @@ export class HAProxyResource {
   // Frontend Management Methods
   async listFrontends(): Promise<HAProxyFrontend[]> {
     try {
-      const response = await this.client.get('/haproxy/settings/searchFrontends');
-      if (!response.rows || !Array.isArray(response.rows)) {
-        return [];
-      }
-      const [actionsByUuid, aclsByUuid] = await Promise.all([
-        this.getActionsByUuid(),
-        this.getAclsByUuid()
-      ]);
-      return response.rows.map((row: any) => this.parseFrontend(row, actionsByUuid, aclsByUuid));
+      const { frontend, action, acl } = await this.items();
+      return [...frontend.values()].map(row => this.parseFrontend(row, action, acl));
     } catch (error) {
       throw new Error(`Failed to list HAProxy frontends: ${error}`);
     }
@@ -661,11 +766,8 @@ export class HAProxyResource {
       if (!response.frontend) {
         return null;
       }
-      const [actionsByUuid, aclsByUuid] = await Promise.all([
-        this.getActionsByUuid(),
-        this.getAclsByUuid()
-      ]);
-      return this.parseFrontend({ uuid, ...response.frontend }, actionsByUuid, aclsByUuid);
+      const { action, acl } = await this.items();
+      return this.parseFrontend({ uuid, ...response.frontend }, action, acl);
     } catch (error) {
       throw new Error(`Failed to get HAProxy frontend: ${error}`);
     }
@@ -673,46 +775,28 @@ export class HAProxyResource {
 
   async createFrontend(frontend: Omit<HAProxyFrontend, 'uuid'>): Promise<{ uuid: string }> {
     try {
-      const payload = this.buildFrontendPayload(frontend);
-      const response = await this.client.post('/haproxy/settings/addFrontend', payload);
-      
-      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
-      if (!response.uuid) {
-        throw new Error('No UUID returned from create frontend');
-      }
-
-      // Add ACLs if provided
-      if (frontend.acls && frontend.acls.length > 0) {
-        for (const acl of frontend.acls) {
-          await this.addACLToFrontend(response.uuid, acl);
-        }
-      }
-
-      // Add actions if provided
-      if (frontend.actions && frontend.actions.length > 0) {
-        for (const action of frontend.actions) {
-          await this.addActionToFrontend(response.uuid, action);
-        }
-      }
-
-      await this.reconfigure();
-      return { uuid: response.uuid };
+      if (frontend.bindOptions?.ssl && !frontend.bindOptions.certificates?.length) throw new Error(NO_CERTIFICATE);
+      const uuid = await this.addItem('frontend', { enabled: '1', ...await this.frontendFields(frontend) });
+      if (uuid === DRY_RUN_UUID) return { uuid };
+      for (const acl of frontend.acls ?? []) await this.addACLToFrontend(uuid, acl);
+      for (const action of frontend.actions ?? []) await this.addActionToFrontend(uuid, action, false);
+      await this.apply();
+      return { uuid };
     } catch (error) {
       throw new Error(`Failed to create HAProxy frontend: ${error}`);
     }
   }
 
+  /** Change the given fields of a frontend; the others keep their values. */
   async updateFrontend(uuid: string, updates: Partial<HAProxyFrontend>): Promise<boolean> {
     requireUuid(uuid);
     try {
-      const payload = this.buildFrontendPayload(updates as HAProxyFrontend);
-      const response = await this.client.post(`/haproxy/settings/setFrontend/${uuid}`, payload);
-      
-      if (response.result !== 'saved' && !isDryRunResponse(response)) {
-        throw new Error('Failed to save frontend updates');
+      if (updates.bindOptions?.ssl && !updates.bindOptions.certificates?.length) {
+        const now = await this.item('frontend', uuid);
+        if (!normalizeField(now?.ssl_certificates) && !normalizeField(now?.ssl_default_certificate)) throw new Error(NO_CERTIFICATE);
       }
-
-      await this.reconfigure();
+      await this.saveItem('frontend', uuid, await this.frontendFields(updates));
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to update HAProxy frontend: ${error}`);
@@ -727,7 +811,7 @@ export class HAProxyResource {
         throw new Error('Failed to delete frontend');
       }
       
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       throw new Error(`Failed to delete HAProxy frontend: ${error}`);
@@ -737,10 +821,11 @@ export class HAProxyResource {
   // ==================== ACL Management Methods ====================
 
   /**
-   * Add an ACL to a frontend with validation
+   * Create an ACL, with validation. In OPNsense an ACL belongs to no frontend:
+   * it takes effect through the actions that name it.
    * Supports all OPNsense HAProxy ACL expression types including SNI matching
    */
-  async addACLToFrontend(frontendUuid: string, acl: Omit<HAProxyACL, 'uuid'>): Promise<{ uuid: string }> {
+  async addACLToFrontend(_frontendUuid: string, acl: Omit<HAProxyACL, 'uuid'>): Promise<{ uuid: string }> {
     // Validate required fields
     if (!acl.name || acl.name.trim() === '') {
       throw new HAProxyError(
@@ -776,19 +861,10 @@ export class HAProxyResource {
     }
 
     try {
-      const payload = this.buildACLPayload(acl, frontendUuid);
-
-      const response = await this.client.post('/haproxy/settings/addAcl', payload);
-      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
-      if (!response.uuid) {
-        throw new HAProxyError(
-          'No UUID returned from add ACL',
-          HAProxyErrorCode.API_ERROR,
-          { response }
-        );
-      }
-
-      return { uuid: response.uuid };
+      const uuid = await this.addItem('acl', {
+        name: acl.name, negate: acl.negate ? '1' : '0', ...aclMatchFields(acl.expression, acl.value)
+      });
+      return { uuid };
     } catch (error) {
       if (error instanceof HAProxyError) {
         throw error;
@@ -819,26 +895,23 @@ export class HAProxyResource {
     }
 
     try {
-      const payload = {
-        acl: {
-          ...(updates.name && { name: updates.name }),
-          ...(updates.expression && { expression: updates.expression }),
-          ...(updates.value && { value: updates.value }),
-          ...(updates.negate !== undefined && { negate: updates.negate ? '1' : '0' }),
-          enabled: updates.enabled !== false ? '1' : '0'
+      const current = await this.item('acl', uuid);
+      if (!current) throw new Error(`no acl with uuid ${uuid}`);
+      const fields: Record<string, string> = {};
+      if (updates.name !== undefined) fields.name = updates.name;
+      if (updates.negate !== undefined) fields.negate = updates.negate ? '1' : '0';
+      if (updates.expression !== undefined || updates.value !== undefined) {
+        const now = this.mapAclRow({ uuid, ...current });
+        // The value belongs to its expression: a new kind of match needs a new one.
+        if (updates.value === undefined && updates.expression !== now.expression) {
+          throw new Error('a new expression needs its value too');
         }
-      };
-
-      const response = await this.client.post(`/haproxy/settings/setAcl/${uuid}`, payload);
-      if (response.result !== 'saved' && !isDryRunResponse(response)) {
-        throw new HAProxyError(
-          'Failed to save ACL updates',
-          HAProxyErrorCode.API_ERROR,
-          { response }
-        );
+        Object.assign(fields, aclMatchFields(updates.expression ?? now.expression, updates.value ?? now.value));
+        // A new port number keeps its comparison (greater than, ...); only a new condition starts with "equal".
+        if (now.expression === 'src_port') delete fields.src_port_comparison;
       }
-
-      await this.reconfigure();
+      await this.saveItem('acl', uuid, fields, current);
+      await this.apply();
       return true;
     } catch (error) {
       if (error instanceof HAProxyError) {
@@ -870,7 +943,7 @@ export class HAProxyResource {
         );
       }
 
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       if (error instanceof HAProxyError) {
@@ -896,7 +969,7 @@ export class HAProxyResource {
    * Add an action to a frontend with validation
    * Supports all OPNsense HAProxy action types including tcp-request for SNI routing
    */
-  async addActionToFrontend(frontendUuid: string, action: Omit<HAProxyAction, 'uuid'>): Promise<{ uuid: string }> {
+  async addActionToFrontend(frontendUuid: string, action: Omit<HAProxyAction, 'uuid'>, apply = true): Promise<{ uuid: string }> {
     // Validate required fields
     if (!action.type) {
       throw new HAProxyError(
@@ -934,19 +1007,18 @@ export class HAProxyResource {
     }
 
     try {
-      const payload = this.buildActionPayload(action, frontendUuid);
-
-      const response = await this.client.post('/haproxy/settings/addAction', payload);
-      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
-      if (!response.uuid) {
-        throw new HAProxyError(
-          'No UUID returned from add action',
-          HAProxyErrorCode.API_ERROR,
-          { response }
-        );
-      }
-
-      return { uuid: response.uuid };
+      requireUuid(frontendUuid);
+      const form = (await this.client.get('/haproxy/settings/getAction'))?.action ?? {};
+      const label = action.backend ?? action.aclNames?.[0] ?? '';
+      const fields = {
+        // The model needs a name and refuses . , ; ^ [ ] { }
+        name: `${action.type}${label && `-${label}`}`.replace(/[\t,;.^[\]{}]/g, '_').slice(0, 255),
+        testType: 'if', operator: 'and',
+        ...await this.actionModelFields(action, form)
+      };
+      const uuid = await this.addLinked('action', fields, 'frontend', frontendUuid, 'linkedActions');
+      if (apply && uuid !== DRY_RUN_UUID) await this.apply();
+      return { uuid };
     } catch (error) {
       if (error instanceof HAProxyError) {
         throw error;
@@ -977,28 +1049,11 @@ export class HAProxyResource {
     }
 
     try {
-      const payload = {
-        action: {
-          ...(updates.type && { type: updates.type }),
-          ...(updates.backend && { backend: updates.backend }),
-          ...(updates.condition && { condition: updates.condition }),
-          ...(updates.value && { value: updates.value }),
-          ...(updates.operator && { operator: updates.operator }),
-          ...(updates.aclNames && { linkedAcls: updates.aclNames.join(',') }),
-          enabled: updates.enabled !== false ? '1' : '0'
-        }
-      };
-
-      const response = await this.client.post(`/haproxy/settings/setAction/${uuid}`, payload);
-      if (response.result !== 'saved' && !isDryRunResponse(response)) {
-        throw new HAProxyError(
-          'Failed to save action updates',
-          HAProxyErrorCode.API_ERROR,
-          { response }
-        );
-      }
-
-      await this.reconfigure();
+      const current = await this.item('action', uuid);
+      if (!current) throw new Error(`no action with uuid ${uuid}`);
+      if (updates.value !== undefined && !updates.type) throw new Error('a new value needs the type of the action too');
+      await this.saveItem('action', uuid, await this.actionModelFields(updates, current), current);
+      await this.apply();
       return true;
     } catch (error) {
       if (error instanceof HAProxyError) {
@@ -1021,6 +1076,7 @@ export class HAProxyResource {
   async deleteAction(uuid: string): Promise<boolean> {
     requireUuid(uuid);
     try {
+      await this.unlink(uuid, [['frontend', 'linkedActions'], ['backend', 'linkedActions']]);
       const response = await this.client.post(`/haproxy/settings/delAction/${uuid}`);
       if (response.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new HAProxyError(
@@ -1030,7 +1086,7 @@ export class HAProxyResource {
         );
       }
 
-      await this.reconfigure();
+      await this.apply();
       return true;
     } catch (error) {
       if (error instanceof HAProxyError) {
@@ -1141,12 +1197,12 @@ export class HAProxyResource {
   }
 
   async getBackendHealth(backendName: string): Promise<any> {
-    try {
-      const stats = await this.getStats();
-      return stats.backends[backendName]?.health || {};
-    } catch (error) {
-      throw new Error(`Failed to get backend health: ${error}`);
+    const { backends } = await this.getStats();
+    if (!Object.hasOwn(backends, backendName)) {
+      const names = Object.keys(backends);
+      throw new Error(`HAProxy runs no backend "${backendName}". ${names.length ? `It runs: ${names.join(', ')}.` : 'It reports no backends: it is off, or none is in use.'}`);
     }
+    return backends[backendName].health;
   }
 
   // Helper Methods
@@ -1167,37 +1223,15 @@ export class HAProxyResource {
    * servers/certificates always came back as [] even when fully configured.
    */
 
-  private async getAclsByUuid(): Promise<Map<string, any>> {
-    const response = await this.client.get('/haproxy/settings/searchAcls');
-    const map = new Map<string, any>();
-    if (response?.rows && Array.isArray(response.rows)) {
-      for (const row of response.rows) {
-        if (row.uuid) map.set(row.uuid, row);
-      }
-    }
-    return map;
-  }
-
-  private async getActionsByUuid(): Promise<Map<string, any>> {
-    const response = await this.client.get('/haproxy/settings/searchActions');
-    const map = new Map<string, any>();
-    if (response?.rows && Array.isArray(response.rows)) {
-      for (const row of response.rows) {
-        if (row.uuid) map.set(row.uuid, row);
-      }
-    }
-    return map;
-  }
-
-  private async getServersByUuid(): Promise<Map<string, any>> {
-    const response = await this.client.get('/haproxy/settings/searchServers');
-    const map = new Map<string, any>();
-    if (response?.rows && Array.isArray(response.rows)) {
-      for (const row of response.rows) {
-        if (row.uuid) map.set(row.uuid, row);
-      }
-    }
-    return map;
+  /**
+   * Every item of the plugin with all its fields, by kind and uuid. Not from the
+   * search endpoints: those of os-haproxy on OPNsense 25.1 leave most fields out (#270).
+   */
+  private async items(): Promise<Record<Kind, Map<string, any>>> {
+    const settings = (await this.client.get('/haproxy/settings/get'))?.haproxy;
+    if (!settings) throw new Error('OPNsense returned no HAProxy settings');
+    const of = (kind: Kind) => new Map(Object.entries<any>(settings[`${kind}s`]?.[kind] ?? {}).map(([uuid, item]) => [uuid, { uuid, ...item }]));
+    return { server: of('server'), backend: of('backend'), frontend: of('frontend'), acl: of('acl'), action: of('action') };
   }
 
   /**
@@ -1383,147 +1417,92 @@ export class HAProxyResource {
     };
   }
 
-  private buildBackendPayload(backend: HAProxyBackend): any {
-    return {
-      backend: {
-        name: backend.name,
-        mode: backend.mode,
-        algorithm: backend.balance,
-        description: backend.description || '',
-        enabled: backend.enabled !== false ? '1' : '0',
-        healthCheckEnabled: backend.healthCheck ? '1' : '0',
-        healthCheck: backend.healthCheck?.type || '',
-        healthCheckInterval: backend.healthCheck?.interval?.toString() || '',
-        healthCheckTimeout: backend.healthCheck?.timeout?.toString() || ''
+  /** The given backend fields under the names of the os-haproxy model. */
+  private backendFields(backend: Partial<HAProxyBackend>): Record<string, string> {
+    const fields: Record<string, string> = {};
+    if (backend.name !== undefined) fields.name = backend.name;
+    if (backend.mode !== undefined) fields.mode = backend.mode;
+    if (backend.balance !== undefined) {
+      if (backend.balance === 'hdr' || backend.balance === 'first') {
+        throw new Error(`OPNsense has no "${backend.balance}" balancing; use roundrobin, static-rr, leastconn, source, uri or random`);
       }
-    };
+      fields.algorithm = backend.balance;
+    }
+    if (backend.description !== undefined) fields.description = backend.description;
+    if (backend.enabled !== undefined) fields.enabled = backend.enabled ? '1' : '0';
+    return fields;
   }
 
   /**
-   * Build server payload with proper sslVerify handling
-   * FIX: sslVerify now properly converts boolean to '1'/'0' format
+   * The given server fields under the names of the os-haproxy model. OPNsense
+   * ignores a field it does not know and still answers "saved", so every key
+   * here must exist in the model. checkEnabled does not: health checks are
+   * switched on per backend.
    */
-  private buildServerPayload(server: HAProxyServer): any {
-    const payload: any = {
-      server: {
-        name: server.name,
-        address: server.address,
-        port: server.port.toString(),
-        ssl: server.ssl ? '1' : '0',
-        // FIX: Convert boolean sslVerify to OPNsense's expected '1'/'0' format
-        sslVerify: server.sslVerify ? '1' : '0',
-        weight: (server.weight || 1).toString(),
-        backup: server.backup ? '1' : '0',
-        enabled: server.enabled !== false ? '1' : '0'
-      }
-    };
-
-    // Add optional SSL-related fields
-    if (server.sslSNI) {
-      payload.server.sni = server.sslSNI;
-    }
-    if (server.sslCA) {
-      payload.server.sslCA = server.sslCA;
-    }
-
-    // Add optional server settings
-    if (server.checkEnabled !== undefined) {
-      payload.server.checkEnabled = server.checkEnabled ? '1' : '0';
-    }
-    if (server.checkInterval) {
-      payload.server.checkInterval = server.checkInterval.toString();
-    }
-    if (server.maxConnections) {
-      payload.server.maxconn = server.maxConnections.toString();
-    }
-
-    return payload;
+  private async serverFields(server: Partial<HAProxyServer>): Promise<Record<string, string>> {
+    const fields: Record<string, string> = {};
+    const flag = (value: boolean) => (value ? '1' : '0');
+    if (server.name !== undefined) fields.name = server.name;
+    if (server.address !== undefined) fields.address = server.address;
+    if (server.port !== undefined) fields.port = String(server.port);
+    if (server.ssl !== undefined) fields.ssl = flag(server.ssl);
+    if (server.sslVerify !== undefined) fields.sslVerify = flag(server.sslVerify);
+    if (server.sslSNI !== undefined) fields.sslSNI = server.sslSNI;
+    if (server.sslCA !== undefined) fields.sslCA = await this.caRefs(server.sslCA);
+    if (server.weight !== undefined) fields.weight = String(server.weight);
+    if (server.backup !== undefined) fields.mode = server.backup ? 'backup' : 'active';
+    if (server.enabled !== undefined) fields.enabled = flag(server.enabled);
+    if (server.checkInterval !== undefined) fields.checkInterval = String(server.checkInterval);
+    if (server.maxConnections !== undefined) fields.maxConnections = String(server.maxConnections);
+    return fields;
   }
 
-  private buildFrontendPayload(frontend: HAProxyFrontend): any {
-    const payload: any = {
-      frontend: {
-        name: frontend.name,
-        bind: frontend.bind,
-        mode: frontend.mode,
-        defaultBackend: frontend.backend,
-        description: frontend.description || '',
-        enabled: frontend.enabled !== false ? '1' : '0'
-      }
-    };
-
-    if (frontend.bindOptions?.ssl) {
-      payload.frontend.ssl = '1';
-      if (frontend.bindOptions.certificates && frontend.bindOptions.certificates.length > 0) {
-        payload.frontend.certificates = frontend.bindOptions.certificates.join(',');
-      }
-      if (frontend.bindOptions.alpn && frontend.bindOptions.alpn.length > 0) {
-        payload.frontend.alpn = frontend.bindOptions.alpn.join(',');
-      }
-      if (frontend.bindOptions.sslMinVersion) {
-        payload.frontend.sslMinVersion = frontend.bindOptions.sslMinVersion;
-      }
-      if (frontend.bindOptions.sslMaxVersion) {
-        payload.frontend.sslMaxVersion = frontend.bindOptions.sslMaxVersion;
-      }
+  /** The given frontend fields under the names of the os-haproxy model. */
+  private async frontendFields(frontend: Partial<HAProxyFrontend>): Promise<Record<string, string>> {
+    if (frontend.tcpInspectDelay !== undefined) {
+      throw new Error('OPNsense keeps the TCP inspect delay in an action: use haproxy_action_create with type tcp-request_inspect-delay');
     }
-
-    // Add TCP inspect delay for SNI routing
-    if (frontend.tcpInspectDelay) {
-      payload.frontend.tcpInspectDelay = frontend.tcpInspectDelay.toString();
-    }
-
-    return payload;
+    const fields: Record<string, string> = {};
+    if (frontend.name !== undefined) fields.name = frontend.name;
+    if (frontend.bind !== undefined) fields.bind = frontend.bind;
+    if (frontend.mode !== undefined) fields.mode = frontend.mode;
+    if (frontend.backend !== undefined) fields.defaultBackend = frontend.backend && await this.resolve('backend', frontend.backend);
+    if (frontend.description !== undefined) fields.description = frontend.description;
+    if (frontend.enabled !== undefined) fields.enabled = frontend.enabled ? '1' : '0';
+    const { ssl, certificates } = frontend.bindOptions ?? {};
+    if (ssl !== undefined) fields.ssl_enabled = ssl ? '1' : '0';
+    if (certificates?.length) fields.ssl_certificates = await this.certificateRefs(certificates);
+    return fields;
   }
 
-  /**
-   * Build ACL payload for OPNsense HAProxy API
-   * Supports all expression types including SNI matching
-   */
-  private buildACLPayload(acl: Omit<HAProxyACL, 'uuid'>, frontendUuid: string): any {
-    return {
-      acl: {
-        name: acl.name,
-        expression: acl.expression,
-        value: acl.value,
-        negate: acl.negate ? '1' : '0',
-        frontend: frontendUuid,
-        enabled: acl.enabled !== false ? '1' : '0'
-      }
-    };
-  }
+  /** The given action fields under the names of the model of this release; `form` is an action's edit form. */
+  private async actionModelFields(action: Partial<HAProxyAction>, form: any): Promise<Record<string, string>> {
+    const fields: Record<string, string> = {};
+    if (action.enabled !== undefined) {
+      if (!('enabled' in form)) throw new Error('on this OPNsense release an action cannot be disabled; delete it instead');
+      fields.enabled = action.enabled ? '1' : '0';
+    }
+    if (action.type === 'use_backend') {
+      fields.type = 'use_backend';
+    } else if (action.type === 'tcp-request_content_use-server') {
+      if (!action.value) throw new Error('Value (a server name or uuid) is required for tcp-request_content_use-server');
+      Object.assign(fields, { type: 'use_server', use_server: await this.resolve('server', action.value) });
+    } else if (action.type) {
+      Object.assign(fields, actionFields(action.type, action.value, 'http_request_action' in form));
+    }
+    if (action.backend) fields.use_backend = await this.resolve('backend', action.backend);
 
-  /**
-   * Build action payload for OPNsense HAProxy API
-   * Supports all action types including tcp-request for SNI routing
-   */
-  private buildActionPayload(action: Omit<HAProxyAction, 'uuid'>, frontendUuid: string): any {
-    const payload: any = {
-      action: {
-        type: action.type,
-        frontend: frontendUuid,
-        enabled: action.enabled !== false ? '1' : '0'
-      }
-    };
-
-    // Add type-specific fields
-    if (action.backend) {
-      payload.action.backend = action.backend;
+    const condition = action.condition ? parseCondition(action.condition) : undefined;
+    const names = action.aclNames ?? condition?.names;
+    if (names) fields.linkedAcls = (await Promise.all(names.map(name => this.resolve('acl', name)))).join(',');
+    if (condition) fields.operator = condition.join;
+    // Two different words would store the opposite of one of them.
+    if (condition?.test && action.operator && action.operator !== condition.test) {
+      throw new Error(`operator "${action.operator}" contradicts the condition "${action.condition}": leave operator out`);
     }
-    if (action.condition) {
-      payload.action.condition = action.condition;
-    }
-    if (action.value) {
-      payload.action.value = action.value;
-    }
-    if (action.operator) {
-      payload.action.operator = action.operator;
-    }
-    if (action.aclNames && action.aclNames.length > 0) {
-      payload.action.linkedAcls = action.aclNames.join(',');
-    }
-
-    return payload;
+    const test = condition?.test ?? action.operator;
+    if (test) fields.testType = test;
+    return fields;
   }
 
   /**
@@ -1583,12 +1562,9 @@ export class HAProxyResource {
       } else {
         // Individual server row.
         stats.backends[row.pxname].health[row.svname] = {
-          status: row.status === 'UP' ? 'up' : row.status === 'DOWN' ? 'down' : 'maint',
+          status: String(row.status || 'unknown').toLowerCase(),
           lastCheck: row.check_status || '',
           weight: toNumber(row.weight),
-          // HAProxy's stat CSV only exposes a failure counter (chkfail);
-          // there is no corresponding "checks passed" counter.
-          checksPassed: 0,
           checksFailed: toNumber(row.chkfail)
         };
       }

@@ -74,7 +74,7 @@ describe('/mcp request handling', () => {
     const before = connections;
     const res = await post(initialize);
     expect(res.status).toBe(200);
-    expect(res.headers.get('mcp-session-id')).toBeTruthy();
+    expect(res.headers.get('mcp-session-id')).toMatch(/^[0-9a-f-]{36}$/);
     expect(connections).toBe(before + 1);
     await res.body?.cancel();
   });

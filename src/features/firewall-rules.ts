@@ -8,7 +8,7 @@ import { strictFlag } from '../utils/flag.js';
 import { FirewallCategoryResource } from '../resources/firewall/category.js';
 import { FirewallRuleResource, type RulePlace } from '../resources/firewall/rule.js';
 import { MAX_SEQUENCE } from '../resources/firewall/rule-move.js';
-import { RuleOrderResource } from '../resources/firewall/rule-order.js';
+import { RuleOrderResource, type OrderedRule } from '../resources/firewall/rule-order.js';
 import { defineFeature, required } from './define.js';
 
 const ADDRESS_FAMILIES: Record<string, string> = {
@@ -81,6 +81,28 @@ const QUICK_ARG = 'true: the first rule that matches decides. false: a later rul
 const DIRECTION = 'Traffic direction, seen from the firewall. any needs OPNsense 26.1';
 const SEQUENCE = `Place within the tier, 1-${MAX_SEQUENCE}, lowest first; see list_firewall_rule_order`;
 
+/** Enabled rules of the classic rules page, or why they could not be read. */
+async function classicRules(order: RuleOrderResource): Promise<OrderedRule[] | string> {
+  try {
+    return await order.classic();
+  } catch (error: any) {
+    return String(error.message);
+  }
+}
+
+/** What the list before it leaves out. Nothing when there is nothing. */
+function classicNote(classic: OrderedRule[] | string, matching = false): { type: 'text'; text: string }[] {
+  if (typeof classic === 'string') {
+    return [{ type: 'text', text: `NOT COMPLETE: there may be more rules on the classic rules page (Firewall: Rules); reading them failed: ${classic}` }];
+  }
+  if (!classic.length) return [];
+  const lines = classic.slice(0, 50).map(r => `- ${r.action} ${r.direction} on ${r.interface || 'any interface'}: ${r.source || 'any'} -> ${r.destination || 'any'}${r.port ? ` port ${r.port}` : ''} "${r.description}"`);
+  return [{ type: 'text', text: [
+    `NOT in the list above: ${classic.length} enabled${matching ? ' matching' : ''} rule(s) of the classic rules page (Firewall: Rules). This server cannot edit them; list_firewall_rule_order shows where they are evaluated. Disabled ones are not shown.`,
+    ...lines, ...(classic.length > lines.length ? [`... and ${classic.length - lines.length} more`] : []),
+  ].join('\n') }];
+}
+
 export default defineFeature({
   name: 'firewall-rules',
   title: 'Firewall rules',
@@ -96,7 +118,7 @@ export default defineFeature({
   tools: [
     {
       name: 'list_firewall_rules',
-      description: 'List all firewall rules',
+      description: 'List the firewall rules of the rules page that the API edits (Firewall: Rules [new], Automation on older releases). Says how many enabled rules of the classic rules page there are besides; list_firewall_rule_order shows both kinds.',
       inputSchema: {
         type: 'object',
         properties: {}
@@ -106,10 +128,10 @@ export default defineFeature({
       handler: async ({ res }) => {
         const rules = await res.rules.list();
         return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify(rules, null, 2)
-          }]
+          content: [
+            { type: 'text', text: JSON.stringify(rules, null, 2) },
+            ...classicNote(await classicRules(res.ruleOrder)),
+          ]
         };
       },
     },
@@ -228,7 +250,7 @@ export default defineFeature({
     },
     {
       name: 'create_firewall_preset',
-      description: 'Create a firewall rule from a preset',
+      description: 'Create a firewall rule from a preset; allow-web creates two, for ports 80 and 443',
       inputSchema: {
         type: 'object',
         properties: {
@@ -255,7 +277,7 @@ export default defineFeature({
         }
 
         try {
-          const presetRule = res.rules.createPreset(
+          const presetRules = res.rules.createPreset(
             args.preset as string,
             {
               source: args.source,
@@ -264,17 +286,17 @@ export default defineFeature({
             }
           );
 
-          const result = await res.rules.create({
-            ...presetRule,
-            interface: args.interface as string
-          } as any);
+          const lines: string[] = [];
+          for (const rule of presetRules) {
+            try {
+              const result = await res.rules.create({ ...rule, interface: args.interface as string } as any);
+              lines.push(`Successfully created ${args.preset} firewall rule with UUID: ${result.uuid}\n${addressFamilyLine(rule.ipprotocol)}${placeLine(await res.rules.place(result.uuid))}`);
+            } catch (error: any) {
+              throw new Error([error.message, ...lines.map(l => `Before that: ${l}`)].join('\n'));
+            }
+          }
 
-          return {
-            content: [{
-              type: 'text',
-              text: `Successfully created ${args.preset} firewall rule with UUID: ${result.uuid}\n${addressFamilyLine(presetRule.ipprotocol)}${placeLine(await res.rules.place(result.uuid))}`
-            }]
-          };
+          return { content: [{ type: 'text', text: lines.join('\n') }] };
         } catch (error: any) {
           throw new McpError(
             ErrorCode.InvalidRequest,
@@ -504,7 +526,7 @@ export default defineFeature({
     },
     {
       name: 'find_firewall_rules',
-      description: 'Find firewall rules by description',
+      description: 'Find firewall rules by description, on both rules pages',
       inputSchema: {
         type: 'object',
         properties: {
@@ -523,12 +545,14 @@ export default defineFeature({
         }
 
         try {
-          const rules = await res.rules.findByDescription(args.description as string);
+          const text = String(args.description);
+          const rules = await res.rules.findByDescription(text);
+          const classic = await classicRules(res.ruleOrder);
           return {
-            content: [{
-              type: 'text',
-              text: JSON.stringify(rules, null, 2)
-            }]
+            content: [
+              { type: 'text', text: JSON.stringify(rules, null, 2) },
+              ...classicNote(Array.isArray(classic) ? classic.filter(r => r.description.toLowerCase().includes(text.toLowerCase())) : classic, true),
+            ]
           };
         } catch (error: any) {
           throw new McpError(
@@ -544,7 +568,7 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          interface: { type: 'string', description: 'Only rules that can apply to this interface (its own, floating and group rules)' },
+          interface: { type: 'string', description: 'Only rules that can apply to this interface: its own, floating ones and those of its groups. Identifier (opt6) or name' },
           unusedOnly: { type: 'boolean', description: 'Only enabled rules with 0 packets' },
           includeAutomatic: { type: 'boolean', description: 'Include automatic/system rules (default false)' }
         }

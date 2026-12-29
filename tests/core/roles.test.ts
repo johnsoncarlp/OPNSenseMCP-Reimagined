@@ -98,18 +98,18 @@ describe('OPNSENSE_ROLE', () => {
   });
 
   it.each([
-    ['not JSON', '{'],
-    ['a list', []],
-    ['a built-in name', { viewer: { allow: ['*:*'] } }],
-    ['an unknown feature', { r: { allow: ['dsn:read'] } }],
-    ['an unknown level', { r: { allow: ['dns:write'] } }],
-    ['no level', { r: { allow: ['dns'] } }],
-    ['too many parts', { r: { allow: ['dns:read:x'] } }],
-    ['nothing allowed', { r: { allow: [] } }],
-    ['a key it does not know', { r: { allow: ['dns:read'], deny: ['dns:change'] } }],
-    ['no definition', { r: null }],
-  ])('refuses a role file with %s', (_what, content) => {
-    expect(() => role('viewer', roleFile(content))).toThrow();
+    ['not JSON', '{', /cannot read the role file .*JSON/],
+    ['a list', [], /must hold one JSON object/],
+    ['a built-in name', { viewer: { allow: ['*:*'] } }, /"viewer" is built in/],
+    ['an unknown feature', { r: { allow: ['dsn:read'] } }, /"dsn:read" is not a permission/],
+    ['an unknown level', { r: { allow: ['dns:write'] } }, /"dns:write" is not a permission/],
+    ['no level', { r: { allow: ['dns'] } }, /"dns" is not a permission/],
+    ['too many parts', { r: { allow: ['dns:read:x'] } }, /"dns:read:x" is not a permission/],
+    ['nothing allowed', { r: { allow: [] } }, /role "r" must be/],
+    ['a key it does not know', { r: { allow: ['dns:read'], deny: ['dns:change'] } }, /role "r" must be/],
+    ['no definition', { r: null }, /role "r" must be/],
+  ])('refuses a role file with %s', (_what, content, why) => {
+    expect(() => role('viewer', roleFile(content))).toThrow(why);
   });
 
   it('refuses a role file that is missing', () => {
@@ -145,7 +145,7 @@ describe('API paths', () => {
   it.each(['/core/backup/download/this', '/api/core/backup/download/this', '//core//backup/download/this', '/CORE/Backup/download/this?x=1',
     '/%63ore/backup/download/this', '/core/system/reboot', '/auth/user/add', '/core/firmware/update'])('only admin reaches %s', p => {
     const write = !p.includes('backup');
-    expect(role('viewer,operator,firewall-admin,dns-admin').requestRefusal(write ? 'POST' : 'GET', p)).not.toBeNull();
+    expect(role('viewer,operator,firewall-admin,dns-admin').requestRefusal(write ? 'POST' : 'GET', p)).toMatch(/is not permitted: it needs .*(:admin|system:change)/);
     expect(role('admin').requestRefusal(write ? 'POST' : 'GET', p)).toBeNull();
   });
 
@@ -161,8 +161,8 @@ describe('API paths', () => {
   });
 
   it('viewer sends no change at all', () => {
-    for (const p of ['/unbound/settings/addDnsbl', '/firewall/filter/apply', '/core/firmware/update', '/x/y/z']) {
-      expect(role('viewer').writeRefusal('POST', p)).not.toBeNull();
+    for (const [p, needs] of [['/unbound/settings/addDnsbl', 'dns:change'], ['/firewall/filter/apply', 'firewall-rules:change'], ['/core/firmware/update', 'firmware:change'], ['/x/y/z', '*:admin']]) {
+      expect(role('viewer').writeRefusal('POST', p)).toContain(`it needs ${needs}`);
     }
   });
 });

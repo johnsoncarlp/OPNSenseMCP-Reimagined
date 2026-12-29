@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Carl Johnson
 
 import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
+import { assertApplied } from '../../apply.js';
 
 /**
  * OPNsense ACME Client API response shapes.
@@ -61,10 +62,6 @@ interface AcmeActionEntry {
   type: Record<string, AcmeSelectOption>;
 }
 
-interface AcmeReconfigureResponse {
-  status?: string;
-  result?: string;
-}
 
 interface AcmeMutationResponse {
   result?: string;
@@ -230,10 +227,7 @@ export class AcmeClientResource {
   }
 
   private async applyChanges(): Promise<void> {
-    const response = await this.client.applyAcmeChanges() as AcmeReconfigureResponse;
-    if (response?.status === 'error' || response?.result === 'failed') {
-      throw new Error('ACME reconfigure failed: ' + JSON.stringify(response));
-    }
+    assertApplied(await this.client.applyAcmeChanges(), 'The ACME change');
   }
 
   // --- Read operations ---
@@ -308,7 +302,7 @@ export class AcmeClientResource {
   }): Promise<void> {
     AcmeClientResource.validateUuid(uuid);
 
-    if (Object.keys(data).length === 0) {
+    if (Object.values(data).every(v => v === undefined)) {
       throw new Error('No update fields provided');
     }
 
@@ -405,6 +399,11 @@ export class AcmeClientResource {
     enabled?: boolean;
     description?: string;
   }): Promise<{ uuid: string }> {
+    // The other types need a host, user or command that this tool cannot set;
+    // OPNsense saves them without, and they fail at every renewal (#265).
+    if (!/^configd_(restart|reload)_[a-z0-9_]+$|^acme_unifi$/.test(data.type)) {
+      throw new Error(`An action of type ${data.type} needs settings that this tool cannot give. Create it in Services: ACME Client: Automations.`);
+    }
     const payload: Record<string, unknown> = {
       name: data.name,
       type: data.type,

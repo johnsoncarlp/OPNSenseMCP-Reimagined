@@ -116,7 +116,7 @@ export function modelOutboundFromConfig(snatrules: any): ModelOutbound[] {
 export type LegacyNatRequest =
   | { op: 'set_mode'; mode: LegacyNatMode }
   | { op: 'add_pf'; interface: string; protocol: string; destination_port: string; target: string;
-      local_port?: string; destination?: string; source?: string; descr: string; disabled?: boolean; log?: boolean }
+      local_port?: string; pass?: boolean; destination?: string; source?: string; descr: string; disabled?: boolean; log?: boolean }
   | { op: 'del_pf'; id: string }
   | { op: 'add_out'; interface: string; source: string; destination?: string; target?: string;
       nonat?: boolean; descr: string; disabled?: boolean; log?: boolean }

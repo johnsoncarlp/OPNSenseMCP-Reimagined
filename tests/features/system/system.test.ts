@@ -51,7 +51,9 @@ it('get_top_processes leaves out the idle threads', async () => {
 });
 
 describe('get_system_health', () => {
-  const at = (minutesAgo: number) => Date.now() - minutesAgo * 60_000;
+  // One reading of the clock: OPNsense gives every series the same timestamps.
+  const now = Date.now();
+  const at = (minutesAgo: number) => now - minutesAgo * 60_000;
   it('lists the reports, both shapes of the answer', async () => {
     const fw = featureHarness(system, { api: { 'GET /diagnostics/systemhealth/get_rrd_list': { data: { system: ['processor', 'memory'], traffic: { 0: 'lan' } } } } });
     expect((await json(fw, 'get_system_health')).reports).toEqual({ system: ['processor-system', 'memory-system'], traffic: ['lan-traffic'] });

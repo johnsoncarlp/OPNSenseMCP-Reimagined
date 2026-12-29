@@ -248,7 +248,7 @@ export default defineFeature({
           },
           "interface": {
             "type": "string",
-            "description": "Only routes on this interface (name or device)"
+            "description": "Only routes on this interface: identifier (opt3), description (IoT) or device"
           },
           "destination": {
             "type": "string",

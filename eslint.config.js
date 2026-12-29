@@ -26,4 +26,15 @@ export default tseslint.config(
       }],
     },
   },
+  {
+    // Only the expected result may pass: these accept any error or any value.
+    files: ['tests/**'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        { selector: "CallExpression[arguments.length=0][callee.property.name='toThrow']:not([callee.object.property.name='not'])", message: 'Name the expected error.' },
+        { selector: "CallExpression[callee.property.name=/^(toBeDefined|toBeTruthy)$/]", message: 'Name the expected value.' },
+        { selector: "CallExpression[callee.object.property.name='not'][callee.property.name=/^(toBeNull|toBeUndefined)$/]", message: 'Name the expected value.' },
+      ],
+    },
+  },
 );

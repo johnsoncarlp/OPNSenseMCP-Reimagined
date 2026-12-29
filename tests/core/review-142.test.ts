@@ -51,6 +51,6 @@ describe('macros recorded before 1.4.2 (POST searches)', () => {
   it('rates a recorded POST search as a read for roles', () => {
     const viewer = loadAccess({ OPNSENSE_ROLE: 'viewer' }, FEATURES.map(f => f.name))!;
     expect(viewer.requestRefusal('POST', '/firewall/filter/search_rule')).toBeNull();
-    expect(viewer.requestRefusal('POST', '/firewall/filter/addRule')).not.toBeNull();
+    expect(viewer.requestRefusal('POST', '/firewall/filter/addRule')).toContain('it needs firewall-rules:change');
   });
 });

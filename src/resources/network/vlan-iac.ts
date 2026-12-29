@@ -14,11 +14,13 @@ import { resourceRegistry } from '../registry.js';
 // VLAN properties schema
 export const VlanPropertiesSchema = z.object({
   interface: z.string().describe('Physical interface (e.g., igc0, igc1)'),
-  tag: z.number().min(1).max(4094).describe('VLAN tag (1-4094)'),
+  tag: z.coerce.number().int().min(1).max(4094).describe('VLAN tag (1-4094)'),
   description: z.string().optional().describe('VLAN description'),
-  pcp: z.number().min(0).max(7).optional().default(0).describe('Priority Code Point (0-7)'),
-  enabled: z.boolean().optional().default(true).describe('Enable/disable VLAN')
-});
+  pcp: z.coerce.number().int().min(0).max(7).optional().default(0).describe('Priority Code Point (0-7)'),
+  // OPNsense cannot disable a VLAN: accepting `false` created a live one (#260).
+  enabled: z.boolean().optional().default(true).refine(v => v, 'OPNsense cannot disable a VLAN; leave it out of the deployment instead')
+    .describe('Always true: OPNsense cannot disable a VLAN')
+}).strict();
 
 export type VlanProperties = z.infer<typeof VlanPropertiesSchema>;
 

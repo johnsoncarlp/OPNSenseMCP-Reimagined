@@ -5,6 +5,7 @@
 // DHCP Lease Management Resource - FIXED VERSION
 import { OPNSenseAPIClient } from '../../../api/client.js';
 import { logger } from '../../../utils/logger.js';
+import { onInterface } from '../../network/interface-names.js';
 
 export interface DhcpLease {
   address: string;          // IP address
@@ -20,6 +21,7 @@ export interface DhcpLease {
   // Additional fields that might be in the API response
   mac?: string;             // Alternative MAC field
   interface?: string;       // Alternative interface field
+  device?: string;          // Device of the interface (ISC does not give it)
   description?: string;     // Alternative description field
   type?: string;            // Lease type
   man?: string;             // Manufacturer
@@ -48,7 +50,8 @@ export class DhcpLeaseResource {
       state: rawLease.state || rawLease.status || 'unknown',
       act: rawLease.act || rawLease.action || '',
       wstatus: rawLease.wstatus || rawLease.status || '',
-      if: rawLease.if || rawLease.interface || rawLease.intf || ''
+      if: rawLease.if || rawLease.interface || rawLease.intf || '',
+      interface: rawLease.if_descr || ''
     };
   }
 
@@ -65,6 +68,7 @@ export class DhcpLeaseResource {
       ['kea', '/kea/leases4/search'],
       ['dnsmasq', '/dnsmasq/leases/search'],
     ];
+    const failed: string[] = [];
     const results = await Promise.all(sources.map(async ([source, path]) => {
       try {
         const res: any = await this.client.search(path, page);
@@ -78,13 +82,17 @@ export class DhcpLeaseResource {
           state: source === 'kea' && r.state !== undefined && String(r.state) !== '0' ? 'expired' : 'active',
           if: String(r.if_name || r.if || ''),
           interface: String(r.if_descr || ''),
+          device: String(r.if || ''),
           type: source,
         } as DhcpLease);
       } catch (error: any) {
         if (this.debugMode) logger.debug(`[DHCP] ${source} leases unavailable: ${error?.message ?? error}`);
+        failed.push(`${source}: ${error?.message ?? error}`);
         return [] as DhcpLease[];
       }
     }));
+    // No answer at all is not "no leases".
+    if (failed.length === sources.length) throw new Error(`The DHCP leases could not be read (${failed.join('; ')})`);
     const seen = new Set<string>();
     return results.flat().filter(l => {
       const key = `${l.address}|${(l.hwaddr || '').toLowerCase()}`;
@@ -122,12 +130,11 @@ export class DhcpLeaseResource {
   }
 
   /**
-   * Get leases for specific interface
+   * Get leases for one interface, by any of its names
    */
   async getInterfaceLeases(interfaceName: string): Promise<DhcpLease[]> {
     const leases = await this.listLeases();
-    const want = interfaceName.toLowerCase();
-    return leases.filter(lease => (lease.if || '').toLowerCase() === want || (lease.interface || '').toLowerCase() === want);
+    return leases.filter(await onInterface(this.client, interfaceName, leases, l => ({ identifier: l.if === l.device ? undefined : l.if, device: l.device, description: l.interface }), 'leases'));
   }
 
   /**

@@ -15,6 +15,7 @@ import { logger } from '../../utils/logger.js';
 import { EventEmitter } from 'events';
 import { isReadOnlyCommand, parseSimpleCommand } from './read-only-commands.js';
 import { parsePins, verifyHostKey, hostKeyAlgorithmsFor } from './host-key.js';
+import { RELOAD_COMMAND, RELOAD_SCRIPT } from './reload-script.js';
 
 export interface SSHConfig {
   host: string;
@@ -72,10 +73,13 @@ export interface BatchCommandResult {
 
 /**
  * Per-command timeout for a config restore. rc.reload_all reconfigures every
- * service and takes well over the default 30 s on some firewalls; a timeout
- * kills the command (#94), which would stop the reload partway.
+ * service and takes well over the default 30 s on some firewalls.
  */
 export const RESTORE_TIMEOUT_MS = 300_000;
+
+/** After the exit status: how long without output counts as the end, and how long to wait at most. */
+const EXIT_QUIET_MS = 1000;
+const EXIT_OUTPUT_MAX_MS = 10_000;
 
 // The commands execute() accepts, by exact name.
 const COMMAND_WHITELIST = [
@@ -119,6 +123,9 @@ const SCRIPTS_DIR = '/usr/local/opnsense/scripts/';
 
 /** Appended to a timeout result: what was done, and what may still happen. */
 const TIMEOUT_NOTE = 'it was sent KILL and its channel closed, but it may have completed or still be finishing on the firewall';
+
+/** Added to the result of a command whose channel closed without an exit status. */
+const DISCONNECTED_NOTE = 'The SSH connection was lost before the command ended, so its result is not known';
 
 /** Interface names: igb0, vlan0.10, lagg0_vlan20, ... */
 const INTERFACE_NAME = /^[a-z][a-z0-9_.]{0,15}$/;
@@ -431,6 +438,15 @@ export class SSHExecutor extends EventEmitter {
       logger.debug(`[SSH] Executing: ${fullCommand}`);
     }
 
+    if (parseSimpleCommand(command)?.[0] === RELOAD_COMMAND) {
+      const sudo = /^\s*sudo\s/.test(fullCommand);
+      const result = await this.runScript(sudo ? 'sudo /bin/sh' : '/bin/sh', RELOAD_SCRIPT, { mutating: true, timeout: options?.timeout });
+      const stderr = result.signal === 'TIMEOUT' ? 'Timed out waiting for the reload. It was not stopped and goes on, on the firewall.'
+        : result.signal === 'DISCONNECTED' ? 'The SSH connection was lost during the reload, which does not stop it: it goes on, on the firewall. Check the firewall before you start another.'
+          : result.stderr;
+      return { ...result, command: fullCommand, stderr };
+    }
+
     return new Promise((resolve, reject) => {
       if (!this.client) {
         reject(new Error('SSH client not initialized'));
@@ -488,9 +504,9 @@ export class SSHExecutor extends EventEmitter {
             });
           }
 
-          stream.on('close', (code: number, signal?: string) => {
-            clearTimeout(timer);
+          SSHExecutor.onEnd(stream, () => clearTimeout(timer), (code: number, signal?: string) => {
             if (!timedOut) {
+              if (signal === 'DISCONNECTED') stderr += `\n${DISCONNECTED_NOTE}`;
               const duration = Date.now() - startTime;
               const result: CommandResult = {
                 success: code === 0,
@@ -617,15 +633,51 @@ export class SSHExecutor extends EventEmitter {
         stream.stderr?.on('error', (e: Error) => { clearTimeout(timer); if (!done) reject(e); });
         stream.on('data', (d: Buffer) => { stdout += d.toString(); });
         stream.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });
-        stream.on('close', (code: number, signal?: string) => {
-          clearTimeout(timer);
+        SSHExecutor.onEnd(stream, () => clearTimeout(timer), (code: number, signal?: string) => {
           if (done) return;
+          if (signal === 'DISCONNECTED') stderr += `\n${DISCONNECTED_NOTE}`;
           resolve({ ...base, success: code === 0, stdout: stdout.trim(), stderr: stderr.trim(),
             exitCode: code, signal, duration: Date.now() - start });
         });
         stream.end(script);
       });
     });
+  }
+
+  /**
+   * Call `finish` once, when the command has ended. That is not always when the
+   * channel closes: a service that the command started in the background can
+   * keep it open for as long as it runs. The exit status comes at the real
+   * end, but output may still follow it: so wait for a quiet moment, not forever.
+   */
+  private static onEnd(stream: ClientChannel, ended: () => void, finish: (code: number, signal?: string) => void): void {
+    let finished = false;
+    let quiet: NodeJS.Timeout | undefined;
+    const end = (code: number, signal?: string) => {
+      clearTimeout(quiet);
+      if (finished) return;
+      finished = true;
+      ended();
+      finish(code, signal);
+    };
+    stream.on('exit', (code: number, signal?: string) => {
+      if (finished) return;
+      ended();
+      const latest = Date.now() + EXIT_OUTPUT_MAX_MS;
+      const wait = () => {
+        clearTimeout(quiet);
+        if (finished) return;
+        quiet = setTimeout(() => {
+          end(code, signal);
+          try { stream.close(); } catch { /* already closed */ }
+        }, Math.max(0, Math.min(EXIT_QUIET_MS, latest - Date.now())));
+      };
+      wait();
+      stream.on('data', wait);
+      stream.stderr?.on('data', wait);
+    });
+    // Closed without an exit status: nobody knows how the command ended.
+    stream.on('close', (code?: number | null, signal?: string) => code == null && !signal ? end(-1, 'DISCONNECTED') : end(code as number, signal));
   }
 
   /**
@@ -784,6 +836,10 @@ export class SSHExecutor extends EventEmitter {
     ];
     
     const batch = await this.executeBatch(commands, { stopOnError: true, timeout: RESTORE_TIMEOUT_MS });
+    const last = batch.results.at(-1);
+    if (batch.results.length === commands.length && ['TIMEOUT', 'DISCONNECTED'].includes(last?.signal ?? '')) {
+      last!.stderr = `The result is not known. ${backupPath} was copied to /conf/config.xml. ${last!.stderr}`;
+    }
     
     return {
       success: batch.success,

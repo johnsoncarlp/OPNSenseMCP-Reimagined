@@ -4,6 +4,12 @@
 // Read-mostly status and diagnostics over the OPNsense API:
 // gateways, firmware, ping, traceroute and firewall state clearing.
 import { OPNSenseAPIClient, isDryRunResponse } from '../../api/client.js';
+import { isIP } from 'node:net';
+import { FirewallLogResource } from './firewall-log.js';
+
+/** States dropped one by one per call, and at the same time. */
+const KILL_MAX = 2000;
+const KILL_PARALLEL = 8;
 
 /** Dry-run mode does not start jobs on the firewall: say so instead of blaming OPNsense. */
 export function refuseInDryRun(res: unknown, what: string): void {
@@ -149,13 +155,41 @@ export class StatusResource {
    */
   async killStates(opts: { filter?: string; ruleId?: string }): Promise<{ dropped: number | null; dryRun: boolean }> {
     if (!opts.filter && !opts.ruleId) throw new Error('Give a filter (address/network) or a ruleId; refusing to drop every state.');
-    const body: Record<string, string> = {};
-    if (opts.filter) body.filter = opts.filter;
-    if (opts.ruleId) body.ruleid = opts.ruleId;
-    const res: any = await this.client.post('/diagnostics/firewall/kill_states', body);
-    if (res?.dryRun) return { dropped: null, dryRun: true };
-    if (res?.result !== 'ok') throw new Error(`Dropping states failed: ${JSON.stringify(res)}`);
-    return { dropped: typeof res.dropped_states === 'number' ? res.dropped_states : null, dryRun: false };
+    const filter = opts.filter?.trim();
+    // OPNsense takes one plain IPv4 address as such. From anything else its
+    // kill_states action strips '/', ':' and, in rule ids, '-': it would match
+    // nothing, or another address (192.0.2.1/32 -> 192.0.2.132). So find those
+    // states here and drop exactly them, by their ids.
+    if (filter && isIP(filter) === 4 && !opts.ruleId) {
+      const res: any = await this.client.post('/diagnostics/firewall/kill_states', { filter });
+      if (res?.dryRun) return { dropped: null, dryRun: true };
+      if (res?.result !== 'ok') throw new Error(`Dropping states failed: ${JSON.stringify(res)}`);
+      return { dropped: typeof res.dropped_states === 'number' ? res.dropped_states : null, dryRun: false };
+    }
+
+    const { ids, truncated } = await new FirewallLogResource(this.client).stateIds({ host: filter, ruleId: opts.ruleId });
+    if (truncated) throw new Error('Nothing dropped: the state table is too large to search completely. Use a single IPv4 address, or Firewall > Diagnostics > States.');
+    if (ids.length > KILL_MAX) {
+      throw new Error(`Nothing dropped: ${ids.length} states match, more than ${KILL_MAX}. Narrow it down, or use Firewall > Diagnostics > States.`);
+    }
+    let dropped = 0, dryRun = false;
+    const failures: string[] = [];
+    for (let i = 0; i < ids.length; i += KILL_PARALLEL) {
+      await Promise.all(ids.slice(i, i + KILL_PARALLEL).map(async id => {
+        try {
+          const res: any = await this.client.post(`/diagnostics/firewall/del_state/${id}`, {});
+          if (res?.dryRun) { dryRun = true; return; }
+          // pfctl's own words: "killed 1 states", or 0 when it ended by itself.
+          const killed = /killed (\d+) states?/.exec(String(res?.result ?? ''));
+          if (!killed) throw new Error(String(res?.result ?? '').trim() || JSON.stringify(res));
+          dropped += Number(killed[1]);
+        } catch (error: any) {
+          failures.push(error.message);
+        }
+      }));
+    }
+    if (failures.length) throw new Error(`${dropped} state(s) dropped, ${failures.length} of ${ids.length} not: ${failures[0]}`);
+    return { dropped: dryRun ? null : dropped, dryRun };
   }
 
   /**

@@ -39,6 +39,10 @@
           "tag": {
             "type": "string",
             "description": "VLAN tag number"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Parent interface (e.g., igc3). Needed when several have this tag"
           }
         },
         "required": [
@@ -52,13 +56,13 @@
       "hidden": [],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: get_vlan was not run: tag is required. It takes: tag."
+          "error": "MCP error -32602: MCP error -32602: get_vlan was not run: tag is required. It takes: tag, interface."
         },
         "readOnly": {
-          "error": "MCP error -32602: MCP error -32602: get_vlan was not run: tag is required. It takes: tag."
+          "error": "MCP error -32602: MCP error -32602: get_vlan was not run: tag is required. It takes: tag, interface."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: get_vlan was not run: tag is required. It takes: tag."
+          "error": "MCP error -32602: MCP error -32602: get_vlan was not run: tag is required. It takes: tag, interface."
         }
       }
     },
@@ -119,6 +123,10 @@
           "tag": {
             "type": "string",
             "description": "VLAN tag to delete"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Parent interface (e.g., igc3). Needed when several have this tag"
           }
         },
         "required": [
@@ -134,13 +142,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: delete_vlan was not run: tag is required. It takes: tag."
+          "error": "MCP error -32602: MCP error -32602: delete_vlan was not run: tag is required. It takes: tag, interface."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'delete_vlan' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: delete_vlan was not run: tag is required. It takes: tag."
+          "error": "MCP error -32602: MCP error -32602: delete_vlan was not run: tag is required. It takes: tag, interface."
         }
       }
     },
@@ -157,6 +165,10 @@
           "description": {
             "type": "string",
             "description": "New description"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Parent interface (e.g., igc3). Needed when several have this tag"
           }
         },
         "required": [
@@ -173,13 +185,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: update_vlan was not run: tag is required; description is required. It takes: tag, description."
+          "error": "MCP error -32602: MCP error -32602: update_vlan was not run: tag is required; description is required. It takes: tag, description, interface."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'update_vlan' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: update_vlan was not run: tag is required; description is required. It takes: tag, description."
+          "error": "MCP error -32602: MCP error -32602: update_vlan was not run: tag is required; description is required. It takes: tag, description, interface."
         }
       }
     }

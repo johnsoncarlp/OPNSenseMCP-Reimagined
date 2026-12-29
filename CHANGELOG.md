@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-29
+
+Bug and security fixes only.
+
+**Before you update:** existing setups keep working. The HAProxy tools now check the certificate of a server you add with `ssl` on, as OPNsense itself does by default. For a self-signed certificate, pass `sslVerify: false`, or the name of its CA in `sslCA`. Existing servers keep their setting. IaC plans with a property that does not exist are refused; until now it was ignored.
+
+Two things to redo: block domains of two parts, such as `example.com`, once more (they were not blocked, see Security), and plan your IaC deployments again: rules deployed without `enabled` or `quick` are off or not quick, and the new plan corrects them.
+
+### Security
+
+- **HAProxy frontends and servers without the TLS protection expected** (GHSA-c6qv-3xq3-qh32). `haproxy_frontend_create` and `haproxy_frontend_update` with `ssl: true` reported success, but the frontend had no TLS: the switch and the certificates were sent under names OPNsense does not have. `haproxy_server_add` and `haproxy_backend_create` switched the certificate check of a new server off unless it was asked for, and `verify: "required"` was dropped; the check is now on unless `sslVerify: false` is given. `sslCA` takes the name or refid of a CA (a uuid, as described before, was always refused), also in `haproxy_server_update`, which says so when it turns TLS on for a server whose certificate is not checked. A frontend with `ssl` needs a certificate. An action whose `operator` contradicts the word in its `condition` is refused. **Check the frontends and servers you made with these tools.**
+- **DNS blocking that blocked nothing** (GHSA-hjwm-43q9-84fx). `block_domain`, `block_multiple_domains` and `apply_blocklist_category` saved `example.com` as `@.example.com`, so a domain of two parts still resolved. Blocking it again repairs the old entry; `unblock_domain` removes both kinds. `add_`, `remove_` and `update_dnsbl_subscription` restarted Unbound without rebuilding the blocklists, so the change took effect only at the next blocklist update.
+- **`clear_firewall_states`** (GHSA-7jjg-ph7g-vmpc) dropped nothing for networks, IPv6 addresses and most rule ids, and `192.0.2.1/32` dropped the connections of `192.0.2.132`. It now finds these states itself and drops exactly them, up to 2,000 per call; above that it drops nothing and says so. One plain IPv4 address still also matches the NAT address and the gateway of a connection; its description now says so.
+- **Port forwards say whether they let traffic in** (GHSA-9qxq-932m-jvgv). `nat_create_port_forward` opens the port at once up to 25.7, but not from 26.1 on, and did not say so. The defaults stay; `allow_traffic` sets it, and the answer tells which it is. `nat_delete_outbound_rule` with both `uuid` and `description` deletes the rule with the uuid; it used the description.
+- **Firewall rules missing from the lists** (GHSA-3733-h72g-c7j6). `list_firewall_rules` and `find_firewall_rules` left out the rules of the classic rules page without a word. They now add them as a note, and `list_firewall_rule_order` has them on 25.1 and 25.7 too.
+- **IaC firewall rules created disabled** (GHSA-wp6m-wgj8-pq3g). The documented defaults were never applied: a rule without `enabled` was created disabled, and one without `quick` without it. Values of a wrong type and properties that do not exist, such as `destination_port` for `destinationPort`, are now refused when planning; a misspelled one was dropped, and the rule allowed more than meant.
+
+### Fixed
+
+- **`haproxy_server_update` changes only the fields it is given** (#247). It failed with a TypeError without `port`, and otherwise reset what was left out: a call without `ssl` or `sslVerify` turned TLS to the backend, or the check of its certificate, off. **If you used this tool, check those settings on the servers it changed.** An unknown UUID is refused (OPNsense would create a new server), a validation error is shown, and a change that is saved but not applied is reported as an error.
+- **HAProxy server fields that were not saved** (#246): `sslSNI`, `maxConnections` and `backup` were sent under names OPNsense does not have, which it ignores while answering "saved". This also affected `haproxy_server_add` and `haproxy_backend_create`. `checkEnabled` has no counterpart in OPNsense, where health checks are switched on per backend; the server tools now say that it was not saved.
+- **`haproxy_service_control`** (#248): `reload` called an endpoint that does not exist; it now applies the saved configuration with a graceful reload. `start`, `stop` and `restart` reported "failed" when they had worked, and `start` on a running HAProxy reports success.
+- **HAProxy backends** (#253): `haproxy_backend_update` changes only what it is given; it reset the description, enabled a disabled backend and switched its health check off. **If you used it, check those settings.** `haproxy_server_add` and `haproxy_backend_create` now link the servers to the backend; before, they were created but never used. `haproxy_server_delete` takes the server out of its backends first.
+- **HAProxy ACLs and actions** (#254) are saved the way the plugin stores them, in both of its layouts (os-haproxy 4 on 25.1 and 25.7, 5 from 26.1 on). Most ACLs were saved without their value or refused, and actions were never linked to their frontend, so they did nothing. ACLs and backends can be given by name; what OPNsense cannot store is refused with the alternative.
+- **HAProxy tools report a failed apply** instead of success, and refuse to update an unknown UUID.
+- `list_firewall_states` reads tables of more than 10,000 states in one request (#221), so states that come and go in between are no longer counted twice or missed.
+- `monit_update_service`, `monit_update_test` and `monit_update_alert` work; they always failed (#255). `monit_status` lists the services, and a failed read is an error instead of "not running" (#256).
+- `update_vlan` works; it always failed. The VLAN tools take the parent `interface` and refuse a tag that several interfaces have; `create_vlan` accepts a tag that another interface has (#257).
+- `toggle_blocklist_entry` works, and only on blocked domains; `add_dnsbl_subscription` works without `target_uuid` and takes a `description` (#258).
+- `create_firewall_preset allow-web` creates a rule each for ports 80 and 443, for the given `source`; it always failed (#259).
+- IaC firewall rules work without `sequence` and with lower-case protocols, and `enabled: false` on a VLAN is refused, because OPNsense cannot disable one (#260).
+- `nat_create_port_forward` with a port range uses its first port inside when there is no `local_port` (#261). `nat_create_outbound_rule` no longer says that an empty target means no NAT.
+- The Monit, Kea, VLAN, Unbound, alias, NAT, gateway, ACME and HAProxy tools say so when a change is saved but OPNsense failed to apply it (#262).
+- `find_arp_by_ip` matches subnets of any size (#263).
+- `stop_packet_capture` and `delete_packet_capture` report an unknown job, and `net 192.0.2.0/24` works as a host filter (#264).
+- `acme_add_action` refuses types whose settings it cannot give, and `acme_update_certificate` an update without fields (#265).
+- `update_gateway_group` and `get_firewall_alias` say when a uuid does not exist (#266).
+- `haproxy_backend_health` and `haproxy_stats` give the state HAProxy reports; servers without a health check were shown as in maintenance. An unknown backend is an error instead of an empty answer (#268). `checksPassed`, which was always 0, is gone.
+- `list_snapshots` shows the notes, and `create_snapshot` says when OPNsense did not keep one: it stores them from 26.1 on (#269).
+- `haproxy_backend_list`, `haproxy_frontend_list` and their `_get` tools show the stored values on OPNsense 25.1 too; they filled in defaults for what its lists leave out (#270).
+- **`list_firewall_rule_order`** (#274): `interface` takes the identifier (`opt6`) as well as the name; the identifier left out the rules of the interface itself. It lists only the groups the interface is in, those for all WireGuard and OpenVPN interfaces included, and refuses an interface that does not exist. Packet counters work with a limited key on 26.7 too: they were missing, and `unusedOnly` then found nothing, as if every rule were in use. When they cannot be read, the answer says so.
+- **Tools that filter by interface** (#275): `list_kea_leases`, `list_dhcp_leases`, `get_firewall_log`, `list_routes` and `list_discovered_hosts` take the identifier (`opt3`), the description or the device, and refuse an interface that does not exist. They returned an empty list for a name they did not know. When nothing in the firewall log matches, `get_firewall_log` says which time span it read. When the API key may not look the interface up, the answer says so. `list_dhcp_leases` fails when no DHCP server could be read, instead of listing no leases.
+- **`nat_create_port_forward`, `nat_create_outbound_rule` over SSH** (#276; port forwards before 26.1): the interface can be given by identifier or description, and one that does not exist is refused. Any text was saved, and the rule then never matched. A port forward on an interface group is refused: a group has no address, so the rule was saved, but switched off.
+- **Macros** (#277): a recorded alias or port forward can be played back. The recorder took the addresses of an alias for a secret and left them out, so playback refused that step.
+- **`ssh_restore_config`** (#273) returns when everything is reloaded. With Kea DHCP on it reported a timeout after five minutes, although the configuration was restored, and **stopped Kea**, so the firewall served no DHCP until Kea was started again. The same happened with `rc.reload_all` in `ssh_execute` and `ssh_batch_execute`. The SSH tools also no longer wait for a service that a command left in the background, and say so when the connection was lost before a command ended.
+- **`find_arp_by_hostname`** (#271) found nothing unless ISC DHCP was in use: OPNsense only looks names up when asked to, and the tool never asked. It now finds hosts by their name in DNS. For names from Kea or Dnsmasq leases, use `find_device_by_name`.
+
 ## [1.4.2] - 2026-12-22
 
 Bug and security fixes only.

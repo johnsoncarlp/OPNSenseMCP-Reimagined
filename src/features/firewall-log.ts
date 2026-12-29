@@ -25,7 +25,7 @@ export default defineFeature({
         properties: {
           limit: { type: 'number', description: 'Log lines to scan, newest first (default 500, max 5000)' },
           action: { type: 'string', enum: ['pass', 'block', 'reject', 'rdr', 'nat', 'binat'], description: 'Only this action' },
-          interface: { type: 'string', description: 'Interface device (vlan0.200) or description (IoT), case-insensitive' },
+          interface: { type: 'string', description: 'Interface: identifier (opt3), description (IoT) or device (vlan0.200)' },
           host: { type: 'string', description: 'IP that is either source or destination' },
           src: { type: 'string', description: 'Exact source IP' },
           dst: { type: 'string', description: 'Exact destination IP' },
@@ -77,8 +77,8 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          filter: { type: 'string', description: 'Address or network whose states to drop' },
-          ruleId: { type: 'string', description: 'pf rule id (as get_firewall_log reports it) whose states to drop' }
+          filter: { type: 'string', description: 'Address or network (IPv4 or IPv6, CIDR) whose states to drop: as source or destination. One plain IPv4 address also matches the NAT address and the gateway of a state; write 192.0.2.1/32 to leave those out' },
+          ruleId: { type: 'string', description: 'Rule uuid (ruleId in get_firewall_log) whose states to drop. With filter: only states that match both' }
         }
       },
       writes: 'firewall',

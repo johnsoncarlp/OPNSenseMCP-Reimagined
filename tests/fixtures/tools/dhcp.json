@@ -206,7 +206,7 @@
         "properties": {
           "interface": {
             "type": "string",
-            "description": "Filter by interface (optional)"
+            "description": "Only leases on this interface: identifier (opt3), description (IoT) or device"
           }
         }
       },

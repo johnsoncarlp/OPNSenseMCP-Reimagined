@@ -4,6 +4,7 @@
 
 import { OPNSenseAPIClient, isDryRunResponse, DRY_RUN_UUID } from '../../../api/client.js';
 import { logger } from '../../../utils/logger.js';
+import { assertApplied } from '../../apply.js';
 
 /**
  * OPNsense API response shapes for Unbound DNSBL / host override data.
@@ -201,45 +202,58 @@ export class DnsBlocklistResource {
     }
   }
 
+  /** `example.com`, or `*.example.com` for all its subdomains: lower case, without a trailing dot. Refuses what is not a domain. */
+  private static domainName(domain: string): string {
+    // After `*.` one label will do: `*.zip` blocks a whole top-level domain.
+    const name = String(domain ?? '').trim().toLowerCase().replace(/\.$/, '');
+    const checked = name.startsWith('*.') ? name.replace('*', 'any') : name;
+    if (!/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(checked)) {
+      throw new Error(`Not a domain name: "${domain}"`);
+    }
+    return name;
+  }
+
+  /** The entries for exactly this name, also those that versions up to 1.4.2 saved as `@.example.com`. */
+  private static entriesFor(blocks: DnsBlocklistConfig[], name: string): DnsBlocklistConfig[] {
+    return blocks.filter(b => [name, `@.${name}`].includes(b.host.toLowerCase()));
+  }
+
+  /** Save one block, without applying it. */
+  private async saveBlock(domain: string, blocks: DnsBlocklistConfig[], description?: string): Promise<{ uuid: string }> {
+    const name = DnsBlocklistResource.domainName(domain);
+    const labels = name.split('.');
+    // OPNsense writes `hostname.domain` to Unbound, and only the domain when
+    // the hostname is empty. `@` is no special name there: it blocked nothing.
+    const where = labels.length === 2 ? { hostname: '', domain: name } : { hostname: labels[0], domain: labels.slice(1).join('.') };
+
+    const existing = DnsBlocklistResource.entriesFor(blocks, name);
+    const same = existing.find(b => b.host.toLowerCase() === name) ?? existing[0];
+    if (same?.uuid) {
+      if (same.enabled && same.host.toLowerCase() === name) return { uuid: same.uuid };
+      const response = await this.client.setUnboundHost(same.uuid, { enabled: '1', ...where });
+      if (response?.result !== 'saved' && !isDryRunResponse(response)) {
+        throw new Error(`OPNsense refused it: ${JSON.stringify(response?.validations ?? response)}`);
+      }
+      return { uuid: same.uuid };
+    }
+
+    const response = await this.client.addUnboundHost({
+      enabled: '1', ...where, rr: 'A', server: '0.0.0.0', description: description || `Blocked: ${name}`,
+    });
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
+    if (!response?.uuid) throw new Error(`OPNsense refused it: ${JSON.stringify(response?.validations ?? response)}`);
+    return { uuid: response.uuid };
+  }
+
   /**
    * Add a domain to the blocklist
    */
   async blockDomain(domain: string, description?: string): Promise<{ uuid: string }> {
     try {
-      const parts = domain.split('.');
-      let host = '';
-      let domainPart = '';
-
-      if (parts.length >= 2) {
-        if (parts.length === 2) {
-          host = '@';
-          domainPart = domain;
-        } else {
-          host = parts[0];
-          domainPart = parts.slice(1).join('.');
-        }
-      } else {
-        throw new Error('Invalid domain format');
-      }
-
-      const hostData = {
-        enabled: '1',
-        hostname: host,
-        domain: domainPart,
-        rr: 'A',
-        server: '0.0.0.0',
-        description: description || `Blocked: ${domain}`,
-      };
-
-      const response = await this.client.addUnboundHost(hostData);
-      if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
-
-      if (response?.uuid) {
-        await this.applyChanges();
-        return { uuid: response.uuid };
-      }
-
-      throw new Error('Failed to add domain to blocklist');
+      const { uuid } = await this.saveBlock(domain, (await this.list()).manualBlocks, description);
+      // Also when it was there already: an earlier attempt may have been saved but not applied.
+      await this.applyChanges();
+      return { uuid };
     } catch (error: any) {
       logger.error('Failed to block domain:', error);
       throw new Error(`Failed to block domain: ${error.message}`);
@@ -251,14 +265,17 @@ export class DnsBlocklistResource {
    */
   async unblockDomain(domain: string): Promise<void> {
     try {
-      const blocklist = await this.list();
-      const entry = blocklist.manualBlocks.find(item => item.host === domain);
-
-      if (!entry || !entry.uuid) {
-        throw new Error(`Domain ${domain} not found in blocklist`);
+      const name = DnsBlocklistResource.domainName(domain);
+      const entries = DnsBlocklistResource.entriesFor((await this.list()).manualBlocks, name);
+      if (!entries.length) {
+        throw new Error(`Domain ${name} not found in blocklist`);
       }
-
-      await this.client.delUnboundHost(entry.uuid);
+      for (const entry of entries) {
+        const response = await this.client.delUnboundHost(entry.uuid as string);
+        if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
+          throw new Error(`OPNsense did not delete the entry: ${JSON.stringify(response)}`);
+        }
+      }
       await this.applyChanges();
     } catch (error: any) {
       logger.error('Failed to unblock domain:', error);
@@ -267,15 +284,19 @@ export class DnsBlocklistResource {
   }
 
   /**
-   * Block multiple domains at once
+   * Block multiple domains at once: saved one by one, applied once.
    */
   async blockMultipleDomains(domains: string[], description?: string): Promise<{ blocked: string[], failed: string[] }> {
     const blocked: string[] = [];
     const failed: string[] = [];
+    const { manualBlocks } = await this.list();
 
     for (const domain of domains) {
       try {
-        await this.blockDomain(domain, description);
+        const { uuid } = await this.saveBlock(domain, manualBlocks, description);
+        // The same name again in this call must not become a second entry.
+        const host = DnsBlocklistResource.domainName(domain);
+        manualBlocks.unshift({ uuid, enabled: true, host, description: description ?? '' });
         blocked.push(domain);
       } catch (error) {
         logger.error(`Failed to block ${domain}:`, error);
@@ -283,6 +304,7 @@ export class DnsBlocklistResource {
       }
     }
 
+    if (blocked.length) await this.applyChanges();
     return { blocked, failed };
   }
 
@@ -325,17 +347,15 @@ export class DnsBlocklistResource {
    */
   async toggleBlocklistEntry(uuid: string): Promise<void> {
     try {
-      const entry = await this.client.getUnboundHost(uuid);
-      if (!entry?.host) {
-        throw new Error('Blocklist entry not found');
+      const entry = (await this.list()).manualBlocks.find(b => b.uuid === uuid);
+      if (!entry) {
+        throw new Error(`no blocked domain has the UUID ${uuid} (list_dns_blocklist, manualBlocks)`);
       }
 
-      const updated = {
-        ...entry.host,
-        enabled: entry.host.enabled === '1' ? '0' : '1'
-      };
-
-      await this.client.setUnboundHost(uuid, updated);
+      const response = await this.client.setUnboundHost(uuid, { enabled: entry.enabled ? '0' : '1' });
+      if (response?.result !== 'saved' && !isDryRunResponse(response)) {
+        throw new Error(JSON.stringify(response?.validations ?? response));
+      }
       await this.applyChanges();
     } catch (error: any) {
       logger.error('Failed to toggle blocklist entry:', error);
@@ -384,7 +404,7 @@ export class DnsBlocklistResource {
    * @param listKey - The list key (e.g. "atf", "oisd1", "hgz003")
    * @param targetUuid - Optional UUID of existing entry to modify. If omitted, creates a new entry.
    */
-  async addDnsblSubscription(listKey: string, targetUuid?: string): Promise<{ uuid: string; selectedLists: string[] }> {
+  async addDnsblSubscription(listKey: string, targetUuid?: string, description?: string): Promise<{ uuid: string; selectedLists: string[] }> {
     const available = await this.getAvailableDnsblLists();
     if (!available[listKey]) {
       const validKeys = Object.entries(available)
@@ -415,7 +435,7 @@ export class DnsBlocklistResource {
         throw new Error('API returned unexpected result: ' + JSON.stringify(response));
       }
 
-      await this.applyChanges();
+      await this.rebuildBlocklists();
       return {
         uuid: targetUuid,
         selectedLists: currentTypes.map(k => available[k] || k),
@@ -424,6 +444,8 @@ export class DnsBlocklistResource {
       const response = await this.client.addDnsbl({
         enabled: '1',
         type: listKey,
+        // OPNsense requires a description.
+        description: description || available[listKey],
       });
 
       if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID, selectedLists: [available[listKey]] };
@@ -431,7 +453,7 @@ export class DnsBlocklistResource {
         throw new Error('Failed to create DNSBL entry: ' + JSON.stringify(response));
       }
 
-      await this.applyChanges();
+      await this.rebuildBlocklists();
       return {
         uuid: response.uuid,
         selectedLists: [available[listKey]],
@@ -465,7 +487,7 @@ export class DnsBlocklistResource {
       if (response?.result !== 'deleted' && !isDryRunResponse(response)) {
         throw new Error('Failed to delete DNSBL entry: ' + JSON.stringify(response));
       }
-      await this.applyChanges();
+      await this.rebuildBlocklists();
       return { deleted: true, remainingLists: [] };
     } else {
       const response = await this.client.setDnsbl(targetUuid, {
@@ -475,7 +497,7 @@ export class DnsBlocklistResource {
       if (response?.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error('Failed to update DNSBL entry: ' + JSON.stringify(response));
       }
-      await this.applyChanges();
+      await this.rebuildBlocklists();
       return {
         deleted: false,
         remainingLists: remaining.map(k => available[k] || k),
@@ -527,7 +549,7 @@ export class DnsBlocklistResource {
       throw new Error('Failed to update DNSBL entry: ' + JSON.stringify(response));
     }
 
-    await this.applyChanges();
+    await this.rebuildBlocklists();
 
     const updated = await this.client.getDnsbl(targetUuid) as OPNsenseDnsblGetResponse;
     const selectedLists = updated?.blocklist?.type
@@ -542,11 +564,16 @@ export class DnsBlocklistResource {
    */
   private async applyChanges(): Promise<void> {
     try {
-      await this.client.applyUnboundChanges();
+      assertApplied(await this.client.applyUnboundChanges(), 'The change');
     } catch (error: any) {
       logger.error('Failed to apply DNS changes:', error);
       throw new Error(`Failed to apply DNS changes: ${error.message}`);
     }
+  }
+
+  /** Rebuild the blocklists, as Apply on the Blocklist page does. A restart of Unbound alone keeps the old ones. */
+  private async rebuildBlocklists(): Promise<void> {
+    assertApplied(await this.client.post('/unbound/service/dnsbl', {}), 'The blocklist');
   }
 
   /**
@@ -566,7 +593,6 @@ export class DnsBlocklistResource {
           'googleadservices.com',
           'googlesyndication.com',
           'adnxs.com',
-          'facebook.com/tr',
           'amazon-adsystem.com'
         ];
         return this.blockMultipleDomains(adDomains, 'Ad Block');

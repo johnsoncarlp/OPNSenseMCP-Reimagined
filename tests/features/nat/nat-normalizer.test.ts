@@ -110,6 +110,7 @@ function pre261(xml: string, extra: Record<string, any> = {}) {
       if (path.startsWith('/firewall/d_nat/')) throw new OPNSenseAPIError('Endpoint not found', 404);
       if (path === '/firewall/source_nat/search_rule') return { rows: [{ uuid: '11111111-2222-4333-8444-555555555555', interface: 'wan', description: 'api rule', enabled: '1' }] };
       if (path.includes('/del_rule/')) return { result: 'deleted' };
+      if (path.endsWith('/apply')) return { status: 'OK\n\n' };
       return extra[path] ?? {};
     },
     async get(path: string) {
@@ -146,11 +147,11 @@ describe('NATResource before 26.1', () => {
     const calls: any[] = [];
     nat.legacy.write = async (req: any) => { calls.push(req); return { ok: true, id: '#1' }; };
     await expect(nat.createPortForward({ interface: 'wan', protocol: 'tcp', destination_port: '80', target: '10.0.0.9', description: 'web' }))
-      .resolves.toEqual({ uuid: '#1', success: true });
+      .resolves.toEqual({ uuid: '#1', success: true, pass: true });
     await nat.setOutboundMode('manual');
     await nat.deletePortForward('web');
     expect(calls).toEqual([
-      expect.objectContaining({ op: 'add_pf', destination_port: '80', local_port: '80', descr: 'web' }),
+      expect.objectContaining({ op: 'add_pf', destination_port: '80', local_port: '80', descr: 'web', pass: true }),
       { op: 'set_mode', mode: 'advanced' },
       { op: 'del_pf', id: 'web' },
     ]);
@@ -192,6 +193,7 @@ function snatMode(mode: string) {
         return { rows: [{ uuid: 'automatic_wan', is_automatic: true, interface: 'wan', description: 'Auto created rule', enabled: '1' }] };
       }
       if (path.includes('/del_rule/')) return { result: 'deleted' };
+      if (path.endsWith('/apply')) return { status: 'OK\n\n' };
       return {};
     },
     async get(path: string) {

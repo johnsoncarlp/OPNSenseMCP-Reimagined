@@ -56,8 +56,8 @@ describe('gate tables', () => {
   });
 
   it('only use plugins that have a probe, and valid versions', () => {
-    for (const p of Object.values(TOOL_GATES.plugins)) expect(PLUGIN_PROBES[p]).toBeDefined();
-    for (const m of Object.values(TOOL_GATES.minVersions)) expect(v(m)).not.toBeNull();
+    for (const p of Object.values(TOOL_GATES.plugins)) expect(Object.keys(PLUGIN_PROBES)).toContain(p);
+    for (const m of Object.values(TOOL_GATES.minVersions)) expect(v(m)).toEqual(expect.any(Object));
   });
 });
 

@@ -50,6 +50,7 @@ function createMockClient(overrides = {}) {
     setDnsbl: jest.fn().mockResolvedValue({ result: 'saved' }),
     delDnsbl: jest.fn().mockResolvedValue({ result: 'deleted' }),
     applyUnboundChanges: jest.fn().mockResolvedValue({ status: 'ok' }),
+    post: jest.fn().mockResolvedValue({ status: 'OK\n' }),
     ...overrides,
   };
 }
@@ -113,7 +114,8 @@ describe('DnsBlocklistResource - DNSBL Subscriptions', () => {
         enabled: '1',
         type: 'oisd1,atf',
       });
-      expect(client.applyUnboundChanges).toHaveBeenCalled();
+      expect(client.post).toHaveBeenCalledWith('/unbound/service/dnsbl', {});
+      expect(client.applyUnboundChanges).not.toHaveBeenCalled();
       expect(result.uuid).toBe('uuid-1');
       expect(result.selectedLists).toContain('OISD - Domain Blocklist Big');
       expect(result.selectedLists).toContain('Abuse.ch - ThreatFox IOC database');
@@ -128,8 +130,10 @@ describe('DnsBlocklistResource - DNSBL Subscriptions', () => {
       expect(client.addDnsbl).toHaveBeenCalledWith({
         enabled: '1',
         type: 'atf',
+        description: 'Abuse.ch - ThreatFox IOC database',
       });
-      expect(client.applyUnboundChanges).toHaveBeenCalled();
+      expect(client.post).toHaveBeenCalledWith('/unbound/service/dnsbl', {});
+      expect(client.applyUnboundChanges).not.toHaveBeenCalled();
       expect(result.uuid).toBe('new-uuid-123');
       expect(result.selectedLists).toEqual(['Abuse.ch - ThreatFox IOC database']);
     });
