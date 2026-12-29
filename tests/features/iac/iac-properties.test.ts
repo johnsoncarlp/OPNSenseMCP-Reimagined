@@ -28,6 +28,11 @@ describe('IaC properties', () => {
     expect(() => make(RULE, { ...rule, action: 'deny' })).toThrow(/action: /);
   });
 
+  it('refuses a property it does not know, instead of deploying a wider rule', () => {
+    expect(() => make(RULE, { ...rule, action: 'pass', source_net: '192.0.2.0/24', destination_port: '22' })).toThrow(/source_net.*destination_port/);
+    expect(() => make(VLAN, { interface: 'igc1', tag: 100, descr: 'x' })).toThrow(/descr/);
+  });
+
   it('accepts every example it documents', () => {
     for (const type of [RULE, VLAN]) for (const e of resourceRegistry.getDefinition(type)!.examples ?? []) expect(() => make(type, e.properties)).not.toThrow();
   });

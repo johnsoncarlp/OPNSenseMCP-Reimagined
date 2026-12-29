@@ -81,6 +81,12 @@ const MAX_LOG_LINES = 5000;
 const STATE_FIRST = 10_000;
 const STATE_SCAN_MAX = 50_000;
 
+/** The rows of a state query. When reading the table failed, OPNsense answers no rows on page 0; page 1 without rows is a real "none". */
+function stateRows(res: any): any[] {
+  if (!Array.isArray(res?.rows) || (res.current !== undefined && Number(res.current) === 0)) throw new Error('OPNsense could not read the state table');
+  return res.rows;
+}
+
 export class FirewallLogResource {
   constructor(private client: OPNSenseAPIClient) {}
 
@@ -118,7 +124,7 @@ export class FirewallLogResource {
       const res = await this.client.post<any>('/diagnostics/firewall/query_states', {
         current: 1, rowCount, searchPhrase, ...(q.ruleId ? { ruleid: q.ruleId } : {}),
       });
-      const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
+      const rows = stateRows(res);
       return { scanned: rows.length, total: Number(res?.total ?? 0), matched: rows.filter(matches) };
     };
     let result = await read(STATE_FIRST);
@@ -148,7 +154,7 @@ export class FirewallLogResource {
     const res = await this.client.post<any>('/diagnostics/firewall/query_states', {
       current: 1, rowCount: STATE_SCAN_MAX, searchPhrase: q.host && isIP(q.host) === 4 ? q.host : '', ...(rule ? { ruleid: rule } : {}),
     });
-    const rows: any[] = Array.isArray(res?.rows) ? res.rows : [];
+    const rows = stateRows(res);
     const ids = rows.filter(r => matches(r) && (!rule || String(r.label).toLowerCase() === rule))
       .map(r => String(r.id ?? '')).filter(id => /^[0-9a-f]+\/[0-9a-f]+$/i.test(id));
     return { ids: [...new Set(ids)], truncated: rows.length < Number(res?.total ?? 0) };

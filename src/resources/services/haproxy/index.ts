@@ -7,6 +7,8 @@ import { aclMatchFields, actionFields, parseCondition } from './model.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const NO_CERTIFICATE = 'ssl needs at least one certificate (certificates: name, uuid or refid; see haproxy_certificate_list)';
+
 /** Refuse anything but a UUID before it is put into an API path. */
 function requireUuid(uuid: string): void {
   if (typeof uuid !== 'string' || !UUID_RE.test(uuid)) {
@@ -195,7 +197,7 @@ export interface HAProxyServer {
   ssl?: boolean;
   sslVerify?: boolean;  // Changed from 'none' | 'required' to boolean for clarity
   sslSNI?: string;      // SNI hostname to send
-  sslCA?: string;       // CA certificate UUID for verification
+  sslCA?: string;       // CA to verify with: name or refid
   weight?: number;
   backup?: boolean;
   enabled?: boolean;
@@ -547,6 +549,29 @@ export class HAProxyResource {
     }).join(',');
   }
 
+  /** CAs are referenced by their refid too; take that or a name. The server form lists them, so no trust privilege is needed. */
+  private async caRefs(wanted: string): Promise<string> {
+    if (!wanted.trim()) return '';
+    const options: Record<string, any> = (await this.client.get('/haproxy/settings/getServer'))?.server?.sslCA ?? {};
+    const known = Object.entries(options).filter(([refid]) => refid).map(([refid, o]) => ({ refid, name: String(o?.value ?? o) }));
+    const find = (w: string) => known.filter(ca => ca.refid === w || ca.name === w);
+    // The whole text first: a name may have a comma in it.
+    const names = find(wanted.trim()).length ? [wanted.trim()] : wanted.split(',').map(w => w.trim()).filter(Boolean);
+    return names.map(w => {
+      const found = find(w);
+      if (found.length !== 1) {
+        throw new Error(`${found.length ? 'more than one' : 'no'} CA matches "${w}"; CAs in System > Trust > Authorities: ${known.map(ca => `${ca.name} (${ca.refid})`).join(', ') || 'none'}`);
+      }
+      return found[0].refid;
+    }).join(',');
+  }
+
+  /** Whether a server uses TLS without checking the certificate. */
+  async uncheckedTls(uuid: string): Promise<boolean> {
+    const server = await this.item('server', uuid);
+    return !!server && normalizeField(server.ssl) === '1' && normalizeField(server.sslVerify) !== '1';
+  }
+
   // Backend Management Methods
   async listBackends(): Promise<HAProxyBackend[]> {
     try {
@@ -654,7 +679,7 @@ export class HAProxyResource {
     try {
       requireUuid(backendUuid);
       const uuid = await this.addLinked('server',
-        { ssl: '0', sslVerify: '1', weight: '1', mode: 'active', enabled: '1', ...this.serverFields(server) },
+        { ssl: '0', sslVerify: '1', weight: '1', mode: 'active', enabled: '1', ...await this.serverFields(server) },
         'backend', backendUuid, 'linkedServers');
       if (apply && uuid !== DRY_RUN_UUID) await this.apply();
       return { uuid };
@@ -691,7 +716,7 @@ export class HAProxyResource {
       const current = await this.item('server', uuid);
       if (!current) throw new Error(`no server with uuid ${uuid}`);
 
-      const fields = this.serverFields(updates);
+      const fields = await this.serverFields(updates);
       // "backup" and "disabled" share the mode field: backup: false must not
       // enable a disabled server, and enabled: true must.
       const mode = normalizeField(current.mode);
@@ -748,6 +773,7 @@ export class HAProxyResource {
 
   async createFrontend(frontend: Omit<HAProxyFrontend, 'uuid'>): Promise<{ uuid: string }> {
     try {
+      if (frontend.bindOptions?.ssl && !frontend.bindOptions.certificates?.length) throw new Error(NO_CERTIFICATE);
       const uuid = await this.addItem('frontend', { enabled: '1', ...await this.frontendFields(frontend) });
       if (uuid === DRY_RUN_UUID) return { uuid };
       for (const acl of frontend.acls ?? []) await this.addACLToFrontend(uuid, acl);
@@ -763,6 +789,8 @@ export class HAProxyResource {
   async updateFrontend(uuid: string, updates: Partial<HAProxyFrontend>): Promise<boolean> {
     requireUuid(uuid);
     try {
+      if (updates.bindOptions?.ssl && !updates.bindOptions.certificates?.length
+        && !normalizeField((await this.item('frontend', uuid))?.ssl_certificates)) throw new Error(NO_CERTIFICATE);
       await this.saveItem('frontend', uuid, await this.frontendFields(updates));
       await this.apply();
       return true;
@@ -875,6 +903,8 @@ export class HAProxyResource {
           throw new Error('a new expression needs its value too');
         }
         Object.assign(fields, aclMatchFields(updates.expression ?? now.expression, updates.value ?? now.value));
+        // A new port number keeps its comparison (greater than, ...); only a new condition starts with "equal".
+        if (now.expression === 'src_port') delete fields.src_port_comparison;
       }
       await this.saveItem('acl', uuid, fields, current);
       await this.apply();
@@ -1405,7 +1435,7 @@ export class HAProxyResource {
    * here must exist in the model. checkEnabled does not: health checks are
    * switched on per backend.
    */
-  private serverFields(server: Partial<HAProxyServer>): Record<string, string> {
+  private async serverFields(server: Partial<HAProxyServer>): Promise<Record<string, string>> {
     const fields: Record<string, string> = {};
     const flag = (value: boolean) => (value ? '1' : '0');
     if (server.name !== undefined) fields.name = server.name;
@@ -1414,7 +1444,7 @@ export class HAProxyResource {
     if (server.ssl !== undefined) fields.ssl = flag(server.ssl);
     if (server.sslVerify !== undefined) fields.sslVerify = flag(server.sslVerify);
     if (server.sslSNI !== undefined) fields.sslSNI = server.sslSNI;
-    if (server.sslCA !== undefined) fields.sslCA = server.sslCA;
+    if (server.sslCA !== undefined) fields.sslCA = await this.caRefs(server.sslCA);
     if (server.weight !== undefined) fields.weight = String(server.weight);
     if (server.backup !== undefined) fields.mode = server.backup ? 'backup' : 'active';
     if (server.enabled !== undefined) fields.enabled = flag(server.enabled);
@@ -1462,7 +1492,11 @@ export class HAProxyResource {
     const names = action.aclNames ?? condition?.names;
     if (names) fields.linkedAcls = (await Promise.all(names.map(name => this.resolve('acl', name)))).join(',');
     if (condition) fields.operator = condition.join;
-    const test = action.operator ?? condition?.test;
+    // Two different words would store the opposite of one of them.
+    if (condition && action.operator && action.operator !== condition.test) {
+      throw new Error(`operator "${action.operator}" contradicts the condition "${action.condition}": leave operator out`);
+    }
+    const test = condition?.test ?? action.operator;
     if (test) fields.testType = test;
     return fields;
   }

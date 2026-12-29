@@ -50,6 +50,25 @@ describe.each(['25.7', '26.7'] as const)('classic firewall rules on %s', release
   });
 });
 
+// 25.1's list_non_mvc_rules.php passes these rules on as config.xml has them, next to empty source_net fields.
+it.each([
+  [{ source: { address: '192.0.2.7' }, destination: { address: '198.51.100.9', port: '22' } }, '192.0.2.7 -> 198.51.100.9 port 22'],
+  [{ source: { network: 'lan', not: '1' }, destination: { any: '1', port: '80-90' } }, '!lan -> any port 80-90'],
+  [{ source: { any: '1' }, destination: { network: '(self)' } }, 'any -> (self)'],
+])('shows the source and destination of a classic rule on 25.1: %j', async (ends, shown) => {
+  const old = { uuid: 'cccc', legacy: true, sort_order: '400000.1000002', action: 'pass', direction: 'in', interface: 'wan', description: 'old rule',
+    source_net: '', source_port: '', destination_net: '', destination_port: '', ...ends };
+  const [, note] = await setup('25.7', () => ({ rows: [old] })).texts('list_firewall_rules');
+  expect(note).toContain(`- pass in on wan: ${shown} "old rule"`);
+  const { rules: [r] } = JSON.parse(await setup('25.7', () => ({ rows: [old] })).text('list_firewall_rule_order'));
+  expect(`${r.source} -> ${r.destination}${r.port ? ` port ${r.port}` : ''}`).toBe(shown);
+});
+
+it('does not take the automatic rules of IPsec for rules of the classic page', async () => {
+  const ipsec = { ...auto, uuid: 'dddd', sort_order: '500000.1000009', action: 'pass', description: 'IPsec internal host to host' };
+  expect(await setup('26.7', () => ({ rows: [api, auto, ipsec] })).texts('list_firewall_rules')).toHaveLength(1);
+});
+
 it('says that the list is not complete when the others cannot be read', async () => {
   const [, note] = await setup('26.7', () => ({ result: 'failed' })).texts('list_firewall_rules');
   expect(note).toMatch(/NOT COMPLETE/);

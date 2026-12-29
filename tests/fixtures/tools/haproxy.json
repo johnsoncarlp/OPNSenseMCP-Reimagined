@@ -112,7 +112,7 @@
                 },
                 "sslCA": {
                   "type": "string",
-                  "description": "CA certificate uuid to verify with"
+                  "description": "CA to verify with: its name in System > Trust > Authorities, or its refid"
                 },
                 "weight": {
                   "type": "number"
@@ -629,8 +629,7 @@
               "if",
               "unless"
             ],
-            "description": "Condition operator",
-            "default": "if"
+            "description": "With aclNames: act if they match (OPNsense's default) or unless they do. Not needed with condition, which has its own word"
           },
           "value": {
             "type": "string",
@@ -967,7 +966,7 @@
           },
           "sslCA": {
             "type": "string",
-            "description": "CA certificate UUID for verification"
+            "description": "CA to verify with: its name in System > Trust > Authorities, or its refid"
           },
           "weight": {
             "type": "number",
@@ -1054,6 +1053,10 @@
             "type": "string",
             "description": "SNI hostname to send"
           },
+          "sslCA": {
+            "type": "string",
+            "description": "CA to verify with: its name in System > Trust > Authorities, or its refid; empty for none"
+          },
           "weight": {
             "type": "number",
             "description": "Server weight (1-256)"
@@ -1088,13 +1091,13 @@
       ],
       "calls": {
         "unconfigured": {
-          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, weight, backup, enabled, checkEnabled, maxConnections."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, sslCA, weight, backup, enabled, checkEnabled, maxConnections."
         },
         "readOnly": {
           "error": "MCP error -32600: MCP error -32600: Tool 'haproxy_server_update' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
         },
         "dryRun": {
-          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, weight, backup, enabled, checkEnabled, maxConnections."
+          "error": "MCP error -32602: MCP error -32602: haproxy_server_update was not run: uuid is required. It takes: uuid, name, address, port, ssl, sslVerify, sslSNI, sslCA, weight, backup, enabled, checkEnabled, maxConnections."
         }
       }
     },

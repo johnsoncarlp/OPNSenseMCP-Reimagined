@@ -202,10 +202,10 @@ export class DnsBlocklistResource {
     }
   }
 
-  /** `example.com`: lower case, without a trailing dot. Refuses what is not a domain. */
+  /** `example.com`, or `*.example.com` for all its subdomains: lower case, without a trailing dot. Refuses what is not a domain. */
   private static domainName(domain: string): string {
     const name = String(domain ?? '').trim().toLowerCase().replace(/\.$/, '');
-    if (!/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name)) {
+    if (!/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name.replace(/^\*\./, ''))) {
       throw new Error(`Not a domain name: "${domain}"`);
     }
     return name;
@@ -217,7 +217,7 @@ export class DnsBlocklistResource {
   }
 
   /** Save one block, without applying it. */
-  private async saveBlock(domain: string, blocks: DnsBlocklistConfig[], description?: string): Promise<{ uuid: string; changed: boolean }> {
+  private async saveBlock(domain: string, blocks: DnsBlocklistConfig[], description?: string): Promise<{ uuid: string }> {
     const name = DnsBlocklistResource.domainName(domain);
     const labels = name.split('.');
     // OPNsense writes `hostname.domain` to Unbound, and only the domain when
@@ -227,20 +227,20 @@ export class DnsBlocklistResource {
     const existing = DnsBlocklistResource.entriesFor(blocks, name);
     const same = existing.find(b => b.host.toLowerCase() === name) ?? existing[0];
     if (same?.uuid) {
-      if (same.enabled && same.host.toLowerCase() === name) return { uuid: same.uuid, changed: false };
+      if (same.enabled && same.host.toLowerCase() === name) return { uuid: same.uuid };
       const response = await this.client.setUnboundHost(same.uuid, { enabled: '1', ...where });
       if (response?.result !== 'saved' && !isDryRunResponse(response)) {
         throw new Error(`OPNsense refused it: ${JSON.stringify(response?.validations ?? response)}`);
       }
-      return { uuid: same.uuid, changed: true };
+      return { uuid: same.uuid };
     }
 
     const response = await this.client.addUnboundHost({
       enabled: '1', ...where, rr: 'A', server: '0.0.0.0', description: description || `Blocked: ${name}`,
     });
-    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID, changed: true };
+    if (isDryRunResponse(response)) return { uuid: DRY_RUN_UUID };
     if (!response?.uuid) throw new Error(`OPNsense refused it: ${JSON.stringify(response?.validations ?? response)}`);
-    return { uuid: response.uuid, changed: true };
+    return { uuid: response.uuid };
   }
 
   /**
@@ -248,8 +248,9 @@ export class DnsBlocklistResource {
    */
   async blockDomain(domain: string, description?: string): Promise<{ uuid: string }> {
     try {
-      const { uuid, changed } = await this.saveBlock(domain, (await this.list()).manualBlocks, description);
-      if (changed) await this.applyChanges();
+      const { uuid } = await this.saveBlock(domain, (await this.list()).manualBlocks, description);
+      // Also when it was there already: an earlier attempt may have been saved but not applied.
+      await this.applyChanges();
       return { uuid };
     } catch (error: any) {
       logger.error('Failed to block domain:', error);
@@ -287,11 +288,13 @@ export class DnsBlocklistResource {
     const blocked: string[] = [];
     const failed: string[] = [];
     const { manualBlocks } = await this.list();
-    let changed = false;
 
     for (const domain of domains) {
       try {
-        changed = (await this.saveBlock(domain, manualBlocks, description)).changed || changed;
+        const { uuid } = await this.saveBlock(domain, manualBlocks, description);
+        // The same name again in this call must not become a second entry.
+        const host = DnsBlocklistResource.domainName(domain);
+        manualBlocks.unshift({ uuid, enabled: true, host, description: description ?? '' });
         blocked.push(domain);
       } catch (error) {
         logger.error(`Failed to block ${domain}:`, error);
@@ -299,7 +302,7 @@ export class DnsBlocklistResource {
       }
     }
 
-    if (changed) await this.applyChanges();
+    if (blocked.length) await this.applyChanges();
     return { blocked, failed };
   }
 

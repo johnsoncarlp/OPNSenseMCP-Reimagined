@@ -101,8 +101,8 @@ const CASES: Record<string, Case> = {
   haproxy_backend_create: { model: 'haproxy/settings/backend', args: () => ({ name: 'api', mode: 'tcp', balance: 'leastconn', servers: [{ name: 'a', address: '192.0.2.21', port: 80, ssl: true, verify: 'none' }], description: 'x' }), values: BALANCE },
   haproxy_backend_update: { model: 'haproxy/settings/backend', args: fw => ({ uuid: backend(fw).backend, name: 'new', mode: 'tcp', balance: 'leastconn', description: 'x', enabled: false }), values: BALANCE },
   haproxy_backend_delete: { model: 'haproxy/settings/backend', args: fw => ({ uuid: backend(fw).backend }) },
-  haproxy_server_add: { model: 'haproxy/settings/server', args: fw => { const { backend: id } = backend(fw); return { backend: id, name: 'web2', address: '192.0.2.12', port: 443, ssl: true, sslVerify: false, sslSNI: 'web.example.net', sslCA: '6750abcd', weight: 10, backup: true, enabled: false, checkEnabled: true, checkInterval: 5000, maxConnections: 100 }; }, same: { checkEnabled: 'on by default' } },
-  haproxy_server_update: { model: 'haproxy/settings/server', args: fw => ({ uuid: backend(fw).web, name: 'new', address: '192.0.2.12', port: 443, ssl: true, sslVerify: false, sslSNI: 'web.example.net', weight: 10, backup: true, enabled: false, maxConnections: 100 }), also: [[{ checkEnabled: true }]] },
+  haproxy_server_add: { model: 'haproxy/settings/server', args: fw => { const { backend: id } = backend(fw); return { backend: id, name: 'web2', address: '192.0.2.12', port: 443, ssl: true, sslVerify: false, sslSNI: 'web.example.net', sslCA: 'Lab CA', weight: 10, backup: true, enabled: false, checkEnabled: true, checkInterval: 5000, maxConnections: 100 }; }, same: { checkEnabled: 'on by default' } },
+  haproxy_server_update: { model: 'haproxy/settings/server', args: fw => ({ uuid: backend(fw).web, name: 'new', address: '192.0.2.12', port: 443, ssl: true, sslVerify: false, sslSNI: 'web.example.net', sslCA: 'Lab CA', weight: 10, backup: true, enabled: false, maxConnections: 100 }), also: [[{ checkEnabled: true }]] },
   haproxy_server_delete: { model: 'haproxy/settings/server', args: fw => ({ uuid: backend(fw).web }) },
   haproxy_frontend_create: { model: 'haproxy/settings/frontend', args: fw => { backend(fw); return { name: 'new', bind: '192.0.2.1:8443', ssl: true, certificates: ['web cert'], mode: 'http', backend: 'web', acls: [{ name: 'api', expression: 'path_beg', value: '/api' }], description: 'x' }; } },
   haproxy_frontend_update: { model: 'haproxy/settings/frontend', args: fw => { const f = frontend(fw); return { uuid: f.frontend, name: 'new', bind: '192.0.2.1:8443', ssl: true, certificates: ['web cert'], mode: 'tcp', backend: 'web', description: 'x', enabled: false }; }, also: [[{ tcpInspectDelay: 5 }, /haproxy_action_create/]] },
@@ -163,6 +163,7 @@ describe.each(RELEASES)('on OPNsense %s', release => {
   const run = async (tool: string, change: Args, applied?: unknown) => {
     const fw = modelFirewall(release, {
       'GET /trust/cert/search': { rows: [{ uuid: uuid(5), refid: '6750abcd', descr: 'web cert' }] },
+      'GET /haproxy/settings/getServer': { server: { sslCA: { '6750ca01': { value: 'Lab CA', selected: 0 } } } },
       'GET /interfaces/assignment/pending': { status: 'ok' },
       'GET /kea/dhcpv4/searchSubnet': { rows: [{ uuid: uuid(9), subnet: '192.0.2.0/24' }] },
     });

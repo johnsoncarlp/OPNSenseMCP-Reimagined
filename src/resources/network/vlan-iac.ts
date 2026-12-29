@@ -20,7 +20,7 @@ export const VlanPropertiesSchema = z.object({
   // OPNsense cannot disable a VLAN: accepting `false` created a live one (#260).
   enabled: z.boolean().optional().default(true).refine(v => v, 'OPNsense cannot disable a VLAN; leave it out of the deployment instead')
     .describe('Always true: OPNsense cannot disable a VLAN')
-});
+}).strict();
 
 export type VlanProperties = z.infer<typeof VlanPropertiesSchema>;
 

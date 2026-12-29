@@ -10,6 +10,7 @@
 //   200000         floating: no interface, or several interfaces/groups
 //   300000-399999  exactly one interface group (300000 + the group's own sequence)
 //   400000         exactly one interface
+//   500000         automatic rules of IPsec
 //   600000         its interfaces no longer exist; not loaded into pf (26.7)
 // So a block on a group (300000) beats a pass on a member interface
 // (400000) whatever their sequence numbers.
@@ -39,7 +40,7 @@ export function tierOf(sortOrder: string): RuleTier {
   const head = String(sortOrder ?? '').split('.')[0];
   const group = /^\d+$/.test(head) ? Number(head) : NaN;
   if (!Number.isFinite(group) || group < 1) return 'other';
-  if (group <= 10000) return 'automatic';
+  if (group <= 10000 || group === 500000) return 'automatic';
   if (group === 200000) return 'floating';
   if (group >= 300000 && group < 400000) return 'group';
   if (group === 400000) return 'interface';
@@ -49,6 +50,22 @@ export function tierOf(sortOrder: string): RuleTier {
 
 const rowKey = (r: any) => String(r.uuid || `${r.sort_order}|${r.description}`);
 const neg = (not: unknown, v: unknown) => `${not === true || String(not) === '1' ? '!' : ''}${v ?? ''}`;
+
+/**
+ * Source and destination of a rule. On 25.1 OPNsense gives those of the classic
+ * page as they are in config.xml, `{any | network | address, port, not}`, next
+ * to empty `source_net` fields: shown as they are, every rule read "any -> any".
+ */
+function ends(r: any): { source: string; destination: string; port: string } {
+  const end = (side: 'source' | 'destination') => {
+    const o = r[side];
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return { net: neg(r[`${side}_not`], r[`${side}_net`]), port: String(r[`${side}_port`] ?? '') };
+    const set = (v: unknown) => v !== undefined && v !== null && v !== '' && String(v) !== '0';
+    return { net: neg(set(o.not) ? '1' : '0', set(o.any) ? 'any' : o.network || o.address || 'any'), port: String(o.port ?? '') };
+  };
+  const [source, destination] = [end('source'), end('destination')];
+  return { source: source.net, destination: destination.net, port: destination.port };
+}
 
 export class RuleOrderResource {
   constructor(private client: OPNSenseAPIClient) {}
@@ -156,9 +173,7 @@ export class RuleOrderResource {
         quick: String(r.quick ?? '1') === '1',
         interface: String(r['%interface'] ?? r.interface ?? ''),
         direction: String(r['%direction'] ?? r.direction ?? ''),
-        source: neg(r.source_not, r.source_net),
-        destination: neg(r.destination_not, r.destination_net),
-        port: String(r.destination_port ?? ''),
+        ...ends(r),
         description: String(r.description ?? r.descr ?? ''),
         packets: st ? Number(st.packets ?? 0) : null,
         states: st ? Number(st.states ?? 0) : null,

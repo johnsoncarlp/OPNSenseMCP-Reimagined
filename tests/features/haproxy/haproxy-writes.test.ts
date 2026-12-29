@@ -33,6 +33,28 @@ describe('backends (#253)', () => {
     expect(t.fw.unknown).toEqual([]);
   });
 
+  it('takes the CA of a server by name or refid, and stores the refid', async () => {
+    const t = setup();
+    const add = async (sslCA: string) => t.fw.data((await t.ha.addServerToBackend(t.backend, { name: 'web2', address: '192.0.2.12', port: 443, ssl: true, sslCA })).uuid)?.sslCA;
+    expect(await add('Lab CA')).toBe('6750ca01');
+    expect(await add('6750ca02')).toBe('6750ca02');
+    expect(await add('Example, Inc. CA')).toBe('6750ca02');
+    expect(await add('Lab CA, 6750ca02')).toBe('6750ca01,6750ca02');
+    await expect(add(UNKNOWN)).rejects.toThrow(/no CA matches.*Lab CA \(6750ca01\)/);
+    await t.ha.updateServer(t.web, { sslCA: 'Lab CA' });
+    expect(t.fw.data(t.web)?.sslCA).toBe('6750ca01');
+  });
+
+  it('knows a server with TLS whose certificate is not checked', async () => {
+    const t = setup();
+    const old = t.fw.add('server', { name: 'old', ssl: '0', sslVerify: '0' });
+    expect(await t.ha.uncheckedTls(old)).toBe(false);
+    await t.ha.updateServer(old, { ssl: true });
+    expect(await t.ha.uncheckedTls(old)).toBe(true);
+    await t.ha.updateServer(old, { sslVerify: true });
+    expect(await t.ha.uncheckedTls(old)).toBe(false);
+  });
+
   it.each([[undefined, '1'], [true, '1'], [false, '0']])('checks the certificate of a new server unless told not to: %s', async (sslVerify, stored) => {
     const t = setup();
     const { uuid } = await t.ha.addServerToBackend(t.backend, { name: 'web2', address: '192.0.2.12', port: 443, ssl: true, sslVerify });
@@ -79,6 +101,18 @@ describe('frontends', () => {
     expect(t.fw.data(t.frontend)).toEqual({ ...before, bind: '192.0.2.2:443' });
   });
 
+  it('ssl needs a certificate: given now, or stored already', async () => {
+    const t = setup();
+    const make = (bindOptions: object) => t.ha.createFrontend({ name: 'tls', bind: '192.0.2.1:8443', mode: 'http', backend: 'web', bindOptions });
+    await expect(make({ ssl: true })).rejects.toThrow(/at least one certificate/);
+    await expect(make({ ssl: true, certificates: [] })).rejects.toThrow(/at least one certificate/);
+    await expect(t.ha.updateFrontend(t.frontend, { bindOptions: { ssl: true } })).rejects.toThrow(/at least one certificate/);
+    expect(t.fw.posts).toEqual([]);
+    const { uuid } = await make({ ssl: false, certificates: ['web cert'] });
+    await t.ha.updateFrontend(uuid, { bindOptions: { ssl: true } });
+    expect(t.fw.data(uuid)).toMatchObject({ ssl_enabled: '1', ssl_certificates: '6750abcd' });
+  });
+
   it('create resolves the backend and certificate by name', async () => {
     const t = setup();
     const { uuid } = await t.ha.createFrontend({
@@ -110,6 +144,15 @@ describe('ACLs (#254)', () => {
     await expect(add('queue', '5')).rejects.toThrow(/custom_acl/);
   });
 
+  it('a new port keeps its comparison', async () => {
+    const t = setup();
+    const high = t.fw.add('acl', { name: 'high', expression: 'src_port', src_port: '1024', src_port_comparison: 'gt', negate: '0' });
+    await t.ha.updateACL(high, { value: '2048' });
+    expect(t.fw.data(high)).toMatchObject({ src_port: '2048', src_port_comparison: 'gt' });
+    await t.ha.updateACL(t.acl, { expression: 'src_port', value: '443' });
+    expect(t.fw.data(t.acl)).toMatchObject({ expression: 'src_port', src_port_comparison: 'eq' });
+  });
+
   it('an update of the value keeps the expression; a new expression needs a value', async () => {
     const t = setup();
     await t.ha.updateACL(t.acl, { value: 'b.example.net' });
@@ -139,6 +182,10 @@ describe.each([4, 5] as const)('actions, os-haproxy %s.x (#254)', plugin => {
     expect(await add({ aclNames: ['is_app'], operator: 'unless' })).toMatchObject({ use_backend: t.backend, linkedAcls: t.acl, testType: 'unless' });
     expect(await add({ condition: 'if is_app or is_api' })).toMatchObject({ linkedAcls: `${t.acl},${two}`, testType: 'if', operator: 'or' });
     await expect(add({ condition: 'if is_app !is_api' })).rejects.toThrow(/Cannot store the condition/);
+    expect(await add({ condition: 'unless is_app' })).toMatchObject({ testType: 'unless' });
+    expect(await add({ condition: 'unless is_app', operator: 'unless' })).toMatchObject({ testType: 'unless' });
+    // Never the opposite of what the condition says.
+    await expect(add({ condition: 'unless is_app', operator: 'if' })).rejects.toThrow(/contradicts the condition/);
     await expect(add({ aclNames: ['nope'] })).rejects.toThrow(/no HAProxy acl is named "nope"/);
   });
 

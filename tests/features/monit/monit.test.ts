@@ -490,6 +490,13 @@ describe('MonitResource', () => {
       await expect(failing({ template: 'OK', result: 'Control file syntax OK' })).resolves.toBeUndefined();
     });
 
+    // Up to 26.1 there is no `status` in this answer either, although Monit is on.
+    it('throws when OPNsense could not write the configuration file', async () => {
+      const answer = { function: 'reconfigure', template: 'failed', result: 'Control file syntax OK' };
+      const client = createMockClient({ applyMonitChanges: jest.fn().mockResolvedValue(answer) });
+      await expect(new MonitResource(client).deleteTest('test-uuid-1')).rejects.toThrow(/did not apply it.*failed/);
+    });
+
     it('throws when reconfigure reports config error', async () => {
       const client = createMockClient({
         applyMonitChanges: jest.fn().mockResolvedValue({

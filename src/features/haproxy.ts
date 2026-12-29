@@ -96,7 +96,7 @@ export default defineFeature({
                 verify: { type: 'string', enum: ['none', 'required'] },
                 sslVerify: { type: 'boolean', description: 'Verify the server certificate when ssl is on (default: true). Set to false for a self-signed certificate, or give its CA in sslCA', default: true },
                 sslSNI: { type: 'string', description: 'SNI host name to send' },
-                sslCA: { type: 'string', description: 'CA certificate uuid to verify with' },
+                sslCA: { type: 'string', description: 'CA to verify with: its name in System > Trust > Authorities, or its refid' },
                 weight: { type: 'number' },
                 backup: { type: 'boolean', description: 'Use only when the other servers are down' },
                 enabled: { type: 'boolean' },
@@ -538,8 +538,7 @@ export default defineFeature({
           operator: {
             type: 'string',
             enum: ['if', 'unless'],
-            description: 'Condition operator',
-            default: 'if'
+            description: 'With aclNames: act if they match (OPNsense\'s default) or unless they do. Not needed with condition, which has its own word'
           },
           value: { type: 'string', description: 'As HAProxy writes it: "5s" for tcp-request_inspect-delay, "X-Name content" for add/set header, "scheme https code 301" for redirect, "txn.name expression" for set-var, a server name for use-server' }
         },
@@ -835,7 +834,7 @@ export default defineFeature({
           ssl: { type: 'boolean', description: 'Enable SSL for server connection' },
           sslVerify: { type: 'boolean', description: 'Verify the server certificate when ssl is on (default: true). Set to false for a self-signed certificate, or give its CA in sslCA', default: true },
           sslSNI: { type: 'string', description: 'SNI hostname to send' },
-          sslCA: { type: 'string', description: 'CA certificate UUID for verification' },
+          sslCA: { type: 'string', description: 'CA to verify with: its name in System > Trust > Authorities, or its refid' },
           weight: { type: 'number', description: 'Server weight (1-256)' },
           backup: { type: 'boolean', description: 'Mark as backup server' },
           enabled: { type: 'boolean', description: 'Enable/disable server' },
@@ -901,6 +900,7 @@ export default defineFeature({
           ssl: { type: 'boolean', description: 'Enable SSL for server connection' },
           sslVerify: { type: 'boolean', description: 'Verify SSL certificate' },
           sslSNI: { type: 'string', description: 'SNI hostname to send' },
+          sslCA: { type: 'string', description: 'CA to verify with: its name in System > Trust > Authorities, or its refid; empty for none' },
           weight: { type: 'number', description: 'Server weight (1-256)' },
           backup: { type: 'boolean', description: 'Mark as backup server' },
           enabled: { type: 'boolean', description: 'Enable/disable server' },
@@ -927,6 +927,7 @@ export default defineFeature({
           if (args.ssl !== undefined) updates.ssl = args.ssl;
           if (args.sslVerify !== undefined) updates.sslVerify = args.sslVerify;
           if (args.sslSNI !== undefined) updates.sslSNI = args.sslSNI;
+          if (args.sslCA !== undefined) updates.sslCA = args.sslCA;
           if (args.weight !== undefined) updates.weight = args.weight;
           if (args.backup !== undefined) updates.backup = args.backup;
           if (args.enabled !== undefined) updates.enabled = args.enabled;
@@ -934,10 +935,13 @@ export default defineFeature({
           if (args.maxConnections !== undefined) updates.maxConnections = args.maxConnections;
 
           await res.haproxy.updateServer(args.uuid as string, updates);
+          // Servers made by 1.4.2 and earlier have the check stored as off, also without TLS.
+          const unchecked = args.ssl === true && args.sslVerify === undefined && await res.haproxy.uncheckedTls(args.uuid as string)
+            ? '\nNote: the certificate of this server is not checked (sslVerify is off). Pass sslVerify: true to check it.' : '';
           return {
             content: [{
               type: 'text',
-              text: `Successfully updated HAProxy server ${args.uuid}${checkNote(args)}`
+              text: `Successfully updated HAProxy server ${args.uuid}${checkNote(args)}${unchecked}`
             }]
           };
         } catch (error: any) {

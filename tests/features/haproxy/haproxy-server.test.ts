@@ -82,12 +82,12 @@ it('addServerToBackend saves every setting under a model name (#246)', async () 
   const fw = haproxyFirewall();
   const backend = fw.add('backend', { name: 'web' });
   const { uuid } = await new HAProxyResource(fw.client).addServerToBackend(backend, {
-    name: 'srv', address: '192.0.2.10', port: 443, ssl: true, sslVerify: true, sslSNI: 'backend.example.net', sslCA: 'ca',
+    name: 'srv', address: '192.0.2.10', port: 443, ssl: true, sslVerify: true, sslSNI: 'backend.example.net', sslCA: 'Lab CA',
     weight: 5, backup: true, enabled: true, checkEnabled: true, checkInterval: 2000, maxConnections: 10,
   });
   expect(fw.unknown).toEqual([]);
   expect(fw.data(uuid)).toEqual({
-    name: 'srv', address: '192.0.2.10', port: '443', ssl: '1', sslVerify: '1', sslSNI: 'backend.example.net', sslCA: 'ca',
+    name: 'srv', address: '192.0.2.10', port: '443', ssl: '1', sslVerify: '1', sslSNI: 'backend.example.net', sslCA: '6750ca01',
     weight: '5', mode: 'backup', enabled: '1', checkInterval: '2000', maxConnections: '10',
   });
 });

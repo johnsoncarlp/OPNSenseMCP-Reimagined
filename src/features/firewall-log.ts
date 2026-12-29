@@ -77,7 +77,7 @@ export default defineFeature({
       inputSchema: {
         type: 'object',
         properties: {
-          filter: { type: 'string', description: 'Address or network (IPv4 or IPv6, CIDR) whose states to drop: as source or destination' },
+          filter: { type: 'string', description: 'Address or network (IPv4 or IPv6, CIDR) whose states to drop: as source or destination. One plain IPv4 address also matches the NAT address and the gateway of a state; write 192.0.2.1/32 to leave those out' },
           ruleId: { type: 'string', description: 'Rule uuid (ruleId in get_firewall_log) whose states to drop. With filter: only states that match both' }
         }
       },

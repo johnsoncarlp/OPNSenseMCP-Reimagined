@@ -60,6 +60,34 @@ describe('blocking domains', () => {
     expect(t.applies()).toBe(1);
   });
 
+  it('blocks and unblocks all subdomains with a wildcard, as OPNsense stores it', async () => {
+    const t = unbound([{ hostname: '*', domain: 'example.net' }]);
+    await t.call('block_domain', { domain: '*.Example.com' });
+    expect(t.names()).toEqual(['*.example.net', '*.example.com']);
+    expect(t.requests.find(r => r.path.endsWith('/addHostOverride'))?.body.host).toMatchObject({ hostname: '*', domain: 'example.com' });
+    await expect(t.call('unblock_domain', { domain: 'example.net' })).rejects.toThrow(/not found in blocklist/);
+    expect(t.names()).toHaveLength(2);
+    await t.call('unblock_domain', { domain: '*.example.net' });
+    expect(t.names()).toEqual(['*.example.com']);
+    for (const domain of ['*', '*.com', 'a.*.example.com', '**.example.com']) expect(await t.text('block_domain', { domain })).toMatch(/Not a domain name/);
+  });
+
+  it('applies again when an earlier attempt was saved but not applied', async () => {
+    let works = false;
+    const t = unbound([], () => ({ status: works ? 'ok' : 'failed' }));
+    expect(await t.text('block_domain', { domain: 'example.com' })).toMatch(/did not apply/);
+    works = true;
+    expect(await t.text('block_domain', { domain: 'example.com' })).toMatch(/Successfully/);
+    expect(t.applies()).toBe(2);
+    expect(t.names()).toEqual(['example.com']);
+  });
+
+  it('a name given twice becomes one entry', async () => {
+    const t = unbound();
+    await t.call('block_multiple_domains', { domains: ['example.com', 'EXAMPLE.com.'] });
+    expect(t.names()).toEqual(['example.com']);
+  });
+
   it('toggles a block, and nothing else', async () => {
     const t = unbound([{ hostname: '', domain: 'example.com' }, { hostname: 'nas', domain: 'example.net', server: '192.0.2.9' }]);
     await t.call('toggle_blocklist_entry', { uuid: uuid(1) });

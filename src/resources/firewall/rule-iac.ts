@@ -31,7 +31,8 @@ export const FirewallRulePropertiesSchema = z.object({
   category: z.string().optional().describe('Categories of the rule: names or UUIDs, comma-separated. Left out: an update keeps the categories the rule has; empty: none'),
   quick: z.boolean().default(true).describe('Stop processing after match'),
   sequence: z.coerce.number().int().optional().describe('Rule order/priority')
-});
+  // A misspelled property would be dropped, and the rule deployed wider than meant.
+}).strict();
 
 export type FirewallRuleProperties = z.infer<typeof FirewallRulePropertiesSchema>;
 

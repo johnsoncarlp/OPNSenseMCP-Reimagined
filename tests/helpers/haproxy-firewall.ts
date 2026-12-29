@@ -26,6 +26,8 @@ export function haproxyFirewall(plugin: 4 | 5 = 5) {
     'acl.expression': EXPRESSIONS, 'action.type': plugin === 5 ? V5_TYPES : V4_TYPES, 'action.testType': ['if', 'unless'], 'action.operator': ['and', 'or'],
     'backend.algorithm': words('source roundrobin static-rr leastconn uri random'), 'server.mode': words('active backup disabled'),
   };
+  // CAs are listed by refid.
+  const cas: Record<string, string> = { '6750ca01': 'Lab CA', '6750ca02': 'Example, Inc. CA' };
   const relations: Record<string, string> = {
     'backend.linkedServers': 'server', 'frontend.linkedActions': 'action', 'backend.linkedActions': 'action', 'frontend.defaultBackend': 'backend',
     'action.linkedAcls': 'acl', 'action.use_backend': 'backend', 'action.use_server': 'server',
@@ -45,6 +47,7 @@ export function haproxyFirewall(plugin: 4 | 5 = 5) {
       if (typeof value !== 'string') throw new Error(`${path} is not a string`);
       if (options[path] && !options[path].includes(value)) validations[path] = 'Option not in list.';
       if (relations[path]) for (const id of value.split(',').filter(Boolean)) if (items.get(id)?.kind !== relations[path]) validations[path] = `Related ${relations[path]} not found`;
+      if (path === 'server.sslCA' && value.split(',').some(v => v && !cas[v])) validations[path] = 'Please select one or more CAs from the list.';
       data[key] = value;
     }
     if (!data.name) validations[`${kind}.name`] = 'A value is required.';
@@ -54,6 +57,7 @@ export function haproxyFirewall(plugin: 4 | 5 = 5) {
   };
   // An edit form lists relations and options as candidates, with the chosen ones selected.
   const form = (kind: string, data: Record<string, string>) => Object.fromEntries(fields[kind].map(f => {
+    if (`${kind}.${f}` === 'server.sslCA') return [f, Object.fromEntries(Object.entries(cas).map(([id, name]) => [id, { value: name, selected: (data[f] ?? '').split(',').includes(id) ? 1 : 0 }]))];
     const relation = relations[`${kind}.${f}`];
     const candidates = relation ? [...items].filter(([, i]) => i.kind === relation).map(([id]) => id) : options[`${kind}.${f}`];
     const chosen = (data[f] ?? '').split(',');

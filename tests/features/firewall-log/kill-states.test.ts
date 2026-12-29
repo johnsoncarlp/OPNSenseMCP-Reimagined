@@ -65,6 +65,14 @@ describe('clear_firewall_states', () => {
     expect([...partial.killed(), ...many.killed()]).toEqual([]);
   });
 
+  // OPNsense: current 0 when it could not read the table, 1 when there is nothing in it.
+  it('does not take a failed query for "no states"', async () => {
+    const answer = (current: number) => featureHarness(log, { api: { 'POST /diagnostics/firewall/query_states': { rows: [], rowCount: 0, total: 0, current } } });
+    expect(await answer(0).text('clear_firewall_states', { filter: '192.0.2.0/24' })).toMatch(/could not read the state table/);
+    expect(await answer(0).text('list_firewall_states', {})).toMatch(/could not read the state table/);
+    expect(await answer(1).text('clear_firewall_states', { filter: '192.0.2.0/24' })).toMatch(/Dropped 0/);
+  });
+
   it('reports states that were not dropped, refuses a typo, and sends nothing in a dry run', async () => {
     expect(await setup({ reply: 'pfctl: Operation not permitted' }).text('clear_firewall_states', { filter: '192.0.2.0/24' }))
       .toMatch(/0 state\(s\) dropped, 3 of 3 not: pfctl: Operation not permitted/);
