@@ -115,3 +115,32 @@ describe('macro recordings keep no secrets', () => {
     expect(client.post).not.toHaveBeenCalled();
   });
 });
+
+// Without its content an alias cannot be replayed (#277).
+describe('fields that only look secret', () => {
+  const recorded = (p: string, payload: object) => {
+    const recorder = new MacroRecorder(client, dir);
+    recorder.startRecording('x', 'x');
+    recorder.recordAPICall({ method: 'POST', path: p, payload, response: { status: 200, data: {} } });
+    return recorder.stopRecording()!.calls[0].payload;
+  };
+
+  it.each([
+    ['/firewall/alias/addItem', { alias: { name: 'lab', type: 'host', content: '192.0.2.1\n192.0.2.2' } }],
+    ['/firewall/alias/setItem/1', { alias: { type: 'port', content: '80\n8000:8010' } }],
+    ['/firewall/d_nat/add_rule', { rule: { target: '192.0.2.1', pass: 'pass' } }],
+    ['/interfaces/x/set', { x: { blockpriv: '1', authoritative: '0' } }],
+  ])('%s keeps %j', (p, payload) => {
+    expect(recorded(p, payload)).toEqual(payload);
+  });
+
+  it.each([
+    ['/firewall/alias/addItem', { alias: { content: 'https://user:hunter2@example.net/list' } }, { alias: { content: '[REDACTED]' } }],
+    ['/firewall/alias/addItem', { alias: { content: '192.0.2.1\nhttps://example.net/?token=hunter2' } }, { alias: { content: '[REDACTED]' } }],
+    ['/firewall/alias/addItem', { alias: { content: '192.0.2.1', password: 'hunter2' } }, { alias: { content: '192.0.2.1', password: '[REDACTED]' } }],
+    ['/other/thing/add', { x: { content: 'hunter2', pass: 'pass' } }, { x: { content: '[REDACTED]', pass: '[REDACTED]' } }],
+    ['/firewall/d_nat/add_rule', { rule: { pass: 'hunter2' } }, { rule: { pass: '[REDACTED]' } }],
+  ])('%s still redacts %j', (p, payload, want) => {
+    expect(recorded(p, payload)).toEqual(want);
+  });
+});
