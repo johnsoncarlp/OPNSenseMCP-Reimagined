@@ -550,12 +550,8 @@ export class HAProxyResource {
   // Backend Management Methods
   async listBackends(): Promise<HAProxyBackend[]> {
     try {
-      const response = await this.client.get('/haproxy/settings/searchBackends');
-      if (!response.rows || !Array.isArray(response.rows)) {
-        return [];
-      }
-      const serversByUuid = await this.getServersByUuid();
-      return response.rows.map((row: any) => this.parseBackend(row, serversByUuid));
+      const { backend, server } = await this.items();
+      return [...backend.values()].map(row => this.parseBackend(row, server));
     } catch (error) {
       throw new Error(`Failed to list HAProxy backends: ${error}`);
     }
@@ -568,8 +564,8 @@ export class HAProxyResource {
       if (!response.backend) {
         return null;
       }
-      const serversByUuid = await this.getServersByUuid();
-      return this.parseBackend({ uuid, ...response.backend }, serversByUuid);
+      const { server } = await this.items();
+      return this.parseBackend({ uuid, ...response.backend }, server);
     } catch (error) {
       throw new Error(`Failed to get HAProxy backend: ${error}`);
     }
@@ -729,15 +725,8 @@ export class HAProxyResource {
   // Frontend Management Methods
   async listFrontends(): Promise<HAProxyFrontend[]> {
     try {
-      const response = await this.client.get('/haproxy/settings/searchFrontends');
-      if (!response.rows || !Array.isArray(response.rows)) {
-        return [];
-      }
-      const [actionsByUuid, aclsByUuid] = await Promise.all([
-        this.getActionsByUuid(),
-        this.getAclsByUuid()
-      ]);
-      return response.rows.map((row: any) => this.parseFrontend(row, actionsByUuid, aclsByUuid));
+      const { frontend, action, acl } = await this.items();
+      return [...frontend.values()].map(row => this.parseFrontend(row, action, acl));
     } catch (error) {
       throw new Error(`Failed to list HAProxy frontends: ${error}`);
     }
@@ -750,11 +739,8 @@ export class HAProxyResource {
       if (!response.frontend) {
         return null;
       }
-      const [actionsByUuid, aclsByUuid] = await Promise.all([
-        this.getActionsByUuid(),
-        this.getAclsByUuid()
-      ]);
-      return this.parseFrontend({ uuid, ...response.frontend }, actionsByUuid, aclsByUuid);
+      const { action, acl } = await this.items();
+      return this.parseFrontend({ uuid, ...response.frontend }, action, acl);
     } catch (error) {
       throw new Error(`Failed to get HAProxy frontend: ${error}`);
     }
@@ -1203,37 +1189,15 @@ export class HAProxyResource {
    * servers/certificates always came back as [] even when fully configured.
    */
 
-  private async getAclsByUuid(): Promise<Map<string, any>> {
-    const response = await this.client.get('/haproxy/settings/searchAcls');
-    const map = new Map<string, any>();
-    if (response?.rows && Array.isArray(response.rows)) {
-      for (const row of response.rows) {
-        if (row.uuid) map.set(row.uuid, row);
-      }
-    }
-    return map;
-  }
-
-  private async getActionsByUuid(): Promise<Map<string, any>> {
-    const response = await this.client.get('/haproxy/settings/searchActions');
-    const map = new Map<string, any>();
-    if (response?.rows && Array.isArray(response.rows)) {
-      for (const row of response.rows) {
-        if (row.uuid) map.set(row.uuid, row);
-      }
-    }
-    return map;
-  }
-
-  private async getServersByUuid(): Promise<Map<string, any>> {
-    const response = await this.client.get('/haproxy/settings/searchServers');
-    const map = new Map<string, any>();
-    if (response?.rows && Array.isArray(response.rows)) {
-      for (const row of response.rows) {
-        if (row.uuid) map.set(row.uuid, row);
-      }
-    }
-    return map;
+  /**
+   * Every item of the plugin with all its fields, by kind and uuid. Not from the
+   * search endpoints: those of os-haproxy on OPNsense 25.1 leave most fields out (#270).
+   */
+  private async items(): Promise<Record<Kind, Map<string, any>>> {
+    const settings = (await this.client.get('/haproxy/settings/get'))?.haproxy;
+    if (!settings) throw new Error('OPNsense returned no HAProxy settings');
+    const of = (kind: Kind) => new Map(Object.entries<any>(settings[`${kind}s`]?.[kind] ?? {}).map(([uuid, item]) => [uuid, { uuid, ...item }]));
+    return { server: of('server'), backend: of('backend'), frontend: of('frontend'), acl: of('acl'), action: of('action') };
   }
 
   /**

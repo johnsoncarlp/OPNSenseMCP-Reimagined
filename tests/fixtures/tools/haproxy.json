@@ -191,13 +191,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "[]"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: Failed to list HAProxy backends: Error: OPNsense returned no HAProxy settings"
         }
       }
     },
@@ -354,13 +348,7 @@
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
         "dryRun": {
-          "isError": false,
-          "content": [
-            {
-              "type": "text",
-              "text": "[]"
-            }
-          ]
+          "error": "MCP error -32603: MCP error -32603: Failed to list HAProxy frontends: Error: OPNsense returned no HAProxy settings"
         }
       }
     },
@@ -1407,13 +1395,9 @@
         "readOnly": {
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
-        "dryRun": [
-          {
-            "uri": "opnsense://haproxy/backends",
-            "mimeType": "application/json",
-            "text": "[]"
-          }
-        ]
+        "dryRun": {
+          "error": "MCP error -32603: Failed to list HAProxy backends: Error: OPNsense returned no HAProxy settings"
+        }
       }
     },
     {
@@ -1429,13 +1413,9 @@
         "readOnly": {
           "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
         },
-        "dryRun": [
-          {
-            "uri": "opnsense://haproxy/frontends",
-            "mimeType": "application/json",
-            "text": "[]"
-          }
-        ]
+        "dryRun": {
+          "error": "MCP error -32603: Failed to list HAProxy frontends: Error: OPNsense returned no HAProxy settings"
+        }
       }
     },
     {

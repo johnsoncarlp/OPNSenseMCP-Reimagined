@@ -44,6 +44,7 @@ Two things to redo: block domains of two parts, such as `example.com`, once more
 - `update_gateway_group` and `get_firewall_alias` say when a uuid does not exist (#266).
 - `haproxy_backend_health` and `haproxy_stats` give the state HAProxy reports; servers without a health check were shown as in maintenance. An unknown backend is an error instead of an empty answer (#268). `checksPassed`, which was always 0, is gone.
 - `list_snapshots` shows the notes, and `create_snapshot` says when OPNsense did not keep one: it stores them from 26.1 on (#269).
+- `haproxy_backend_list`, `haproxy_frontend_list` and their `_get` tools show the stored values on OPNsense 25.1 too; they filled in defaults for what its lists leave out (#270).
 
 ## [1.4.2] - 2026-12-22
 
