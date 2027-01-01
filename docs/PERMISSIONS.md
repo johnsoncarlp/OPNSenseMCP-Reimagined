@@ -159,6 +159,7 @@ The same on every release:
 | Lobby: Dashboard | `page-system-login-logout` |
 | Reporting: Traffic | `page-status-trafficgraph` |
 | Services: ACME Client | `page-services-acmeclient` |
+| Services: CrowdSec | `page-user-crowdsec` |
 | Services: DHCP: Kea Log File | `page-diagnostics-logs-kea` |
 | Services: DHCP: Kea(v4) | `page-dhcp-kea-v4` |
 | Services: Dnsmasq DNS/DHCP: Log File | `page-diagnostics-logs-dnsmasq` |
@@ -260,6 +261,7 @@ The same on every release:
 | Lobby: Dashboard | `page-system-login-logout` |
 | Reporting: Traffic | `page-status-trafficgraph` |
 | Services: ACME Client | `page-services-acmeclient` |
+| Services: CrowdSec | `page-user-crowdsec` |
 | Services: DHCP: Kea Log File | `page-diagnostics-logs-kea` |
 | Services: DHCP: Kea(v4) | `page-dhcp-kea-v4` |
 | Services: Dnsmasq DNS/DHCP: Log File | `page-diagnostics-logs-dnsmasq` |
@@ -321,6 +323,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | `monit` | Services: Monit |  | From 26.1.11 on, changing Monit needs "All pages" |
 | `haproxy` | Services: HAProxy<br>System: Trust: Certificates |  |  |
 | `acme` | Services: ACME Client |  |  |
+| `crowdsec` | Services: CrowdSec |  | The privilege also allows deleting decisions, which unblocks an address, and stopping CrowdSec |
 | `ssh` | none | | Uses the SSH account (`OPNSENSE_SSH_*`), not the API user |
 | `iac` | Interfaces: VLAN<br>Firewall: Rules |  |  |
 | `macro` | none | | A macro needs those of the calls it plays |
@@ -390,6 +393,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Services: Monit | `page-services-monit` | before 26.7: WebCfg - Services: Monit System Monitoring page | reading the mail server and Monit web interface passwords, and before 26.1.11 running any program as root through Monit checks |
 | Services: HAProxy | `page-services-haproxy` |  | stopping HAProxy, even with "Deny config write", and reading its user passwords |
 | System: Trust: Certificates | `page-system-certmanager` | before 26.7: System: Certificate Manager | reading certificate private keys |
+| Services: CrowdSec | `page-user-crowdsec` |  | deleting decisions (unblocking an address) and stopping CrowdSec, even with "Deny config write" |
 | Services: ACME Client | `page-services-acmeclient` |  | reading ACME account keys and DNS provider credentials |
 <!-- permissions:end -->
 
