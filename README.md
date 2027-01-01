@@ -117,7 +117,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 ### 📊 Additional Capabilities
 - Kea DHCP leases, subnets and static reservations
 - DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test
-- HAProxy load balancer (plugin) and ACME certificates (plugin)
+- HAProxy load balancer (plugin), ACME certificates (plugin) and Dynamic DNS accounts (plugin, read only)
 - Monit services, tests and alerts
 - Configuration backups, plus the firewall's own config history, what changed between two revisions (secrets blanked), and revert
 - Infrastructure as Code: plan, apply and destroy a set of VLANs and rules
@@ -173,6 +173,7 @@ Every tool on every supported release:
 | **HAProxy (os-haproxy plugin)**, other tools | plugin | plugin | plugin | plugin |
 | HAProxy (os-haproxy plugin): `haproxy_certificate_list`, `haproxy_certificate_create` | ✅ | ✅ | ✅ | ✅ |
 | **ACME (os-acme-client plugin)** | plugin | plugin | plugin | plugin |
+| **Dynamic DNS (os-ddclient plugin)** | plugin | plugin | plugin | plugin |
 | **Shell over SSH (needs SSH credentials)** | SSH | SSH | SSH | SSH |
 | **Infrastructure as code** | ✅ | ✅ | ✅ | ✅ |
 | **Macros** | ✅ | ✅ | ✅ | ✅ |

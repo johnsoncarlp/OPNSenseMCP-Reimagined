@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `list_ddns_accounts` reads the Dynamic DNS accounts (os-ddclient plugin): provider, host names, interface, and the address and time of the last update (#304). It only reads, and never passes on the user name or password, which the plugin's list contains. The new `ddns` feature needs the privilege `page-services-dyndns`; `create-api-user.mjs` adds it, but leaves it out of a read-only user.
+
 ### Internal
 
 - CI fails when unit test coverage is below 85%, or 80% for branches (#279). docs/TESTING.md lists what is tested and the known gaps.
