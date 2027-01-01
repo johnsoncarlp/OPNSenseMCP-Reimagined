@@ -182,6 +182,7 @@ The same on every release:
 | System: Firmware | `page-system-firmware-manualupdate` |
 | System: Gateway Groups | `page-system-gatewaygroups` |
 | System: Gateways | `page-system-gateways` |
+| System: Settings: Cron | `page-system-cron` |
 | System: Snapshots | `page-snapshots` |
 | System: Status | `page-system-status` |
 | System: Trust: Certificates | `page-system-certmanager` |
@@ -283,6 +284,7 @@ The same on every release:
 | System: Firmware | `page-system-firmware-manualupdate` |
 | System: Gateway Groups | `page-system-gatewaygroups` |
 | System: Gateways | `page-system-gateways` |
+| System: Settings: Cron | `page-system-cron` |
 | System: Snapshots | `page-snapshots` |
 | System: Status | `page-system-status` |
 | System: Trust: Certificates | `page-system-certmanager` |
@@ -318,6 +320,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | `packet-capture` | Diagnostics: Packet Capture<br>Status: Interfaces |  | A user with "Deny config write" cannot start a capture |
 | `firmware` | System: Firmware<br>System: Snapshots |  |  |
 | `backups` | Diagnostics: Configuration History |  |  |
+| `cron` | System: Settings: Cron |  | The privilege also allows adding and changing cron jobs, which run configd actions |
 | `monit` | Services: Monit |  | From 26.1.11 on, changing Monit needs "All pages" |
 | `haproxy` | Services: HAProxy<br>System: Trust: Certificates |  |  |
 | `acme` | Services: ACME Client |  |  |
@@ -355,6 +358,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Firewall: NAT: Destination NAT | `page-firewall-nat-portforward-edit` | 25.x: Firewall: NAT: Port Forward: Edit | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
 | Firewall: NAT: 1:1 | `page-firewall-nat-1-1-edit` |  | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
 | Firewall: NAT: NPTv6 | `page-firewall-nat-npt` |  | rolling back the stored rules before 26.1.11 and applying pending rule changes on 26.7, even with "Deny config write" |
+| System: Settings: Cron | `page-system-cron` |  | adding and changing cron jobs, which run configd actions |
 | Diagnostics: Configuration History | `page-diagnostics-configurationhistory` |  | downloading the whole configuration, with its password hashes and keys, and reverting to an older one |
 | Services: DHCP: Kea(v4) | `page-dhcp-kea-v4` |  | stopping Kea, even with "Deny config write", and reading the DDNS key secret from 26.1.5 on (kept so a viewer can read leases; the server scrubs the secret from answers, but the key itself can read it) |
 | Services: Dnsmasq DNS/DHCP: Settings | `page-services-dnsforwarder` |  | stopping Dnsmasq, even with "Deny config write" |

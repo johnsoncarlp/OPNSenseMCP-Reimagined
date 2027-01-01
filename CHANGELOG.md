@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `list_cron_jobs` reads the cron jobs (#308): schedule, user, the configd action with its parameters, and whether each is enabled. It only reads. The new `cron` feature needs the privilege `page-system-cron`; `create-api-user.mjs` adds it, but leaves it out of a read-only user, because it also allows adding and changing jobs.
+
 ### Internal
 
 - CI fails when unit test coverage is below 85%, or 80% for branches (#279). docs/TESTING.md lists what is tested and the known gaps.

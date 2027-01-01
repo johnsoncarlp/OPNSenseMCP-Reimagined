@@ -118,7 +118,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 - Kea DHCP leases, subnets and static reservations
 - DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test
 - HAProxy load balancer (plugin) and ACME certificates (plugin)
-- Monit services, tests and alerts
+- Monit services, tests and alerts; cron jobs (read only)
 - Configuration backups, plus the firewall's own config history, what changed between two revisions (secrets blanked), and revert
 - Infrastructure as Code: plan, apply and destroy a set of VLANs and rules
 - Macros: record a sequence of tool calls, replay it, or turn it into a new tool
@@ -169,6 +169,7 @@ Every tool on every supported release:
 | **Packet capture** | ✅ | ✅ | ✅ | ✅ |
 | **Firmware and snapshots** | ✅ | ✅ | ✅ | ✅ |
 | **Backups** | ✅ | ✅ | ✅ | ✅ |
+| **Cron** | ✅ | ✅ | ✅ | ✅ |
 | **Monit** | ✅ | ✅ | ✅ | ✅ |
 | **HAProxy (os-haproxy plugin)**, other tools | plugin | plugin | plugin | plugin |
 | HAProxy (os-haproxy plugin): `haproxy_certificate_list`, `haproxy_certificate_create` | ✅ | ✅ | ✅ | ✅ |
