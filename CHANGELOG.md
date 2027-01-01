@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `get_crowdsec_status`, `list_crowdsec_alerts` and `list_crowdsec_decisions` read CrowdSec (os-crowdsec plugin): whether it runs, its version, the registered machines and bouncers, the alerts and the active decisions (#302). They only read. The new `crowdsec` feature needs the privilege `page-user-crowdsec`; `create-api-user.mjs` adds it, but leaves it out of a read-only user, because it also allows deleting decisions.
+
 ### Internal
 
 - CI fails when unit test coverage is below 85%, or 80% for branches (#279). docs/TESTING.md lists what is tested and the known gaps.
