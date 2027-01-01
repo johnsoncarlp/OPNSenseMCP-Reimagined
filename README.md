@@ -116,7 +116,7 @@ Four MCP prompts walk the agent through common jobs using the tools above:
 
 ### 📊 Additional Capabilities
 - Kea DHCP leases, subnets and static reservations
-- DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test
+- DNS blocklist configuration, including the DNSBL allowlist, recorded DNS queries and statistics, and a blocklist test; Unbound host overrides and query forwarding (read only)
 - HAProxy load balancer (plugin) and ACME certificates (plugin)
 - Monit services, tests and alerts
 - Configuration backups, plus the firewall's own config history, what changed between two revisions (secrets blanked), and revert
@@ -160,8 +160,8 @@ Every tool on every supported release:
 | **Devices (ARP and DHCP)**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Devices (ARP and DHCP): `list_discovered_hosts` | — | 25.7.11+ | ✅ | ✅ |
 | **DHCP (Kea)** | ✅ | ✅ | ✅ | ✅ |
-| **DNS blocklist**, other tools | ✅ | ✅ | ✅ | ✅ |
-| DNS blocklist: `test_dns_blocklist`, `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
+| **DNS (Unbound)**, other tools | ✅ | ✅ | ✅ | ✅ |
+| DNS (Unbound): `test_dns_blocklist`, `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
 | **Gateways and routing**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Gateways and routing: `list_gateway_groups`, `create_gateway_group`, `update_gateway_group`, `delete_gateway_group` | — | — | — | ✅ |
 | **Status and diagnostics** | ✅ | ✅ | ✅ | ✅ |

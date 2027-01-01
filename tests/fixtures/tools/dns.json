@@ -161,6 +161,76 @@
       }
     },
     {
+      "name": "list_dns_host_overrides",
+      "description": "Unbound host overrides: the names the firewall answers itself, with their record type (A, AAAA, MX), address or mail host, aliases, and whether each is enabled. Domains blocked with block_domain are listed here too.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Only overrides with this text in any column: host name, domain, address, description"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "25.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list_dns_forwards",
+      "description": "Unbound query forwarding: the DNS servers queries are sent to, for one domain or for all (empty domain), with port and whether each is enabled. DNS-over-TLS servers are not listed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Only forwards with this text in any column: domain, server, description"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "25.1"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "list_dnsbl_policies",
       "description": "Unbound DNS blocklist policies with their allowlist, blocklist and source networks",
       "inputSchema": {
