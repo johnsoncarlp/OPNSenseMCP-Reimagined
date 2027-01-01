@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
+// Copyright (c) 2026 Mathias Rangger
 
-// Tools: DHCP: Kea subnets, leases and reservations; DHCP leases.
+// Tools: DHCP: Kea subnets, leases and reservations; DHCP leases; Dnsmasq DHCP ranges.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { DnsmasqResource } from '../resources/services/dhcp/dnsmasq.js';
 import { KeaDhcpResource } from '../resources/services/dhcp/kea.js';
 import { DhcpLeaseResource } from '../resources/services/dhcp/leases.js';
 import { defineFeature } from './define.js';
 
 export default defineFeature({
   name: 'dhcp',
-  title: 'DHCP (Kea)',
+  title: 'DHCP (Kea and Dnsmasq)',
   resources: ({ client }) => ({
     kea: new KeaDhcpResource(client),
     leases: new DhcpLeaseResource(client),
+    dnsmasq: new DnsmasqResource(client),
   }),
   tools: [
     {
@@ -197,6 +200,17 @@ export default defineFeature({
           );
         }
       },
+    },
+    {
+      name: 'list_dnsmasq_ranges',
+      description: 'Dnsmasq DHCP ranges: the interface, first and last address (or IPv6 prefix), lease time, domain and tag of each. Leases are in list_dhcp_leases.',
+      inputSchema: {
+        type: 'object',
+        properties: { search: { type: 'string', description: 'Only ranges with this text in any column: interface, address, domain, description' } }
+      },
+      writes: 'none',
+      requires: { minVersion: '25.1.6' },  // dnsmasq/settings/searchRange
+      json: ({ res, args }) => res.dnsmasq.listRanges((args.search as string) || ''),
     },
   ],
   mcpResources: [

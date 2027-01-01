@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `list_dnsmasq_ranges` reads the Dnsmasq DHCP ranges (#306): interface, first and last address or IPv6 prefix, lease time, domain and tag. It only reads, and needs OPNsense 25.1.6 or later. The `dhcp` feature is now called "DHCP (Kea and Dnsmasq)".
+
 ### Internal
 
 - CI fails when unit test coverage is below 85%, or 80% for branches (#279). docs/TESTING.md lists what is tested and the known gaps.
