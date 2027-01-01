@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024 VinSpo and OPNSenseMCP contributors
 // Copyright (c) 2026 Carl Johnson
+// Copyright (c) 2026 Mathias Rangger
 
-// Tools: DNS blocklist (Unbound) and DNSBL subscriptions and allowlist.
+// Tools: DNS blocklist (Unbound), DNSBL subscriptions and allowlist, and the
+// host overrides and query forwarding of Unbound.
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { DnsBlocklistResource } from '../resources/services/dns/blocklist.js';
 import { DnsblAllowlistResource } from '../resources/services/dns/dnsbl-allowlist.js';
+import { DnsOverridesResource } from '../resources/services/dns/overrides.js';
 import { DnsQueryResource, type DnsQuerySearch } from '../resources/services/dns/queries.js';
 import { defineFeature, required } from './define.js';
 
 export default defineFeature({
   name: 'dns',
-  title: 'DNS blocklist',
+  title: 'DNS (Unbound)',
   resources: ({ client }) => ({
     blocklist: new DnsBlocklistResource(client),
     allowlist: new DnsblAllowlistResource(client),
     queries: new DnsQueryResource(client),
+    overrides: new DnsOverridesResource(client),
   }),
   tools: [
     {
@@ -71,6 +75,28 @@ export default defineFeature({
       },
       writes: 'none',
       json: ({ res, args }) => res.queries.reverse(args.addresses as string[]),
+    },
+    {
+      name: 'list_dns_host_overrides',
+      description: 'Unbound host overrides: the names the firewall answers itself, with their record type (A, AAAA, MX), address or mail host, aliases, and whether each is enabled. Domains blocked with block_domain are listed here too.',
+      inputSchema: {
+        type: 'object',
+        properties: { search: { type: 'string', description: 'Only overrides with this text in any column: host name, domain, address, description' } }
+      },
+      writes: 'none',
+      requires: { minVersion: '25.1' },  // unbound/settings/searchHostOverride
+      json: ({ res, args }) => res.overrides.listHostOverrides((args.search as string) || ''),
+    },
+    {
+      name: 'list_dns_forwards',
+      description: 'Unbound query forwarding: the DNS servers queries are sent to, for one domain or for all (empty domain), with port and whether each is enabled. DNS-over-TLS servers are not listed.',
+      inputSchema: {
+        type: 'object',
+        properties: { search: { type: 'string', description: 'Only forwards with this text in any column: domain, server, description' } }
+      },
+      writes: 'none',
+      requires: { minVersion: '25.1' },  // unbound/settings/searchForward: query forwarding; before 25.1 it lists DNS-over-TLS servers
+      json: ({ res, args }) => res.overrides.listForwards((args.search as string) || ''),
     },
     {
       name: 'list_dnsbl_policies',
