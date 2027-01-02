@@ -1,0 +1,40 @@
+{
+  "tools": [
+    {
+      "name": "list_cron_jobs",
+      "description": "Cron jobs: when each runs (minutes hours days months weekdays), as which user, which configd action with which parameters, and whether it is enabled.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Only jobs with this text in any column: action, description, origin"
+          }
+        }
+      },
+      "writes": "none",
+      "requires": {
+        "minVersion": "19.7"
+      },
+      "hidden": [],
+      "calls": {
+        "unconfigured": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "readOnly": {
+          "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+        },
+        "dryRun": {
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "[]"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "resources": []
+}

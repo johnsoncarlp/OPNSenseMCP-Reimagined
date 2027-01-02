@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
+// Copyright (c) 2026 Mathias Rangger
 
 /**
  * Every feature, in the order ListTools and docs/TOOLS.md show them. A new
@@ -27,6 +28,7 @@ import vpn from './vpn.js';
 import packetCapture from './packet-capture.js';
 import firmware from './firmware.js';
 import backups from './backups.js';
+import cron from './cron.js';
 import monit from './monit.js';
 import haproxy from './haproxy.js';
 import acme from './acme.js';
@@ -53,6 +55,7 @@ export const FEATURES: readonly Feature[] = [
   packetCapture,
   firmware,
   backups,
+  cron,
   monit,
   haproxy,
   acme,
