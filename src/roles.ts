@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
+// Copyright (c) 2026 Mathias Rangger
 
 /**
  * Roles (#155): which tools a client of this server may use, as
@@ -38,6 +39,9 @@ const CONTROLLERS: Readonly<Record<string, { features: readonly string[]; operat
   'core/service': { features: ['system'], operate: ['start', 'stop', 'restart'] },
   'core/snapshots': { features: ['firmware'] },
   'core/system': { features: ['system'] },
+  'dyndns/accounts': { features: ['ddns'], operate: ['forcerefresh'] },
+  'dyndns/service': { features: ['ddns'], operate: ['reconfigure'] },
+  'dyndns/settings': { features: ['ddns'] },
   'diagnostics/activity': { features: ['system'] },
   'diagnostics/dns': { features: ['dns'] },
   'diagnostics/firewall': { features: ['firewall-log'], operate: ['killstates', 'delstate'] },

@@ -163,6 +163,7 @@ The same on every release:
 | Services: DHCP: Kea(v4) | `page-dhcp-kea-v4` |
 | Services: Dnsmasq DNS/DHCP: Log File | `page-diagnostics-logs-dnsmasq` |
 | Services: Dnsmasq DNS/DHCP: Settings | `page-services-dnsforwarder` |
+| Services: Dynamic DNS | `page-services-dyndns` |
 | Services: HAProxy | `page-services-haproxy` |
 | Services: ISC DHCPv4: Leases | `page-status-dhcpleases` |
 | Services: Monit | `page-services-monit` |
@@ -264,6 +265,7 @@ The same on every release:
 | Services: DHCP: Kea(v4) | `page-dhcp-kea-v4` |
 | Services: Dnsmasq DNS/DHCP: Log File | `page-diagnostics-logs-dnsmasq` |
 | Services: Dnsmasq DNS/DHCP: Settings | `page-services-dnsforwarder` |
+| Services: Dynamic DNS | `page-services-dyndns` |
 | Services: HAProxy | `page-services-haproxy` |
 | Services: ISC DHCPv4: Leases | `page-status-dhcpleases` |
 | Services: Monit | `page-services-monit` |
@@ -321,6 +323,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | `monit` | Services: Monit |  | From 26.1.11 on, changing Monit needs "All pages" |
 | `haproxy` | Services: HAProxy<br>System: Trust: Certificates |  |  |
 | `acme` | Services: ACME Client |  |  |
+| `ddns` | Services: Dynamic DNS |  | The privilege also allows changing accounts, and the API lists account passwords (the server does not pass them on) |
 | `ssh` | none | | Uses the SSH account (`OPNSENSE_SSH_*`), not the API user |
 | `iac` | Interfaces: VLAN<br>Firewall: Rules |  |  |
 | `macro` | none | | A macro needs those of the calls it plays |
@@ -390,6 +393,7 @@ also needs "Lobby: Dashboard", which lets the server read the OPNsense version.
 | Services: Monit | `page-services-monit` | before 26.7: WebCfg - Services: Monit System Monitoring page | reading the mail server and Monit web interface passwords, and before 26.1.11 running any program as root through Monit checks |
 | Services: HAProxy | `page-services-haproxy` |  | stopping HAProxy, even with "Deny config write", and reading its user passwords |
 | System: Trust: Certificates | `page-system-certmanager` | before 26.7: System: Certificate Manager | reading certificate private keys |
+| Services: Dynamic DNS | `page-services-dyndns` |  | reading the passwords of the accounts, changing accounts and forcing an address update |
 | Services: ACME Client | `page-services-acmeclient` |  | reading ACME account keys and DNS provider credentials |
 <!-- permissions:end -->
 

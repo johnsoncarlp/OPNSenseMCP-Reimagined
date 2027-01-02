@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
+// Copyright (c) 2026 Mathias Rangger
 /**
  * Creates an OPNsense API user for the MCP server with only the privileges
  * the chosen features need, and prints its API key once.
@@ -66,6 +67,7 @@ export const FEATURES = {
   monit: { read: ['page-services-monit'], write: [], note: 'From 26.1.11 on, changing Monit needs "All pages"' },
   haproxy: { read: ['page-services-haproxy', 'page-system-certmanager'], write: [] },
   acme: { read: ['page-services-acmeclient'], write: [] },
+  ddns: { read: ['page-services-dyndns'], write: [], note: 'The privilege also allows changing accounts, and the API lists account passwords (the server does not pass them on)' },
   iac: { read: ['page-interfaces-vlan-edit', 'page-filter-api'], write: [] },
 };
 
@@ -148,6 +150,7 @@ export const PRIVILEGES = {
   'page-services-monit': { name: 'Services: Monit', older: 'before 26.7: WebCfg - Services: Monit System Monitoring page', gives: 'reading the mail server and Monit web interface passwords, and before 26.1.11 running any program as root through Monit checks' },
   'page-services-haproxy': { name: 'Services: HAProxy', gives: 'stopping HAProxy, even with "Deny config write", and reading its user passwords' },
   'page-system-certmanager': { name: 'System: Trust: Certificates', older: 'before 26.7: System: Certificate Manager', gives: 'reading certificate private keys' },
+  'page-services-dyndns': { name: 'Services: Dynamic DNS', gives: 'reading the passwords of the accounts, changing accounts and forcing an address update' },
   'page-services-acmeclient': { name: 'Services: ACME Client', gives: 'reading ACME account keys and DNS provider credentials' },
 };
 
@@ -185,6 +188,7 @@ export const NOT_READ_ONLY = {
   'page-wireguard-config': {},
   'page-system-certmanager': {},
   'page-services-acmeclient': {},
+  'page-services-dyndns': {},
   'page-services-monit': {},
   'page-services-haproxy': {},
   'page-diagnostics-packetcapture': {},

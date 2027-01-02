@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Carl Johnson
+// Copyright (c) 2026 Mathias Rangger
 
 /**
  * Every feature, in the order ListTools and docs/TOOLS.md show them. A new
@@ -30,6 +31,7 @@ import backups from './backups.js';
 import monit from './monit.js';
 import haproxy from './haproxy.js';
 import acme from './acme.js';
+import ddns from './ddns.js';
 import ssh from './ssh.js';
 import iac from './iac.js';
 import macro from './macro.js';
@@ -56,6 +58,7 @@ export const FEATURES: readonly Feature[] = [
   monit,
   haproxy,
   acme,
+  ddns,
   ssh,
   iac,
   macro,
