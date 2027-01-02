@@ -159,7 +159,8 @@ Every tool on every supported release:
 | **VLANs** | ✅ | ✅ | ✅ | ✅ |
 | **Devices (ARP and DHCP)**, other tools | ✅ | ✅ | ✅ | ✅ |
 | Devices (ARP and DHCP): `list_discovered_hosts` | — | 25.7.11+ | ✅ | ✅ |
-| **DHCP (Kea)** | ✅ | ✅ | ✅ | ✅ |
+| **DHCP (Kea and Dnsmasq)**, other tools | ✅ | ✅ | ✅ | ✅ |
+| DHCP (Kea and Dnsmasq): `list_dnsmasq_ranges` | 25.1.6+ | ✅ | ✅ | ✅ |
 | **DNS blocklist**, other tools | ✅ | ✅ | ✅ | ✅ |
 | DNS blocklist: `test_dns_blocklist`, `list_dnsbl_policies`, `update_dnsbl_allowlist`, `add_dnsbl_subscription`, `remove_dnsbl_subscription`, `update_dnsbl_subscription` | — | 25.7.8+ | ✅ | ✅ |
 | **Gateways and routing**, other tools | ✅ | ✅ | ✅ | ✅ |
